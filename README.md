@@ -48,3 +48,5 @@ ContractTests는 외부 프레임워크 없는 실행형 assertion suite다. `do
 type별 capacity 크기의 managed 배열, O(capacity) query, query 결과/명령 객체 할당. sparse-set/SoA/zero-allocation 최적화 아님. 다중 component query, 시스템 scheduler/barrier enforcement, snapshot importer, renderer/interop/WASM·AOT는 미구현이다. 기존 TS ECS를 교체하지 않는다.
 
 저장소 문서: `docs/ecs/planning.md`, `design.md`, `implementation-plan.md`, `verification.md`. NuGet 설치에 이 저장소 문서가 포함되는 것은 아니며 이 README만 패키지에 포함한다.
+
+최신 증분: caller-owned `CopyQuery<T>(Span<Entity>)`, `Query<T1,T2>()` 교집합을 지원한다. [범용 방향](../../docs/ecs/general-purpose.md)과 [실제 WASM 샘플 결과](../../docs/ecs/wasm-verification.md)를 참조한다. `browser/`는 별도 실행 샘플이며 core NuGet에 포함되는 런타임/renderer가 아니다.

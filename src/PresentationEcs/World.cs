@@ -117,6 +117,35 @@ public sealed class World : IDisposable
         return result.ToArray();
     }
 
+    /// <summary>매칭 총수를 반환하며 destination 길이까지 슬롯순 핸들을 복사한다. 부족하면 prefix만 기록한다. 나머지 원소는 유지한다.</summary>
+    public int CopyQuery<T>(Span<Entity> destination) where T : unmanaged
+    {
+        EnsureUsable();
+        if (!stores.TryGetValue(typeof(T), out var raw)) return 0;
+        var store = (Store<T>)raw;
+        int matched = 0;
+        for (int i = 0; i < alive.Length; i++)
+        {
+            if (!alive[i] || !store.Present[i]) continue;
+            if (matched < destination.Length) destination[matched] = new Entity(id, i, generations[i]);
+            matched++;
+        }
+        return matched;
+    }
+
+    /// <summary>두 컴포넌트를 모두 가진 슬롯순 핸들 배열 스냅샷. 동일 타입은 단일 타입과 같다.</summary>
+    public Entity[] Query<T1, T2>() where T1 : unmanaged where T2 : unmanaged
+    {
+        EnsureUsable();
+        if (!stores.TryGetValue(typeof(T1), out var first) || !stores.TryGetValue(typeof(T2), out var second))
+            return Array.Empty<Entity>();
+        var a = (Store<T1>)first;
+        var b = (Store<T2>)second;
+        var result = new List<Entity>();
+        for (int i = 0; i < alive.Length; i++)
+            if (alive[i] && a.Present[i] && b.Present[i]) result.Add(new Entity(id, i, generations[i]));
+        return result.ToArray();
+    }
     /// <summary>이 월드에만 적용하는 독립 FIFO 버퍼를 만든다. 호출자가 Dispose해야 한다.</summary>
     public CommandBuffer CreateCommandBuffer() { EnsureUsable(); return new CommandBuffer(this); }
 

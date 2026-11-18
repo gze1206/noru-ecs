@@ -1,5 +1,30 @@
 using PresentationEcs;
 var tests = new (string, Action)[] {
+    ("copy-query-and-intersection",() =>
+    {
+        using var w = new World(4);
+        var a=w.Create(); var b=w.Create(); var c=w.Create();
+        w.Set(a,1); w.Set(b,2); w.Set(c,3);
+        w.Set(b,2f); w.Set(c,3f);
+        Check(w.Query<int,float>().SequenceEqual(new[]{b,c}));
+        Check(w.Query<int,int>().SequenceEqual(w.Query<int>()));
+        Check(w.Query<int,double>().Length==0);
+        Check(w.CopyQuery<int>(Span<Entity>.Empty)==3);
+        var buffer=new Entity[4]; buffer[3]=a;
+        Check(w.CopyQuery<int>(buffer.AsSpan(0,1))==3&&buffer[0]==a&&buffer[1]==default);
+        Check(w.CopyQuery<int>(buffer)==3&&buffer[2]==c&&buffer[3]==a);
+        Check(w.Remove<float>(b)&&w.Query<int,float>().SequenceEqual(new[]{c}));
+        Check(w.Destroy(a)); var reused=w.Create(); w.Set(reused,9);
+        Check(w.CopyQuery<int>(buffer)==3&&buffer[0]==reused&&!w.IsAlive(a));
+        Check(w.CopyQuery<double>(buffer)==0&&buffer[0]==reused);
+        for(int i=0;i<100;i++) w.CopyQuery<int>(buffer);
+        long before=GC.GetAllocatedBytesForCurrentThread();
+        for(int i=0;i<1000;i++) w.CopyQuery<int>(buffer);
+        Check(GC.GetAllocatedBytesForCurrentThread()==before);
+        w.Dispose();
+        Throws<ObjectDisposedException>(()=>w.CopyQuery<int>(buffer));
+        Throws<ObjectDisposedException>(()=>w.Query<int,float>());
+    }),
     ("capacity",() =>
     {
         Throws<ArgumentOutOfRangeException>(()=>new World(0));
