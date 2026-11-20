@@ -362,6 +362,57 @@ var tests = new (string, Action)[] {
         other.Dispose();
         Check(Collected(inDisposed));
     }),
+    ("query-without-and-entities",() =>
+    {
+        using var w=new World(4);
+        var a=w.Create(); var b=w.Create(); var c=w.Create();
+        w.Set(a,1); w.Set(b,2); w.Set(c,3); w.Set(b,2f);
+        Check(w.QueryWithout<int,float>().SequenceEqual(new[]{a,c}));
+        Check(w.QueryWithout<int,double>().SequenceEqual(new[]{a,b,c}));
+        Check(w.QueryWithout<int,int>().Length==0&&w.QueryWithout<short,float>().Length==0);
+        var buffer=new Entity[4]; buffer[2]=b;
+        Check(w.CopyQueryWithout<int,float>(buffer.AsSpan(0,1))==2&&buffer[0]==a&&buffer[1]==default);
+        Check(w.CopyQueryWithout<int,float>(buffer)==2&&buffer[1]==c&&buffer[2]==b);
+        Check(w.CopyQueryWithout<int,double>(Span<Entity>.Empty)==3&&w.CopyQueryWithout<int,int>(buffer)==0);
+        Check(w.QueryEntities().SequenceEqual(new[]{a,b,c}));
+        Check(w.Destroy(b)&&w.QueryEntities().SequenceEqual(new[]{a,c}));
+        var d=w.Create();
+        Check(w.CopyEntities(buffer)==3&&buffer[0]==a&&buffer[1]==d&&buffer[2]==c&&d.Index==b.Index);
+        Check(w.CopyEntities(buffer.AsSpan(0,1))==3&&w.CopyEntities(Span<Entity>.Empty)==w.Count);
+        for(int i=0;i<100;i++){ w.CopyEntities(buffer); w.CopyQueryWithout<int,float>(buffer); }
+        long before=GC.GetAllocatedBytesForCurrentThread();
+        for(int i=0;i<1000;i++){ w.CopyEntities(buffer); w.CopyQueryWithout<int,float>(buffer); }
+        Check(GC.GetAllocatedBytesForCurrentThread()==before);
+        using var empty=new World(2);
+        Check(empty.QueryEntities().Length==0&&empty.CopyEntities(buffer)==0);
+        w.Dispose();
+        Throws<ObjectDisposedException>(()=>w.QueryWithout<int,float>());
+        Throws<ObjectDisposedException>(()=>w.CopyQueryWithout<int,float>(buffer));
+        Throws<ObjectDisposedException>(()=>w.QueryEntities());
+        Throws<ObjectDisposedException>(()=>w.CopyEntities(buffer));
+    }),
+    ("resources",() =>
+    {
+        var w=new World(1);
+        using var other=new World(1);
+        Check(!w.TryGetResource<string>(out var s)&&s==null&&!w.RemoveResource<string>());
+        w.SetResource("score-board");
+        w.SetResource(new Clock(1.5));
+        Check(w.TryGetResource<string>(out s)&&s=="score-board");
+        Check(w.TryGetResource<Clock>(out var clock)&&clock.Time==1.5);
+        Check(!other.TryGetResource<string>(out _));
+        w.SetResource(new Clock(2));
+        Check(w.TryGetResource<Clock>(out clock)&&clock.Time==2);
+        Check(!w.TryGetResource<object>(out _));
+        Throws<ArgumentNullException>(()=>w.SetResource<string>(null!));
+        Check(w.RemoveResource<Clock>()&&!w.RemoveResource<Clock>()&&!w.TryGetResource<Clock>(out clock)&&clock.Time==0);
+        var weak=PlantResource(w);
+        w.Dispose();
+        Check(Collected(weak));
+        Throws<ObjectDisposedException>(()=>w.SetResource("x"));
+        Throws<ObjectDisposedException>(()=>w.TryGetResource<string>(out _));
+        Throws<ObjectDisposedException>(()=>w.RemoveResource<string>());
+    }),
     ("differential-fuzz",() =>
     {
         var clock=System.Diagnostics.Stopwatch.StartNew();
@@ -380,4 +431,7 @@ static WeakReference Plant(World w, Entity e) { var payload = new object(); w.Se
 [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 static WeakReference PlantDeferred(CommandBuffer q, Entity e) { var payload = new object(); q.Set(e, new Named { Name = "queued", Payload = payload }); return new WeakReference(payload); }
 static bool Collected(WeakReference weak) { GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); return !weak.IsAlive; }
+[System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+static WeakReference PlantResource(World w) { var payload = new List<int>(); w.SetResource(payload); return new WeakReference(payload); }
+readonly record struct Clock(double Time);
 struct Named { public string? Name; public int Hp; public object? Payload; }

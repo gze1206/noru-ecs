@@ -166,7 +166,7 @@ sealed class DifferentialFuzz
 
     void DoQuery()
     {
-        int kind = rng.Next(6);
+        int kind = rng.Next(10);
         int length = rng.Next(capacity + 2);
         var span = new Entity[length + 1];
         var sentinel = new Entity(Guid.NewGuid(), 99, 99);
@@ -176,17 +176,27 @@ sealed class DifferentialFuzz
         {
             0 or 3 => v => v[0] != null,
             1 or 4 => v => v[0] != null && v[1] != null,
-            _ => v => v[0] != null && v[1] != null && v[2] != null,
+            2 or 5 => v => v[0] != null && v[1] != null && v[2] != null,
+            6 or 7 => v => v[0] != null && v[1] == null,
+            _ => v => true,
         };
         var expected = alive.Where(p => match(p.Value)).Select(p => p.Key).OrderBy(e => e.Index).ToArray();
-        if (kind < 3)
+        if (kind is < 3 or 6 or 8)
         {
-            Entity[] actual = kind switch { 0 => world.Query<CA>(), 1 => world.Query<CA, CB>(), _ => world.Query<CA, CB, CC>() };
+            Entity[] actual = kind switch
+            {
+                0 => world.Query<CA>(), 1 => world.Query<CA, CB>(), 2 => world.Query<CA, CB, CC>(),
+                6 => world.QueryWithout<CA, CB>(), _ => world.QueryEntities(),
+            };
             Expect(actual.SequenceEqual(expected), "Query result");
             return;
         }
         var dest = span.AsSpan(0, length);
-        int count = kind switch { 3 => world.CopyQuery<CA>(dest), 4 => world.CopyQuery<CA, CB>(dest), _ => world.CopyQuery<CA, CB, CC>(dest) };
+        int count = kind switch
+        {
+            3 => world.CopyQuery<CA>(dest), 4 => world.CopyQuery<CA, CB>(dest), 5 => world.CopyQuery<CA, CB, CC>(dest),
+            7 => world.CopyQueryWithout<CA, CB>(dest), _ => world.CopyEntities(dest),
+        };
         Expect(count == expected.Length, "CopyQuery count");
         int written = Math.Min(count, length);
         Expect(span.Take(written).SequenceEqual(expected.Take(written)), "CopyQuery prefix");

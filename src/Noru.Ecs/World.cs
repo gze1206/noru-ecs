@@ -20,6 +20,7 @@ public sealed class World : IDisposable
     private readonly bool[] alive;
     private readonly Stack<int> free;
     private readonly Dictionary<Type, IStore> stores = new();
+    private readonly Dictionary<Type, object> resources = new();
     private int count;
     private bool disposed;
 
@@ -226,6 +227,81 @@ public sealed class World : IDisposable
         return matched;
     }
 
+    /// <summary>T를 가졌고 TExclude는 없는 슬롯순 핸들 배열 스냅샷. 같은 타입이면 항상 비어 있다.</summary>
+    public Entity[] QueryWithout<T, TExclude>() where T : struct where TExclude : struct
+    {
+        EnsureUsable();
+        if (typeof(T) == typeof(TExclude) || !stores.TryGetValue(typeof(T), out var raw)) return Array.Empty<Entity>();
+        var store = (Store<T>)raw;
+        bool[]? excluded = stores.TryGetValue(typeof(TExclude), out var other) ? ((Store<TExclude>)other).Present : null;
+        var result = new List<Entity>();
+        for (int i = 0; i < alive.Length; i++)
+            if (alive[i] && store.Present[i] && (excluded == null || !excluded[i])) result.Add(new Entity(id, i, generations[i]));
+        return result.ToArray();
+    }
+
+    /// <summary>QueryWithout의 할당 없는 판. 매칭 총수를 반환하며 CopyQuery&lt;T&gt;와 같은 prefix 규칙으로 기록한다.</summary>
+    public int CopyQueryWithout<T, TExclude>(Span<Entity> destination) where T : struct where TExclude : struct
+    {
+        EnsureUsable();
+        if (typeof(T) == typeof(TExclude) || !stores.TryGetValue(typeof(T), out var raw)) return 0;
+        var store = (Store<T>)raw;
+        bool[]? excluded = stores.TryGetValue(typeof(TExclude), out var other) ? ((Store<TExclude>)other).Present : null;
+        int matched = 0;
+        for (int i = 0; i < alive.Length; i++)
+        {
+            if (!alive[i] || !store.Present[i] || (excluded != null && excluded[i])) continue;
+            if (matched < destination.Length) destination[matched] = new Entity(id, i, generations[i]);
+            matched++;
+        }
+        return matched;
+    }
+
+    /// <summary>살아 있는 모든 엔티티의 슬롯순 핸들 배열 스냅샷.</summary>
+    public Entity[] QueryEntities()
+    {
+        EnsureUsable();
+        var result = new Entity[count];
+        int n = 0;
+        for (int i = 0; i < alive.Length; i++)
+            if (alive[i]) result[n++] = new Entity(id, i, generations[i]);
+        return result;
+    }
+
+    /// <summary>살아 있는 엔티티 수(Count)를 반환하며 CopyQuery&lt;T&gt;와 같은 prefix 규칙으로 슬롯순 핸들을 기록한다. 할당하지 않는다.</summary>
+    public int CopyEntities(Span<Entity> destination)
+    {
+        EnsureUsable();
+        int matched = 0;
+        for (int i = 0; i < alive.Length && matched < destination.Length; i++)
+            if (alive[i]) destination[matched++] = new Entity(id, i, generations[i]);
+        return count;
+    }
+
+    /// <summary>타입당 하나인 월드 리소스를 추가 또는 교체한다. 키는 정확한 T이며 상속·인터페이스로 찾지 않는다. null이면 ArgumentNullException.</summary>
+    public void SetResource<T>(T value) where T : notnull
+    {
+        EnsureUsable();
+        if (value is null) throw new ArgumentNullException(nameof(value));
+        resources[typeof(T)] = value;
+    }
+
+    /// <summary>리소스 조회. 없으면 false와 기본값. class 리소스는 같은 인스턴스를, struct 리소스는 복사본을 준다.</summary>
+    public bool TryGetResource<T>([System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] out T value) where T : notnull
+    {
+        EnsureUsable();
+        if (resources.TryGetValue(typeof(T), out var raw)) { value = (T)raw; return true; }
+        value = default;
+        return false;
+    }
+
+    /// <summary>리소스를 제거한다. 없으면 false.</summary>
+    public bool RemoveResource<T>() where T : notnull
+    {
+        EnsureUsable();
+        return resources.Remove(typeof(T));
+    }
+
     /// <summary>이 월드에만 적용하는 독립 FIFO 버퍼를 만든다. 호출자가 Dispose해야 한다.</summary>
     public CommandBuffer CreateCommandBuffer() { EnsureUsable(); return new CommandBuffer(this); }
 
@@ -235,6 +311,7 @@ public sealed class World : IDisposable
         if (disposed) return;
         disposed = true;
         stores.Clear();
+        resources.Clear();
         free.Clear();
         Array.Clear(alive);
         Array.Clear(generations);
