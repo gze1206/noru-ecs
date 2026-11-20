@@ -98,6 +98,32 @@ public sealed class World : IDisposable
         return true;
     }
 
+    /// <summary>컴포넌트 보유 여부. 무효/다른 월드 핸들 또는 부재 시 false.</summary>
+    public bool Has<T>(Entity entity) where T : unmanaged
+    {
+        if (!IsAlive(entity) || !stores.TryGetValue(typeof(T), out var raw)) return false;
+        return ((Store<T>)raw).Present[entity.Index];
+    }
+
+    /// <summary>
+    /// 저장 값을 복사 없이 by-ref로 돌려준다. 무효/다른 월드 핸들이면 ArgumentException(Set과 같음),
+    /// 컴포넌트 부재 시 KeyNotFoundException. 실패 시 다른 엔티티 슬롯을 가리키는 ref는 절대 돌려주지 않는다.
+    /// </summary>
+    /// <remarks>
+    /// 반환 ref는 해당 슬롯의 저장소를 직접 가리킨다. 저장 배열은 타입별 첫 Set 때 월드 용량 크기로 한 번 할당되고
+    /// 재할당(성장)되지 않으므로, 다른 엔티티·타입 추가로 ref가 끊기지는 않는다. 대신 그 엔티티의 Remove/Destroy,
+    /// 그 변경을 담은 CommandBuffer.Flush, World.Dispose 같은 구조 변경 뒤에는 무효다. 슬롯은 기본값으로 지워진 뒤
+    /// 새 엔티티에 재사용될 수 있어, 남겨 둔 ref에 쓰면 오류 없이 새 소유자 값을 바꾼다. 구조 변경을 넘겨 ref를
+    /// 보관하지 말고 반복 한 번 안에서만 쓴다. 향후 저장소가 성장형으로 바뀌면 성장도 무효화 조건에 포함된다.
+    /// </remarks>
+    public ref T Get<T>(Entity entity) where T : unmanaged
+    {
+        if (!IsAlive(entity)) throw new ArgumentException("Entity is not alive in this world.", nameof(entity));
+        if (!stores.TryGetValue(typeof(T), out var raw) || !((Store<T>)raw).Present[entity.Index])
+            throw new KeyNotFoundException($"Entity has no {typeof(T).Name} component.");
+        return ref ((Store<T>)raw).Values[entity.Index];
+    }
+
     /// <summary>컴포넌트를 제거한다. 무효 핸들 또는 부재 시 false.</summary>
     public bool Remove<T>(Entity entity) where T : unmanaged
     {
@@ -146,6 +172,60 @@ public sealed class World : IDisposable
             if (alive[i] && a.Present[i] && b.Present[i]) result.Add(new Entity(id, i, generations[i]));
         return result.ToArray();
     }
+
+    /// <summary>두 컴포넌트 교집합 매칭 총수를 반환하며 CopyQuery&lt;T&gt;와 같은 prefix 규칙으로 기록한다. 할당하지 않는다.</summary>
+    public int CopyQuery<T1, T2>(Span<Entity> destination) where T1 : unmanaged where T2 : unmanaged
+    {
+        EnsureUsable();
+        if (!stores.TryGetValue(typeof(T1), out var first) || !stores.TryGetValue(typeof(T2), out var second)) return 0;
+        var a = (Store<T1>)first;
+        var b = (Store<T2>)second;
+        int matched = 0;
+        for (int i = 0; i < alive.Length; i++)
+        {
+            if (!alive[i] || !a.Present[i] || !b.Present[i]) continue;
+            if (matched < destination.Length) destination[matched] = new Entity(id, i, generations[i]);
+            matched++;
+        }
+        return matched;
+    }
+
+    /// <summary>세 컴포넌트를 모두 가진 슬롯순 핸들 배열 스냅샷. 중복 타입은 더 적은 타입 query와 같다.</summary>
+    public Entity[] Query<T1, T2, T3>() where T1 : unmanaged where T2 : unmanaged where T3 : unmanaged
+    {
+        EnsureUsable();
+        if (!stores.TryGetValue(typeof(T1), out var first) || !stores.TryGetValue(typeof(T2), out var second)
+            || !stores.TryGetValue(typeof(T3), out var third))
+            return Array.Empty<Entity>();
+        var a = (Store<T1>)first;
+        var b = (Store<T2>)second;
+        var c = (Store<T3>)third;
+        var result = new List<Entity>();
+        for (int i = 0; i < alive.Length; i++)
+            if (alive[i] && a.Present[i] && b.Present[i] && c.Present[i]) result.Add(new Entity(id, i, generations[i]));
+        return result.ToArray();
+    }
+
+    /// <summary>세 컴포넌트 교집합 매칭 총수를 반환하며 CopyQuery&lt;T&gt;와 같은 prefix 규칙으로 기록한다. 할당하지 않는다.</summary>
+    public int CopyQuery<T1, T2, T3>(Span<Entity> destination) where T1 : unmanaged where T2 : unmanaged where T3 : unmanaged
+    {
+        EnsureUsable();
+        if (!stores.TryGetValue(typeof(T1), out var first) || !stores.TryGetValue(typeof(T2), out var second)
+            || !stores.TryGetValue(typeof(T3), out var third))
+            return 0;
+        var a = (Store<T1>)first;
+        var b = (Store<T2>)second;
+        var c = (Store<T3>)third;
+        int matched = 0;
+        for (int i = 0; i < alive.Length; i++)
+        {
+            if (!alive[i] || !a.Present[i] || !b.Present[i] || !c.Present[i]) continue;
+            if (matched < destination.Length) destination[matched] = new Entity(id, i, generations[i]);
+            matched++;
+        }
+        return matched;
+    }
+
     /// <summary>이 월드에만 적용하는 독립 FIFO 버퍼를 만든다. 호출자가 Dispose해야 한다.</summary>
     public CommandBuffer CreateCommandBuffer() { EnsureUsable(); return new CommandBuffer(this); }
 

@@ -183,6 +183,153 @@ var tests = new (string, Action)[] {
         Throws<ObjectDisposedException>(()=>live.Destroy(e));
         Throws<ObjectDisposedException>(()=>{_=live.Count;});
         live.Dispose();
+    }),
+    ("has",() =>
+    {
+        using var w=new World(2);
+        using var foreign=new World(2);
+        var e=w.Create();
+        var other=foreign.Create();
+        Check(!w.Has<int>(e));
+        w.Set(e,1);
+        foreign.Set(other,1);
+        Check(w.Has<int>(e)&&!w.Has<float>(e));
+        Check(!w.Has<int>(other)&&!foreign.Has<int>(e));
+        foreach(var bad in new[]{default(Entity),e with {Index=-1},e with {Index=int.MaxValue},e with {Generation=0}}) Check(!w.Has<int>(bad));
+        Check(w.Remove<int>(e)&&!w.Has<int>(e));
+        w.Set(e,2);
+        Check(w.Destroy(e)&&!w.Has<int>(e));
+        var reused=w.Create();
+        Check(reused.Index==e.Index&&!w.Has<int>(reused)&&!w.Has<int>(e));
+        w.Dispose();
+        Throws<ObjectDisposedException>(()=>w.Has<int>(reused));
+    }),
+    ("ref-get",() =>
+    {
+        using var w=new World(3);
+        using var foreign=new World(3);
+        var e=w.Create();
+        var other=foreign.Create();
+        foreign.Set(other,5);
+        w.Set(e,1);
+        ref int r=ref w.Get<int>(e);
+        r+=41;
+        Check(w.TryGet<int>(e,out var x)&&x==42);
+        w.Get<int>(e)++;
+        Check(w.TryGet<int>(e,out x)&&x==43);
+        // 스토어 배열은 월드 용량으로 고정이라 다른 엔티티·타입 추가가 기존 ref를 재할당으로 끊지 않는다.
+        var late=w.Create();
+        w.Set(late,7); w.Set(late,1f); w.Set(e,2.0);
+        r=100;
+        Check(w.TryGet<int>(e,out x)&&x==100&&w.TryGet<int>(late,out var y)&&y==7);
+        Throws<KeyNotFoundException>(()=>w.Get<float>(e));
+        Throws<KeyNotFoundException>(()=>w.Get<short>(e));
+        Throws<ArgumentException>(()=>w.Get<int>(other));
+        Check(foreign.TryGet<int>(other,out var z)&&z==5);
+        foreach(var bad in new[]{default(Entity),e with {Index=-1},e with {Index=int.MaxValue},e with {Generation=0}}) Throws<ArgumentException>(()=>w.Get<int>(bad));
+        Check(w.Remove<int>(e));
+        Throws<KeyNotFoundException>(()=>w.Get<int>(e));
+        Check(w.Destroy(e));
+        Throws<ArgumentException>(()=>w.Get<int>(e));
+        var reused=w.Create();
+        w.Set(reused,9);
+        Throws<ArgumentException>(()=>w.Get<int>(e));
+        Check(w.TryGet<int>(reused,out x)&&x==9);
+        for(int i=0;i<100;i++) w.Get<int>(late)++;
+        long before=GC.GetAllocatedBytesForCurrentThread();
+        for(int i=0;i<1000;i++) w.Get<int>(late)++;
+        Check(GC.GetAllocatedBytesForCurrentThread()==before);
+        Check(w.TryGet<int>(late,out x)&&x==1107);
+        w.Dispose();
+        Throws<ObjectDisposedException>(()=>w.Get<int>(late));
+    }),
+    ("multi-copy-query",() =>
+    {
+        using var w=new World(5);
+        var a=w.Create(); var b=w.Create(); var c=w.Create(); var d=w.Create();
+        w.Set(a,1); w.Set(b,2); w.Set(c,3); w.Set(d,4);
+        w.Set(b,2f); w.Set(c,3f); w.Set(d,4f);
+        w.Set(c,3.0); w.Set(d,4.0); w.Set(a,1.0);
+        var buffer=new Entity[4]; buffer[3]=a;
+        Check(w.CopyQuery<int,float>(Span<Entity>.Empty)==3);
+        Check(w.CopyQuery<int,float>(buffer.AsSpan(0,1))==3&&buffer[0]==b&&buffer[1]==default);
+        Check(w.CopyQuery<int,float>(buffer)==3&&buffer[0]==b&&buffer[1]==c&&buffer[2]==d&&buffer[3]==a);
+        Check(w.CopyQuery<int,int>(Span<Entity>.Empty)==w.CopyQuery<int>(Span<Entity>.Empty));
+        Check(w.CopyQuery<int,short>(buffer)==0&&buffer[0]==b);
+        Check(w.Query<int,float,double>().SequenceEqual(new[]{c,d}));
+        Check(w.Query<int,int,int>().SequenceEqual(w.Query<int>()));
+        Check(w.Query<int,float,float>().SequenceEqual(w.Query<int,float>()));
+        Check(w.Query<int,float,short>().Length==0);
+        Check(w.CopyQuery<int,float,double>(buffer.AsSpan(0,1))==2&&buffer[0]==c&&buffer[1]==c);
+        Check(w.CopyQuery<int,float,double>(buffer)==2&&buffer[0]==c&&buffer[1]==d&&buffer[2]==d);
+        Check(w.CopyQuery<int,float,short>(buffer)==0&&buffer[0]==c);
+        Check(w.Destroy(c)); var reused=w.Create(); w.Set(reused,9); w.Set(reused,9f); w.Set(reused,9.0);
+        Check(w.CopyQuery<int,float,double>(buffer)==2&&buffer[0]==reused&&buffer[1]==d&&!w.IsAlive(c));
+        Check(w.CopyQuery<int,float>(buffer)==3&&buffer[1]==reused);
+        for(int i=0;i<100;i++){ w.CopyQuery<int,float>(buffer); w.CopyQuery<int,float,double>(buffer); }
+        long before=GC.GetAllocatedBytesForCurrentThread();
+        for(int i=0;i<1000;i++){ w.CopyQuery<int,float>(buffer); w.CopyQuery<int,float,double>(buffer); }
+        Check(GC.GetAllocatedBytesForCurrentThread()==before);
+        w.Dispose();
+        Throws<ObjectDisposedException>(()=>w.CopyQuery<int,float>(buffer));
+        Throws<ObjectDisposedException>(()=>w.CopyQuery<int,float,double>(buffer));
+        Throws<ObjectDisposedException>(()=>w.Query<int,float,double>());
+    }),
+    ("deferred-create",() =>
+    {
+        using var w=new World(3);
+        using var q=w.CreateCommandBuffer();
+        using var otherBuffer=w.CreateCommandBuffer();
+        var existing=w.Create();
+        var p=q.Create();
+        var p2=q.Create();
+        q.Set(p,1);
+        q.Set(existing,5);
+        q.Set(p,2f);
+        q.Remove<float>(p);
+        q.Remove<double>(p);
+        q.Set(p2,3);
+        q.Destroy(p2);
+        q.Set(p2,4);
+        Check(q.Count==10&&w.Count==1&&q.Resolve(p)==null);
+        Check(q.Flush()==new FlushReport(8,2));
+        Check(w.Count==2);
+        var e=q.Resolve(p);
+        var e2=q.Resolve(p2);
+        Check(e is Entity live&&w.IsAlive(live)&&w.TryGet<int>(live,out var x)&&x==1&&!w.Has<float>(live));
+        Check(e2 is Entity dead&&!w.IsAlive(dead));
+        Check(w.TryGet<int>(existing,out x)&&x==5);
+        Check(otherBuffer.Resolve(p)==null);
+        // Flush 뒤 토큰은 다시 기록할 수 없고, 해석은 다음 Flush/Clear 전까지만 유지한다.
+        Throws<ArgumentException>(()=>q.Set(p,9));
+        Throws<ArgumentException>(()=>q.Remove<int>(p));
+        Throws<ArgumentException>(()=>q.Destroy(p));
+        Throws<ArgumentException>(()=>otherBuffer.Set(q.Create(),1));
+        Throws<ArgumentException>(()=>q.Set(default(PendingEntity),1));
+        var p3=q.Create();
+        Check(q.Resolve(p)==e&&q.Resolve(p3)==null);
+        q.Clear();
+        Check(q.Resolve(p)==null&&q.Resolve(p3)==null&&q.Count==0);
+        Throws<ArgumentException>(()=>q.Set(p3,1));
+        Check(q.Flush()==new FlushReport(0,0)&&w.Count==2);
+        var p4=q.Create();
+        Check(q.Flush()==new FlushReport(1,0)&&w.Count==3&&q.Resolve(p4) is Entity);
+        Check(q.Flush()==new FlushReport(0,0)&&q.Resolve(p4)==null);
+        // 용량 소진은 World.Create처럼 예외를 던지며 대기 명령을 비운다.
+        var full=q.Create(); q.Set(full,1);
+        Throws<InvalidOperationException>(()=>q.Flush());
+        Check(q.Count==0&&q.Resolve(full)==null);
+        Throws<ArgumentException>(()=>q.Set(full,1));
+        var r=q.Create();
+        q.Dispose();
+        Throws<ObjectDisposedException>(()=>q.Create());
+        Throws<ObjectDisposedException>(()=>q.Resolve(r));
+        Throws<ObjectDisposedException>(()=>q.Set(r,1));
+        Throws<ObjectDisposedException>(()=>q.Remove<int>(r));
+        Throws<ObjectDisposedException>(()=>q.Destroy(r));
+        w.Dispose();
+        Throws<ObjectDisposedException>(()=>otherBuffer.Create());
+        Throws<ObjectDisposedException>(()=>otherBuffer.Resolve(r));
     })
 };
 int failed = 0;
