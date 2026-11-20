@@ -1,28 +1,26 @@
 # Noru.Ecs (초기 alpha)
 
-클라이언트 표현 로직을 위한 독립 .NET ECS 기반이다. **production-ready가 아니며 브라우저 호스트는 포함하지 않는다.** 서버의 규칙 판정, 보간 시스템, 렌더러, 네트워크 codec은 구현하지 않았다.
+범용 소형 .NET ECS다. 우선순위는 **안정성 > 범용성 > 성능**이다. **production-ready가 아니며 브라우저 호스트는 포함하지 않는다.** 규칙 판정, 보간, 렌더러, 네트워크 codec은 구현하지 않았다.
 
 ## 제공 API
 
-- world-local `Entity(Guid WorldId, int Index, uint Generation)` 및 fixed-capacity `World`.
-- generation 소진 시 슬롯 폐기. stale/default/외부 world 핸들 검증.
-- `Set<T>` upsert / `TryGet<T>` copy-out / `Has<T>` / by-ref `Get<T>` / `Remove<T>` (`T : unmanaged`).
-- `Query<T>`, `Query<T1,T2>`, `Query<T1,T2,T3>` slot 오름차순 핸들 snapshot. 값 snapshot이 아니므로 반복 때 재확인.
-- 할당 없는 `CopyQuery<T>`, `CopyQuery<T1,T2>`, `CopyQuery<T1,T2,T3>`(`Span<Entity>`에 prefix 기록, 매칭 총수 반환).
-- owner-bound `CommandBuffer`: FIFO Create/Set/Remove/Destroy, 명시적 Flush 및 Applied/Skipped 보고서. `Create()`는 `PendingEntity` 토큰을 주고 Flush 뒤 `Resolve`로 실제 핸들을 얻는다.
+전체 공개 표면은 [`docs/public-api.txt`](docs/public-api.txt)에 있다. 계약 테스트가 이 파일과 실제 표면을 비교하므로 바뀌면 테스트가 실패한다.
 
-```csharp
-using Noru.Ecs;
-using var world = new World(capacity: 1024);
-var entity = world.Create();
-world.Set(entity, new Position(1, 2));
-using var commands = world.CreateCommandBuffer();
-foreach (var e in world.Query<Position>())
-    if (world.TryGet<Position>(e, out var p))
-        commands.Set(e, p with { X = p.X + 1 });
-FlushReport report = commands.Flush();
-readonly record struct Position(float X, float Y);
-```
+- world-local `Entity(Guid WorldId, int Index, uint Generation)` 및 fixed-capacity `World(capacity, maxGeneration)`.
+- 컴포넌트(`T : struct`, 참조 필드 허용): `Set<T>` upsert / `TryGet<T>` copy-out / `Has<T>` / by-ref `Get<T>` / `Remove<T>`.
+- query(slot 오름차순 핸들 스냅샷): `Query<T>`, `Query<T1,T2>`, `Query<T1,T2,T3>`, `QueryWithout<T,TExclude>`, `QueryEntities()`.
+- 할당 없는 판: `CopyQuery<T>`, `CopyQuery<T1,T2>`, `CopyQuery<T1,T2,T3>`, `CopyQueryWithout<T,TExclude>`, `CopyEntities`. `Span<Entity>`에 prefix만 기록하고 매칭 총수를 반환한다. 나머지 원소는 건드리지 않는다.
+- 월드 리소스(타입당 하나, class/struct): `SetResource<T>` / `TryGetResource<T>` / `RemoveResource<T>`.
+- owner-bound `CommandBuffer`: FIFO `Create`/`Set`/`Remove`/`Destroy`, 명시적 `Flush`와 Applied/Skipped 보고서. `Create()`는 `PendingEntity` 토큰을 주고 Flush 뒤 `Resolve`로 실제 핸들을 얻는다.
+
+### 안정 영역과 골격 영역
+
+| 영역 | 상태 |
+|---|---|
+| 핸들 수명(세대, 월드 id, 은퇴), 컴포넌트 CRUD, 1~3 타입 query/CopyQuery, CommandBuffer FIFO·지연 생성 | 안정. 계약·퍼즈·통합 테스트로 고정 |
+| 제외 query(`QueryWithout`, 포함 1개·제외 1개), 전체 열거, 월드 리소스 | 골격만 있음. 최소 형태이며 게임 요구에 따라 넓힐 수 있다 |
+| 성능 특성(O(capacity) 순회, 고정 배열) | 미정. Arch/Friflo 대비 감수 가능한 수준만 목표(수치 미정) |
+| 시스템/스케줄러, 이벤트, 태그 전용 저장소, 직렬화, 스레드 안전성, 4개 이상 타입 query | 제공하지 않음 |
 
 ## 게임 루프 사용 예
 
@@ -34,10 +32,11 @@ var scratch = new Entity[4096];             // 한 번만 할당해 매 프레�
 
 void Update(float dt)
 {
-    // 1) 이동: ref로 직접 고친다(Set 복사 없음)
-    int n = world.CopyQuery<Position, Velocity>(scratch);
+    // 1) 이동: ref로 직접 고친다(Set 복사 없음). Frozen은 제외한다
+    int n = world.CopyQueryWithout<Velocity, Frozen>(scratch);
     foreach (var e in scratch.AsSpan(0, Math.Min(n, scratch.Length)))
     {
+        if (!world.Has<Position>(e)) continue;
         ref var p = ref world.Get<Position>(e);
         var v = world.Get<Velocity>(e);
         p = new Position(p.X + v.X * dt, p.Y + v.Y * dt);
@@ -63,15 +62,61 @@ void Update(float dt)
 readonly record struct Position(float X, float Y);
 readonly record struct Velocity(float X, float Y);
 readonly record struct Lifetime(float Seconds);
+readonly record struct Frozen;
 ```
 
 - `CopyQuery` 결과는 핸들 스냅샷이다. 같은 프레임에 즉시(`world.Destroy`) 파괴했다면 이후 원소는 `world.Has`/`IsAlive`로 다시 확인한다. 버퍼에 기록한 변경은 Flush 전까지 월드에 보이지 않는다.
-- `Get<T>`는 무효/다른 월드 핸들이면 `ArgumentException`, 컴포넌트가 없으면 `KeyNotFoundException`을 던진다. 있는지 모르면 `Has`나 `TryGet`을 쓴다.
-- Flush 뒤 새 엔티티 핸들이 필요하면 `commands.Resolve(spark)`(`Entity?`)를 다음 Flush/Clear 전에 읽는다. Flush/Clear 뒤의 토큰을 다시 기록하거나 다른 버퍼 토큰을 쓰면 `ArgumentException`이다.
+- `scratch`보다 매칭이 많으면 반환값이 길이보다 크다. 잘린 나머지가 필요하면 더 큰 버퍼로 다시 부른다.
+- Flush 뒤 새 엔티티 핸들이 필요하면 `commands.Resolve(spark)`(`Entity?`)를 다음 Flush/Clear 전에 읽는다.
 
 **by-ref 수명 경고:** `Get<T>`가 돌려준 `ref`는 저장 슬롯을 직접 가리킨다. 저장 배열은 월드 용량 크기로 고정이라 다른 엔티티·컴포넌트 추가로 재할당되지는 않는다. 하지만 그 엔티티의 `Remove`/`Destroy`, 그 변경을 담은 `Flush`, `World.Dispose` 뒤에는 무효다. 슬롯은 새 엔티티에 재사용되므로 남겨 둔 `ref`에 쓰면 **오류 없이 다른 엔티티 값을 바꾼다.** 필드나 컬렉션에 보관하지 말고 루프 한 번 안에서만 쓴다.
 
-World와 CommandBuffer 모두 단일 스레드 계약이며 별도 Dispose가 필요하다. `Flush`는 rollback 트랜잭션이 아니다. 부분 적용 예외 발생 시 전체 대기 명령을 비우고 호스트가 world를 재동기화해야 한다. `World.Dispose` 뒤 버퍼에서 허용하는 정리 연산은 `Dispose`뿐이다.
+## 보장과 계약
+
+### 핸들 수명
+
+- 핸들은 `(WorldId, Index, Generation)`이다. 슬롯 첫 발급 세대는 1이고, 파괴할 때마다 1 증가한다. 같은 핸들은 다시 발급되지 않는다.
+- 세대가 `maxGeneration`에 도달한 슬롯은 파괴 뒤 영구 은퇴한다. 세대는 되돌아가지(wrap) 않는다. 은퇴로 사용할 슬롯이 없으면 `Create`가 `InvalidOperationException`이다.
+- `IsAlive`는 같은 월드, 범위 안 슬롯, 살아 있음, 같은 세대일 때만 true다. `default(Entity)`, 다른 월드 핸들, 파괴된(stale) 핸들은 모두 거부한다.
+- 슬롯 배정 순서는 계약이 아니다. query 결과의 slot 오름차순은 계약이다.
+
+### 메서드별 거부 방식
+
+| 메서드 | 무효/다른 월드/stale 핸들 | 컴포넌트 부재 |
+|---|---|---|
+| `IsAlive`, `Has<T>` | false | false |
+| `TryGet<T>` | false와 기본값 | false와 기본값 |
+| `Remove<T>`, `Destroy` | false | false(`Remove`) |
+| `Set<T>` | `ArgumentException` | 추가 |
+| `Get<T>` (ref) | `ArgumentException` | `KeyNotFoundException` |
+| `CommandBuffer.Set/Remove/Destroy(Entity)` | 기록은 받고 Flush에서 Skipped | `Remove`는 Skipped |
+| `CommandBuffer.Set/Remove/Destroy(PendingEntity)` | 다른 버퍼, Clear/Flush 이전 배치, 기본값 토큰이면 즉시 `ArgumentException`. 같은 배치에서 먼저 파괴됐으면 Flush에서 Skipped | `Remove`는 Skipped |
+| `CommandBuffer.Resolve` | 해석할 수 없으면 null | - |
+| `SetResource<T>` | null 값이면 `ArgumentNullException` | - |
+| `TryGetResource<T>`, `RemoveResource<T>` | - | false |
+
+- `World.Dispose` 뒤에는 모든 월드 연산과 그 월드의 버퍼 연산이 `ObjectDisposedException`이다. 버퍼에서 허용하는 정리 연산은 `Dispose`뿐이다. 반복 `Dispose`는 안전하다.
+- 실패한 호출이 다른 엔티티의 슬롯을 바꾸거나 그 슬롯의 `ref`를 돌려주는 일은 없다.
+- 제거·파괴·`Clear`·`Dispose` 뒤 컴포넌트와 대기 값의 참조는 저장소에 남지 않는다. 재사용 슬롯은 이전 엔티티 값을 노출하지 않는다.
+
+### CommandBuffer
+
+- 기록 순서(FIFO)대로 적용한다. `Create`는 Applied 1건이다. `FlushReport.Applied + Skipped`는 대기 명령 수와 같다(예외로 중단된 경우 제외).
+- `Flush`는 rollback 트랜잭션이 아니다. 예외(예: `Create` 중 용량 소진)가 나면 그때까지 적용한 것은 남고 대기 명령은 모두 비운다. 호스트가 월드를 재동기화해야 한다.
+- 버퍼는 월드마다 여러 개 만들 수 있고 서로 독립이다. 버퍼는 호출자가 `Dispose`해야 한다.
+
+### 반복 중 구조 변경
+
+- query 결과는 스냅샷이라 반복 중 즉시 `Create`/`Destroy`/`Set`/`Remove`를 해도 예외는 나지 않는다. 대신 이미 받은 핸들은 낡았을 수 있으니 `Has`/`IsAlive`/`TryGet`으로 재확인한다.
+- 권장 방식은 반복 중 변경을 `CommandBuffer`에 기록하고 프레임 끝에 `Flush`하는 것이다.
+
+### 스레드
+
+- **스레드 안전하지 않다.** `World`와 `CommandBuffer`는 한 스레드에서만 쓴다. 동시 읽기 안전성도 보장하지 않는다(확인 못 함).
+
+### 의도적으로 제공하지 않는 것
+
+시스템/스케줄러와 barrier 강제, 이벤트, 직렬화·스냅샷, 스레드 안전성, 성장형 용량, 4개 이상 타입 query, 정렬·부모-자식 관계. 필요하면 게임 요구가 정해진 뒤 따로 결정한다.
 
 ## 검증과 패키징
 
@@ -82,17 +127,17 @@ dotnet run --project tests/ContractTests -c Release
 dotnet pack src/Noru.Ecs -c Release -o artifacts
 ```
 
+ContractTests는 외부 프레임워크 없는 실행형 assertion suite다. 단위 계약 테스트, 고정 시드 차등 퍼즈(4,000 시퀀스 x 80단계, Dictionary 기반 참조 모델과 비교, 실패 시 시드와 최근 연산 로그 출력), 미니 게임 루프 통합 시나리오, 공개 API 스냅샷 비교를 함께 돈다. 공개 API를 의도적으로 바꿨으면 `NORU_ECS_UPDATE_API=1`로 한 번 실행해 `docs/public-api.txt`를 다시 만들고 함께 커밋한다. `dotnet test` 기반 탐색은 제공하지 않는다.
+
 market-ccg에서 git submodule(`libraries/noru-ecs`)로 소비할 때는 그 저장소 루트에서 `mise run test:ecs`, `mise run pack:ecs`, `mise run test:ecs:compare`, `mise run test:ecs:browser`를 쓴다.
 
-ContractTests는 외부 프레임워크 없는 실행형 assertion suite다. `dotnet test` 기반 테스트 탐색은 제공하지 않는다. package는 `0.1.0-alpha.1`, TFM `net11.0`으로 시작한다. 버전·명칭은 실험용이며 NuGet 공개 게시/라이선스/ID 소유권은 별도 결정이다. 생성된 nupkg가 NuGet 형식이라는 것과 외부 배포 준비가 끝났다는 것은 다르다.
+package는 `0.1.0-alpha.1`, TFM `net11.0`이다. 버전·명칭은 실험용이며 NuGet 공개 게시/라이선스/ID 소유권은 별도 결정이다. 생성된 nupkg가 NuGet 형식이라는 것과 외부 배포 준비가 끝났다는 것은 다르다.
 
 ## 현재 비용과 한계
 
-type별 capacity 크기의 managed 배열, O(capacity) query, `Query` 결과 배열/명령 객체 할당(`CopyQuery`와 `Get`은 할당 없음). sparse-set/SoA 최적화 아님. 4개 이상 component query, 시스템 scheduler/barrier enforcement, snapshot importer, renderer/interop/WASM·AOT는 미구현이다. 기존 TS ECS를 교체하지 않는다.
+type별 capacity 크기의 managed 배열, O(capacity) query, `Query*` 결과 배열과 명령 객체 할당(`CopyQuery*`, `CopyEntities`, `Get`은 할당 없음). sparse-set/SoA 최적화 아님. 리소스 조회는 `Dictionary<Type, object>`라 struct 리소스는 boxing된다. 코어 라이브러리의 NativeAOT·trimming 경고 검사는 확인 못 함. 브라우저 WASM 빌드는 `browser/` 샘플과 tiny-loop-jam에서 통과했다.
 
-설계·검증 문서는 market-ccg 저장소의 `docs/ecs/`(`planning.md`, `design.md`, `implementation-plan.md`, `verification.md`)에 있다. 패키지에는 이 README만 포함한다.
-
-최신 증분: `Has`, by-ref `Get`, 2·3 component `Query`/`CopyQuery`, `CommandBuffer` 지연 생성(`PendingEntity`, `Resolve`)을 추가했다. market-ccg 저장소의 `docs/ecs/general-purpose.md`(범용 방향)와 `docs/ecs/wasm-verification.md`(실제 WASM 샘플 결과)를 참조한다. `browser/`는 별도 실행 샘플이며 core NuGet에 포함되는 런타임/renderer가 아니다.
+설계·검증 문서는 market-ccg 저장소의 `docs/ecs/`에 있다. 패키지에는 이 README만 포함한다. `browser/`는 별도 실행 샘플이며 core NuGet에 포함되는 런타임/renderer가 아니다.
 
 ## 이력과 라이선스
 
