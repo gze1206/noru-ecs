@@ -413,6 +413,8 @@ var tests = new (string, Action)[] {
         Throws<ObjectDisposedException>(()=>w.TryGetResource<string>(out _));
         Throws<ObjectDisposedException>(()=>w.RemoveResource<string>());
     }),
+    ("integration-mini-game-loop",() => MiniGameLoop.Run(frames:600)),
+    ("public-api-snapshot",() => ApiSurface.Verify()),
     ("differential-fuzz",() =>
     {
         var clock=System.Diagnostics.Stopwatch.StartNew();

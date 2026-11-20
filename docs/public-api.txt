@@ -1,0 +1,74 @@
+sealed class Noru.Ecs.CommandBuffer : IDisposable
+  Entity? Resolve(PendingEntity entity)
+  FlushReport Flush()
+  PendingEntity Create()
+  Void Clear()
+  Void Destroy(Entity entity)
+  Void Destroy(PendingEntity entity)
+  Void Dispose()
+  Void Remove<T>(Entity entity) where T : struct
+  Void Remove<T>(PendingEntity entity) where T : struct
+  Void Set<T>(Entity entity, in T value) where T : struct
+  Void Set<T>(PendingEntity entity, in T value) where T : struct
+  property Int32 Count { get; }
+readonly struct Noru.Ecs.Entity : IEquatable<Entity>
+  Boolean Equals(Entity other)
+  Boolean Equals(Object obj)
+  Int32 GetHashCode()
+  String ToString()
+  Void Deconstruct(out Guid WorldId, out Int32 Index, out UInt32 Generation)
+  ctor(Guid WorldId, Int32 Index, UInt32 Generation)
+  property Guid WorldId { get; init; }
+  property Int32 Index { get; init; }
+  property UInt32 Generation { get; init; }
+  static Boolean op_Equality(Entity left, Entity right)
+  static Boolean op_Inequality(Entity left, Entity right)
+readonly struct Noru.Ecs.FlushReport : IEquatable<FlushReport>
+  Boolean Equals(FlushReport other)
+  Boolean Equals(Object obj)
+  Int32 GetHashCode()
+  String ToString()
+  Void Deconstruct(out Int32 Applied, out Int32 Skipped)
+  ctor(Int32 Applied, Int32 Skipped)
+  property Int32 Applied { get; init; }
+  property Int32 Skipped { get; init; }
+  static Boolean op_Equality(FlushReport left, FlushReport right)
+  static Boolean op_Inequality(FlushReport left, FlushReport right)
+readonly struct Noru.Ecs.PendingEntity : IEquatable<PendingEntity>
+  Boolean Equals(Object obj)
+  Boolean Equals(PendingEntity other)
+  Int32 GetHashCode()
+  String ToString()
+  Void Deconstruct(out Guid BufferId, out UInt64 Epoch, out Int32 Index)
+  ctor(Guid BufferId, UInt64 Epoch, Int32 Index)
+  property Guid BufferId { get; init; }
+  property Int32 Index { get; init; }
+  property UInt64 Epoch { get; init; }
+  static Boolean op_Equality(PendingEntity left, PendingEntity right)
+  static Boolean op_Inequality(PendingEntity left, PendingEntity right)
+sealed class Noru.Ecs.World : IDisposable
+  Boolean Destroy(Entity entity)
+  Boolean Has<T>(Entity entity) where T : struct
+  Boolean IsAlive(Entity entity)
+  Boolean Remove<T>(Entity entity) where T : struct
+  Boolean RemoveResource<T>() where T : notnull
+  Boolean TryGet<T>(Entity entity, out T value) where T : struct
+  Boolean TryGetResource<T>(out T value) where T : notnull
+  CommandBuffer CreateCommandBuffer()
+  Entity Create()
+  Entity[] Query<T1, T2, T3>() where T1 : struct where T2 : struct where T3 : struct
+  Entity[] Query<T1, T2>() where T1 : struct where T2 : struct
+  Entity[] Query<T>() where T : struct
+  Entity[] QueryEntities()
+  Entity[] QueryWithout<T, TExclude>() where T : struct where TExclude : struct
+  Int32 CopyEntities(Span<Entity> destination)
+  Int32 CopyQuery<T1, T2, T3>(Span<Entity> destination) where T1 : struct where T2 : struct where T3 : struct
+  Int32 CopyQuery<T1, T2>(Span<Entity> destination) where T1 : struct where T2 : struct
+  Int32 CopyQuery<T>(Span<Entity> destination) where T : struct
+  Int32 CopyQueryWithout<T, TExclude>(Span<Entity> destination) where T : struct where TExclude : struct
+  Void Dispose()
+  Void Set<T>(Entity entity, in T value) where T : struct
+  Void SetResource<T>(T value) where T : notnull
+  ctor(Int32 capacity = 1024, UInt32 maxGeneration = 4294967295)
+  property Int32 Count { get; }
+  ref T Get<T>(Entity entity) where T : struct
