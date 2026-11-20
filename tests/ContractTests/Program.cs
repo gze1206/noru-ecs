@@ -331,6 +331,37 @@ var tests = new (string, Action)[] {
         Throws<ObjectDisposedException>(()=>otherBuffer.Create());
         Throws<ObjectDisposedException>(()=>otherBuffer.Resolve(r));
     }),
+    ("managed-struct-components",() =>
+    {
+        using var w=new World(2);
+        using var q=w.CreateCommandBuffer();
+        var e=w.Create();
+        w.Set(e,new Named{Name="hero",Hp=1});
+        Check(w.TryGet<Named>(e,out var n)&&n.Name=="hero"&&w.Has<Named>(e));
+        w.Get<Named>(e).Hp=5;
+        Check(w.TryGet<Named>(e,out n)&&n.Hp==5&&w.Query<Named>().SequenceEqual(new[]{e}));
+        // 제거·파괴·재사용 뒤 이전 엔티티의 참조 데이터가 노출되거나 저장소에 남지 않는다.
+        var removed=Plant(w,e);
+        Check(w.Remove<Named>(e)&&!w.TryGet<Named>(e,out n)&&n.Name==null&&n.Payload==null);
+        Check(Collected(removed));
+        var destroyed=Plant(w,e);
+        Check(w.Destroy(e));
+        var reused=w.Create();
+        Check(reused.Index==e.Index&&!w.Has<Named>(reused)&&!w.TryGet<Named>(reused,out n)&&n.Payload==null);
+        Throws<KeyNotFoundException>(()=>w.Get<Named>(reused));
+        Check(Collected(destroyed));
+        var cleared=PlantDeferred(q,reused);
+        q.Clear();
+        Check(Collected(cleared));
+        var flushed=PlantDeferred(q,reused);
+        Check(q.Flush()==new FlushReport(1,0)&&w.TryGet<Named>(reused,out n)&&n.Payload!=null);
+        n=default;
+        Check(w.Destroy(reused)&&Collected(flushed));
+        var other=new World(1);
+        var inDisposed=Plant(other,other.Create());
+        other.Dispose();
+        Check(Collected(inDisposed));
+    }),
     ("differential-fuzz",() =>
     {
         var clock=System.Diagnostics.Stopwatch.StartNew();
@@ -344,3 +375,9 @@ Console.WriteLine($"{tests.Length - failed} passed; {failed} failed");
 return failed == 0 ? 0 : 1;
 static void Check(bool condition) { if (!condition) throw new Exception("Assertion failed"); }
 static void Throws<T>(Action action) where T : Exception { try { action(); } catch (T) { return; } throw new Exception($"Expected {typeof(T).Name}"); }
+[System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+static WeakReference Plant(World w, Entity e) { var payload = new object(); w.Set(e, new Named { Name = "planted", Payload = payload }); return new WeakReference(payload); }
+[System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+static WeakReference PlantDeferred(CommandBuffer q, Entity e) { var payload = new object(); q.Set(e, new Named { Name = "queued", Payload = payload }); return new WeakReference(payload); }
+static bool Collected(WeakReference weak) { GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); return !weak.IsAlive; }
+struct Named { public string? Name; public int Hp; public object? Payload; }

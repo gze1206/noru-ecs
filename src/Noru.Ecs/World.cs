@@ -74,7 +74,7 @@ public sealed class World : IDisposable
     }
 
     /// <summary>값을 복사해 추가 또는 교체한다. 무효 핸들이면 ArgumentException.</summary>
-    public void Set<T>(Entity entity, in T value) where T : unmanaged
+    public void Set<T>(Entity entity, in T value) where T : struct
     {
         if (!IsAlive(entity)) throw new ArgumentException("Entity is not alive in this world.", nameof(entity));
         if (!stores.TryGetValue(typeof(T), out var raw))
@@ -88,7 +88,7 @@ public sealed class World : IDisposable
     }
 
     /// <summary>값 복사 조회. 무효 핸들 또는 컴포넌트 부재 시 false와 기본값.</summary>
-    public bool TryGet<T>(Entity entity, out T value) where T : unmanaged
+    public bool TryGet<T>(Entity entity, out T value) where T : struct
     {
         value = default;
         if (!IsAlive(entity) || !stores.TryGetValue(typeof(T), out var raw)) return false;
@@ -99,7 +99,7 @@ public sealed class World : IDisposable
     }
 
     /// <summary>컴포넌트 보유 여부. 무효/다른 월드 핸들 또는 부재 시 false.</summary>
-    public bool Has<T>(Entity entity) where T : unmanaged
+    public bool Has<T>(Entity entity) where T : struct
     {
         if (!IsAlive(entity) || !stores.TryGetValue(typeof(T), out var raw)) return false;
         return ((Store<T>)raw).Present[entity.Index];
@@ -116,7 +116,7 @@ public sealed class World : IDisposable
     /// 새 엔티티에 재사용될 수 있어, 남겨 둔 ref에 쓰면 오류 없이 새 소유자 값을 바꾼다. 구조 변경을 넘겨 ref를
     /// 보관하지 말고 반복 한 번 안에서만 쓴다. 향후 저장소가 성장형으로 바뀌면 성장도 무효화 조건에 포함된다.
     /// </remarks>
-    public ref T Get<T>(Entity entity) where T : unmanaged
+    public ref T Get<T>(Entity entity) where T : struct
     {
         if (!IsAlive(entity)) throw new ArgumentException("Entity is not alive in this world.", nameof(entity));
         if (!stores.TryGetValue(typeof(T), out var raw) || !((Store<T>)raw).Present[entity.Index])
@@ -125,14 +125,14 @@ public sealed class World : IDisposable
     }
 
     /// <summary>컴포넌트를 제거한다. 무효 핸들 또는 부재 시 false.</summary>
-    public bool Remove<T>(Entity entity) where T : unmanaged
+    public bool Remove<T>(Entity entity) where T : struct
     {
         if (!IsAlive(entity) || !stores.TryGetValue(typeof(T), out var raw)) return false;
         return raw.Remove(entity.Index);
     }
 
     /// <summary>슬롯 오름차순 핸들 배열 스냅샷. 이후 생존 여부는 호출자가 재검증해야 한다.</summary>
-    public Entity[] Query<T>() where T : unmanaged
+    public Entity[] Query<T>() where T : struct
     {
         EnsureUsable();
         if (!stores.TryGetValue(typeof(T), out var raw)) return Array.Empty<Entity>();
@@ -144,7 +144,7 @@ public sealed class World : IDisposable
     }
 
     /// <summary>매칭 총수를 반환하며 destination 길이까지 슬롯순 핸들을 복사한다. 부족하면 prefix만 기록한다. 나머지 원소는 유지한다.</summary>
-    public int CopyQuery<T>(Span<Entity> destination) where T : unmanaged
+    public int CopyQuery<T>(Span<Entity> destination) where T : struct
     {
         EnsureUsable();
         if (!stores.TryGetValue(typeof(T), out var raw)) return 0;
@@ -160,7 +160,7 @@ public sealed class World : IDisposable
     }
 
     /// <summary>두 컴포넌트를 모두 가진 슬롯순 핸들 배열 스냅샷. 동일 타입은 단일 타입과 같다.</summary>
-    public Entity[] Query<T1, T2>() where T1 : unmanaged where T2 : unmanaged
+    public Entity[] Query<T1, T2>() where T1 : struct where T2 : struct
     {
         EnsureUsable();
         if (!stores.TryGetValue(typeof(T1), out var first) || !stores.TryGetValue(typeof(T2), out var second))
@@ -174,7 +174,7 @@ public sealed class World : IDisposable
     }
 
     /// <summary>두 컴포넌트 교집합 매칭 총수를 반환하며 CopyQuery&lt;T&gt;와 같은 prefix 규칙으로 기록한다. 할당하지 않는다.</summary>
-    public int CopyQuery<T1, T2>(Span<Entity> destination) where T1 : unmanaged where T2 : unmanaged
+    public int CopyQuery<T1, T2>(Span<Entity> destination) where T1 : struct where T2 : struct
     {
         EnsureUsable();
         if (!stores.TryGetValue(typeof(T1), out var first) || !stores.TryGetValue(typeof(T2), out var second)) return 0;
@@ -191,7 +191,7 @@ public sealed class World : IDisposable
     }
 
     /// <summary>세 컴포넌트를 모두 가진 슬롯순 핸들 배열 스냅샷. 중복 타입은 더 적은 타입 query와 같다.</summary>
-    public Entity[] Query<T1, T2, T3>() where T1 : unmanaged where T2 : unmanaged where T3 : unmanaged
+    public Entity[] Query<T1, T2, T3>() where T1 : struct where T2 : struct where T3 : struct
     {
         EnsureUsable();
         if (!stores.TryGetValue(typeof(T1), out var first) || !stores.TryGetValue(typeof(T2), out var second)
@@ -207,7 +207,7 @@ public sealed class World : IDisposable
     }
 
     /// <summary>세 컴포넌트 교집합 매칭 총수를 반환하며 CopyQuery&lt;T&gt;와 같은 prefix 규칙으로 기록한다. 할당하지 않는다.</summary>
-    public int CopyQuery<T1, T2, T3>(Span<Entity> destination) where T1 : unmanaged where T2 : unmanaged where T3 : unmanaged
+    public int CopyQuery<T1, T2, T3>(Span<Entity> destination) where T1 : struct where T2 : struct where T3 : struct
     {
         EnsureUsable();
         if (!stores.TryGetValue(typeof(T1), out var first) || !stores.TryGetValue(typeof(T2), out var second)
@@ -244,7 +244,7 @@ public sealed class World : IDisposable
     internal void EnsureUsable() => ObjectDisposedException.ThrowIf(disposed, this);
 
     private interface IStore { bool Remove(int index); }
-    private sealed class Store<T>(int capacity) : IStore where T : unmanaged
+    private sealed class Store<T>(int capacity) : IStore where T : struct
     {
         internal readonly T[] Values = new T[capacity];
         internal readonly bool[] Present = new bool[capacity];

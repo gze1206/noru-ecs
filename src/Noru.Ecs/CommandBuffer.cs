@@ -36,28 +36,28 @@ public sealed class CommandBuffer : IDisposable
     }
 
     /// <summary>전체 핸들과 값 복사본을 기록한다. 핸들 검증은 Flush 시점에 수행한다.</summary>
-    public void Set<T>(Entity entity, in T value) where T : unmanaged
+    public void Set<T>(Entity entity, in T value) where T : struct
     {
         EnsureUsable();
         commands.Add(new SetCommand<T>(entity, value));
     }
 
     /// <summary>지연 생성 엔티티에 값 설정을 기록한다. 이 버퍼의 현재 배치 토큰이 아니면 ArgumentException. 그 사이 파괴됐으면 Flush에서 건너뛴다.</summary>
-    public void Set<T>(PendingEntity entity, in T value) where T : unmanaged
+    public void Set<T>(PendingEntity entity, in T value) where T : struct
     {
         int index = Accept(entity);
         commands.Add(new PendingSetCommand<T>(this, index, value));
     }
 
     /// <summary>컴포넌트 제거를 기록한다. 부재 또는 무효 핸들은 Flush에서 건너뛴다.</summary>
-    public void Remove<T>(Entity entity) where T : unmanaged
+    public void Remove<T>(Entity entity) where T : struct
     {
         EnsureUsable();
         commands.Add(new RemoveCommand<T>(entity));
     }
 
     /// <summary>지연 생성 엔티티의 컴포넌트 제거를 기록한다. 토큰 규칙은 Set(PendingEntity)와 같다. 부재는 Flush에서 건너뛴다.</summary>
-    public void Remove<T>(PendingEntity entity) where T : unmanaged
+    public void Remove<T>(PendingEntity entity) where T : struct
     {
         int index = Accept(entity);
         commands.Add(new PendingRemoveCommand<T>(this, index));
@@ -158,7 +158,7 @@ public sealed class CommandBuffer : IDisposable
             return true;
         }
     }
-    private sealed class SetCommand<T>(Entity entity, T value) : ICommand where T : unmanaged
+    private sealed class SetCommand<T>(Entity entity, T value) : ICommand where T : struct
     {
         public bool Apply(World world)
         {
@@ -167,7 +167,7 @@ public sealed class CommandBuffer : IDisposable
             return true;
         }
     }
-    private sealed class PendingSetCommand<T>(CommandBuffer owner, int index, T value) : ICommand where T : unmanaged
+    private sealed class PendingSetCommand<T>(CommandBuffer owner, int index, T value) : ICommand where T : struct
     {
         public bool Apply(World world)
         {
@@ -177,11 +177,11 @@ public sealed class CommandBuffer : IDisposable
             return true;
         }
     }
-    private sealed class RemoveCommand<T>(Entity entity) : ICommand where T : unmanaged
+    private sealed class RemoveCommand<T>(Entity entity) : ICommand where T : struct
     {
         public bool Apply(World world) => world.Remove<T>(entity);
     }
-    private sealed class PendingRemoveCommand<T>(CommandBuffer owner, int index) : ICommand where T : unmanaged
+    private sealed class PendingRemoveCommand<T>(CommandBuffer owner, int index) : ICommand where T : struct
     {
         public bool Apply(World world) => world.Remove<T>(owner.pending[index]);
     }
