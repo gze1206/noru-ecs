@@ -330,6 +330,12 @@ var tests = new (string, Action)[] {
         w.Dispose();
         Throws<ObjectDisposedException>(()=>otherBuffer.Create());
         Throws<ObjectDisposedException>(()=>otherBuffer.Resolve(r));
+    }),
+    ("differential-fuzz",() =>
+    {
+        var clock=System.Diagnostics.Stopwatch.StartNew();
+        DifferentialFuzz.RunMany(firstSeed:1, sequences:4000, steps:80);
+        Console.WriteLine($"  fuzz 4000 sequences x 80 steps in {clock.ElapsedMilliseconds} ms");
     })
 };
 int failed = 0;
