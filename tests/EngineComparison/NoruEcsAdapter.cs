@@ -1,9 +1,9 @@
-using PresentationEcs;
+using Noru.Ecs;
 namespace EngineComparison;
 
-public sealed class PresentationEcsEngine : IEngine
+public sealed class NoruEcsEngine : IEngine
 {
-    public string Name => "PresentationEcs";
+    public string Name => "Noru.Ecs";
     public IWorld CreateWorld(int capacity) => new W(new World(capacity));
 
     private static Entity E(Handle h) => h.Ref is Entity e ? e : default;

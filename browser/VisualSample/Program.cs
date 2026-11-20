@@ -1,8 +1,8 @@
 using System.Runtime.InteropServices.JavaScript;
 using System.Runtime.Versioning;
-using PresentationEcs.BrowserSample;
+using Noru.Ecs.BrowserSample;
 
-Console.WriteLine("PresentationEcs browser runtime ready");
+Console.WriteLine("Noru.Ecs browser runtime ready");
 
 [SupportedOSPlatform("browser")]
 public static partial class VisualApi

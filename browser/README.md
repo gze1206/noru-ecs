@@ -4,18 +4,18 @@
 
 ## 실행
 
-저장소 루트에서:
+market-ccg 저장소 루트에서(이 저장소를 `libraries/noru-ecs` submodule로 둔 상태):
 
 ```powershell
 mise run test:ecs:browser
 ```
 
-개별 단계:
+개별 단계(market-ccg 루트 기준):
 
 ```powershell
 $dotnet = mise which dotnet
-& $dotnet run --project libraries/PresentationEcs/browser/Contracts
-& $dotnet publish libraries/PresentationEcs/browser/VisualSample -c Release
+& $dotnet run --project libraries/noru-ecs/browser/Contracts
+& $dotnet publish libraries/noru-ecs/browser/VisualSample -c Release
 mise exec -- bun tests/browser-dotnet-visual.ts
 ```
 
@@ -33,7 +33,7 @@ mise exec -- bun tests/browser-dotnet-visual.ts
 
 ## 측정 해석
 
-측정 원본과 스크린샷은 ignored 경로 libraries/PresentationEcs/artifacts/browser-dotnet에 생성한다.
+측정 원본과 스크린샷은 ignored 경로 `artifacts/browser-dotnet`(이 저장소 루트 기준)에 생성한다.
 
 - 매 실행 워밍업 30프레임, 측정 120프레임. 탐색 측정이며 장기 안정성 또는 신뢰구간 결과가 아니다.
 - p50/p95/p99는 정렬 후 ceil(n*p) 번째 값(nearest-rank), 최대값도 함께 기록한다. p99는 120개 중 119번째 관측치일 뿐이며 꼬리 분포의 정밀 추정이 아니다. 워밍업은 정수 1~3,600만 허용한다.

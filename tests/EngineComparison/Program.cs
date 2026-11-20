@@ -1,7 +1,7 @@
 using System.Text;
 using EngineComparison;
 
-IEngine[] engines = [new PresentationEcsEngine(), new ArchEngine(), new GuardedEngine(new ArchEngine()), new FrifloEngine()];
+IEngine[] engines = [new NoruEcsEngine(), new ArchEngine(), new GuardedEngine(new ArchEngine()), new FrifloEngine()];
 var results = new Dictionary<string, List<ScenarioResult>>();
 foreach (var engine in engines)
 {
@@ -29,5 +29,5 @@ var outDir = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", ".."
 Directory.CreateDirectory(outDir);
 File.WriteAllText(Path.Combine(outDir, "results.md"), sb.ToString());
 
-// 기준선(PresentationEcs)의 FAIL만 종료 코드로 알린다. 다른 엔진의 FAIL은 비교 결과이지 이 저장소의 결함이 아니다.
-return results["PresentationEcs"].Any(r => r.Verdict == Verdict.Fail) ? 1 : 0;
+// 기준선(Noru.Ecs)의 FAIL만 종료 코드로 알린다. 다른 엔진의 FAIL은 비교 결과이지 이 저장소의 결함이 아니다.
+return results["Noru.Ecs"].Any(r => r.Verdict == Verdict.Fail) ? 1 : 0;

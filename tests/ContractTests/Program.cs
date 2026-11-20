@@ -1,4 +1,4 @@
-using PresentationEcs;
+using Noru.Ecs;
 var tests = new (string, Action)[] {
     ("copy-query-and-intersection",() =>
     {

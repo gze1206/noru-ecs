@@ -10,6 +10,6 @@
   <ItemGroup>
     <PackageReference Include="Arch" Version="2.1.0" />
     <PackageReference Include="Friflo.Engine.ECS" Version="3.6.0" />
-    <ProjectReference Include="../../src/PresentationEcs/PresentationEcs.csproj" />
+    <ProjectReference Include="../../src/Noru.Ecs/Noru.Ecs.csproj" />
   </ItemGroup>
 </Project>

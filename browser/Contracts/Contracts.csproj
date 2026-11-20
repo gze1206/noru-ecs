@@ -1,4 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
 <PropertyGroup><TargetFramework>net11.0</TargetFramework><OutputType>Exe</OutputType><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
-<ItemGroup><ProjectReference Include="../../src/PresentationEcs/PresentationEcs.csproj"/><Compile Include="../VisualSample/Simulation.cs" Link="Simulation.cs"/></ItemGroup>
+<ItemGroup><ProjectReference Include="../../src/Noru.Ecs/Noru.Ecs.csproj"/><Compile Include="../VisualSample/Simulation.cs" Link="Simulation.cs"/></ItemGroup>
 </Project>

@@ -1,4 +1,4 @@
-namespace PresentationEcs;
+namespace Noru.Ecs;
 
 /// <summary>월드에 귀속된 세대 핸들. 기본값은 유효하지 않다.</summary>
 /// <param name="WorldId">소유 월드 식별자.</param>

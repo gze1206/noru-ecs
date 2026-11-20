@@ -1,4 +1,4 @@
-# PresentationEcs (초기 alpha)
+# Noru.Ecs (초기 alpha)
 
 클라이언트 표현 로직을 위한 독립 .NET ECS 기반이다. **production-ready가 아니며 브라우저 호스트는 포함하지 않는다.** 서버의 규칙 판정, 보간 시스템, 렌더러, 네트워크 codec은 구현하지 않았다.
 
@@ -11,7 +11,7 @@
 - owner-bound `CommandBuffer`: FIFO Set/Remove/Destroy, 명시적 Flush 및 Applied/Skipped 보고서. deferred create 없음.
 
 ```csharp
-using PresentationEcs;
+using Noru.Ecs;
 using var world = new World(capacity: 1024);
 var entity = world.Create();
 world.Set(entity, new Position(1, 2));
@@ -27,19 +27,14 @@ World와 CommandBuffer 모두 단일 스레드 계약이며 별도 Dispose가 �
 
 ## 검증과 패키징
 
-저장소 루트에서:
+이 저장소 루트에서(`global.json`의 .NET SDK 11.0.100 필요):
 
 ```sh
-mise run test:ecs
-mise run pack:ecs
+dotnet run --project tests/ContractTests -c Release
+dotnet pack src/Noru.Ecs -c Release -o artifacts
 ```
 
-독립 프로젝트 명령(해당 SDK 필요):
-
-```sh
-dotnet run --project libraries/PresentationEcs/tests/ContractTests -c Release
-dotnet pack libraries/PresentationEcs/src/PresentationEcs -c Release -o libraries/PresentationEcs/artifacts
-```
+market-ccg에서 git submodule(`libraries/noru-ecs`)로 소비할 때는 그 저장소 루트에서 `mise run test:ecs`, `mise run pack:ecs`, `mise run test:ecs:compare`, `mise run test:ecs:browser`를 쓴다.
 
 ContractTests는 외부 프레임워크 없는 실행형 assertion suite다. `dotnet test` 기반 테스트 탐색은 제공하지 않는다. package는 `0.1.0-alpha.1`, TFM `net11.0`으로 시작한다. 버전·명칭은 실험용이며 NuGet 공개 게시/라이선스/ID 소유권은 별도 결정이다. 생성된 nupkg가 NuGet 형식이라는 것과 외부 배포 준비가 끝났다는 것은 다르다.
 
@@ -47,6 +42,11 @@ ContractTests는 외부 프레임워크 없는 실행형 assertion suite다. `do
 
 type별 capacity 크기의 managed 배열, O(capacity) query, query 결과/명령 객체 할당. sparse-set/SoA/zero-allocation 최적화 아님. 다중 component query, 시스템 scheduler/barrier enforcement, snapshot importer, renderer/interop/WASM·AOT는 미구현이다. 기존 TS ECS를 교체하지 않는다.
 
-저장소 문서: `docs/ecs/planning.md`, `design.md`, `implementation-plan.md`, `verification.md`. NuGet 설치에 이 저장소 문서가 포함되는 것은 아니며 이 README만 패키지에 포함한다.
+설계·검증 문서는 market-ccg 저장소의 `docs/ecs/`(`planning.md`, `design.md`, `implementation-plan.md`, `verification.md`)에 있다. 패키지에는 이 README만 포함한다.
 
-최신 증분: caller-owned `CopyQuery<T>(Span<Entity>)`, `Query<T1,T2>()` 교집합을 지원한다. [범용 방향](../../docs/ecs/general-purpose.md)과 [실제 WASM 샘플 결과](../../docs/ecs/wasm-verification.md)를 참조한다. `browser/`는 별도 실행 샘플이며 core NuGet에 포함되는 런타임/renderer가 아니다.
+최신 증분: caller-owned `CopyQuery<T>(Span<Entity>)`, `Query<T1,T2>()` 교집합을 지원한다. market-ccg 저장소의 `docs/ecs/general-purpose.md`(범용 방향)와 `docs/ecs/wasm-verification.md`(실제 WASM 샘플 결과)를 참조한다. `browser/`는 별도 실행 샘플이며 core NuGet에 포함되는 런타임/renderer가 아니다.
+
+## 이력과 라이선스
+
+- market-ccg 저장소의 `libraries/PresentationEcs`에서 이력을 보존해 분리했다. 작업명 PresentationEcs를 Noru.Ecs로 바꿨다(2026-11-21).
+- 라이선스: 미정, 공개 전에 정한다. 공개 게시 시점과 NuGet ID 소유권도 아직 정하지 않았다.

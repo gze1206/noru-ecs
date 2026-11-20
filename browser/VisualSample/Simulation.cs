@@ -1,4 +1,4 @@
-namespace PresentationEcs.BrowserSample;
+namespace Noru.Ecs.BrowserSample;
 
 // Host sample, not an ECS library subsystem. Position/velocity are generic visual data.
 public sealed class Simulation : IDisposable

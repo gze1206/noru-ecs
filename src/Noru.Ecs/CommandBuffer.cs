@@ -1,4 +1,4 @@
-namespace PresentationEcs;
+namespace Noru.Ecs;
 
 /// <summary>월드 귀속 FIFO 명령 버퍼. 단일 스레드 전용이며 지연 생성과 콜백은 지원하지 않는다.</summary>
 public sealed class CommandBuffer : IDisposable

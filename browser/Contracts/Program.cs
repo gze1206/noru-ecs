@@ -1,4 +1,4 @@
-using PresentationEcs.BrowserSample;
+using Noru.Ecs.BrowserSample;
 using var a=new Simulation(64,42); using var b=new Simulation(64,42);
 Check(a.Pack().Length==128);
 Check(a.Pack().SequenceEqual(b.Pack()));

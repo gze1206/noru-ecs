@@ -8,5 +8,5 @@
     <Nullable>enable</Nullable>
     <WasmBuildNative>false</WasmBuildNative>
   </PropertyGroup>
-  <ItemGroup><ProjectReference Include="../../src/PresentationEcs/PresentationEcs.csproj" /></ItemGroup>
+  <ItemGroup><ProjectReference Include="../../src/Noru.Ecs/Noru.Ecs.csproj" /></ItemGroup>
 </Project>

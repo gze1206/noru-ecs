@@ -5,7 +5,7 @@ namespace EngineComparison;
 /// <summary>엔진 중립 핸들. 각 어댑터가 자기 엔진의 값을 그대로 담는다. 어댑터는 검증을 보태지 않는다.</summary>
 public readonly record struct Handle(object? Ref, long A, long B);
 
-// 두 엔진 모두에서 같은 값 타입을 쓴다. IComponent는 Friflo 요구이며 Arch/PresentationEcs에는 영향이 없다.
+// 두 엔진 모두에서 같은 값 타입을 쓴다. IComponent는 Friflo 요구이며 Arch/Noru.Ecs에는 영향이 없다.
 public struct Num : IComponent { public int V; }
 public struct Real : IComponent { public float V; }
 
