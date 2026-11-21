@@ -421,7 +421,7 @@ public sealed class World : IDisposable
     {
         EnsureUsable();
         return events.TryGetValue(typeof(T), out var raw)
-            ? System.Runtime.InteropServices.CollectionsMarshal.AsSpan(((EventQueue<T>)raw).Read)
+            ? ((EventQueue<T>)raw).Read.AsSpan()
             : ReadOnlySpan<T>.Empty;
     }
 
@@ -447,12 +447,12 @@ public sealed class World : IDisposable
         resources.Clear();
         events.Clear();
         free.Clear();
-        Array.Clear(alive);
-        Array.Clear(generations);
+        Array.Clear(alive, 0, alive.Length);
+        Array.Clear(generations, 0, generations.Length);
         count = 0;
     }
 
-    internal void EnsureUsable() => ObjectDisposedException.ThrowIf(disposed, this);
+    internal void EnsureUsable() => Guard.NotDisposed(disposed, this);
 
     // 저장소를 먼저 늘리고 슬롯 배열은 새로 만든 뒤 교체한다. 도중 OutOfMemory가 나도 월드 용량은 그대로이고
     // 저장소가 더 클 뿐이라 불변식(저장소 길이 >= 용량)이 깨지지 않는다.
@@ -474,8 +474,8 @@ public sealed class World : IDisposable
     private interface IEventQueue { void Advance(); }
     private sealed class EventQueue<T> : IEventQueue where T : struct
     {
-        internal List<T> Read = new();
-        internal List<T> Write = new();
+        internal EventBuffer<T> Read = new();
+        internal EventBuffer<T> Write = new();
         public void Advance()
         {
             Read.Clear();

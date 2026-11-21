@@ -15,6 +15,15 @@
 - 시스템과 스케줄러: `ISystem.Update(SystemContext)` 또는 `Action<SystemContext>`를 `Scheduler.Add`로 등록하고 `Scheduler.Update(dt)`로 한 프레임을 돈다. `SystemContext`는 `World`, 스케줄러 소유 `Commands`, `DeltaTime`을 준다.
 - 이벤트(타입별, `T : struct`): `SendEvent<T>` / `ReadEvents<T>`(`ReadOnlySpan<T>`) / `AdvanceEvents`. 프레임 단위 이중 버퍼다.
 
+### 지원 타깃
+
+`net11.0`, `net8.0`, `netstandard2.1`을 함께 빌드한다. 공개 API와 동작은 타깃마다 같다. `netstandard2.1`은 Godot/Unity 같은 .NET 8 이하 호스트를 위한 것이다.
+
+- 세 타깃 모두 계약 테스트 29개가 통과한다. 단 net8.0·netstandard2.1 산출물도 net11 런타임에서 실행해 확인했고, 해당 런타임에서 직접 돌리지는 못했다(그 SDK/런타임이 이 환경에 없음).
+- `netstandard2.1` 산출물에서 `init` 마커 형식은 내부 폴리필이며 공개 API에 나타나지 않는다.
+- 다른 타깃으로 테스트하려면 `dotnet run --project tests/ContractTests -c Release -p:NoruEcsTfm=netstandard2.1`처럼 준다.
+- Godot·Redot·Stride에서 실제로 참조되는지는 확인 못 함.
+
 ### 안정 영역과 골격 영역
 
 | 영역 | 상태 |

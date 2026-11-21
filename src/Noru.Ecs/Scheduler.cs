@@ -6,8 +6,8 @@ public readonly struct SystemContext
     /// <summary>시스템 단위 테스트처럼 스케줄러 밖에서 직접 만들 때 쓴다. world/commands가 null이면 ArgumentNullException.</summary>
     public SystemContext(World world, CommandBuffer commands, float deltaTime)
     {
-        ArgumentNullException.ThrowIfNull(world);
-        ArgumentNullException.ThrowIfNull(commands);
+        Guard.NotNull(world, nameof(world));
+        Guard.NotNull(commands, nameof(commands));
         World = world;
         Commands = commands;
         DeltaTime = deltaTime;
@@ -45,7 +45,7 @@ public sealed class Scheduler : IDisposable
     /// <summary>world에 귀속된 버퍼를 하나 만든다. null이면 ArgumentNullException, 폐기된 월드면 ObjectDisposedException.</summary>
     public Scheduler(World world)
     {
-        ArgumentNullException.ThrowIfNull(world);
+        Guard.NotNull(world, nameof(world));
         this.world = world;
         commands = world.CreateCommandBuffer();
     }
@@ -57,7 +57,7 @@ public sealed class Scheduler : IDisposable
     public void Add(ISystem system)
     {
         EnsureIdle();
-        ArgumentNullException.ThrowIfNull(system);
+        Guard.NotNull(system, nameof(system));
         systems.Add(system);
     }
 
@@ -65,7 +65,7 @@ public sealed class Scheduler : IDisposable
     public void Add(Action<SystemContext> update)
     {
         EnsureIdle();
-        ArgumentNullException.ThrowIfNull(update);
+        Guard.NotNull(update, nameof(update));
         systems.Add(new DelegateSystem(update));
     }
 
@@ -113,7 +113,7 @@ public sealed class Scheduler : IDisposable
         systems.Clear();
     }
 
-    private void EnsureNotDisposed() => ObjectDisposedException.ThrowIf(disposed, this);
+    private void EnsureNotDisposed() => Guard.NotDisposed(disposed, this);
 
     private void EnsureIdle()
     {

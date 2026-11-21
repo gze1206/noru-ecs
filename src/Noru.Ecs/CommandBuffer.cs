@@ -152,7 +152,7 @@ public sealed class CommandBuffer : IDisposable
 
     private void EnsureUsable()
     {
-        ObjectDisposedException.ThrowIf(disposed, this);
+        Guard.NotDisposed(disposed, this);
         world.EnsureUsable();
     }
 
