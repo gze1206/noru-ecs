@@ -21,6 +21,7 @@ public sealed class World : IDisposable
     private readonly Stack<int> free;
     private readonly Dictionary<Type, IStore> stores = new();
     private readonly Dictionary<Type, object> resources = new();
+    private readonly Dictionary<Type, IEventQueue> events = new();
     private int count;
     private bool disposed;
 
@@ -302,6 +303,43 @@ public sealed class World : IDisposable
         return resources.Remove(typeof(T));
     }
 
+    /// <summary>
+    /// 타입 T 이벤트를 쓰기 쪽 버퍼 끝에 복사해 넣는다. 다음 AdvanceEvents 뒤 한 이벤트 프레임 동안 ReadEvents에 발행 순서대로 보인다.
+    /// 지금 읽는 쪽 버퍼는 바꾸지 않으므로 ReadEvents 순회 중에 보내도 안전하다.
+    /// </summary>
+    public void SendEvent<T>(in T value) where T : struct
+    {
+        EnsureUsable();
+        if (!events.TryGetValue(typeof(T), out var raw))
+        {
+            raw = new EventQueue<T>();
+            events.Add(typeof(T), raw);
+        }
+        ((EventQueue<T>)raw).Write.Add(value);
+    }
+
+    /// <summary>
+    /// 직전 AdvanceEvents 이전 이벤트 프레임에 보낸 T 이벤트를 발행 순서대로 돌려준다. 같은 이벤트 프레임 안에서는 몇 번 읽어도 같다.
+    /// span은 다음 AdvanceEvents 또는 Dispose 전까지만 쓴다. 이후에는 다른 이벤트를 가리킬 수 있다.
+    /// </summary>
+    public ReadOnlySpan<T> ReadEvents<T>() where T : struct
+    {
+        EnsureUsable();
+        return events.TryGetValue(typeof(T), out var raw)
+            ? System.Runtime.InteropServices.CollectionsMarshal.AsSpan(((EventQueue<T>)raw).Read)
+            : ReadOnlySpan<T>.Empty;
+    }
+
+    /// <summary>
+    /// 모든 타입의 이벤트 프레임을 넘긴다. 읽는 쪽을 비우고(값 참조 해제) 그동안 보낸 이벤트를 읽는 쪽으로 옮긴다.
+    /// Scheduler.Update가 시작할 때 한 번 부른다. 스케줄러 없이 돌 때는 호스트가 프레임마다 한 번 부른다.
+    /// </summary>
+    public void AdvanceEvents()
+    {
+        EnsureUsable();
+        foreach (var queue in events.Values) queue.Advance();
+    }
+
     /// <summary>이 월드에만 적용하는 독립 FIFO 버퍼를 만든다. 호출자가 Dispose해야 한다.</summary>
     public CommandBuffer CreateCommandBuffer() { EnsureUsable(); return new CommandBuffer(this); }
 
@@ -312,6 +350,7 @@ public sealed class World : IDisposable
         disposed = true;
         stores.Clear();
         resources.Clear();
+        events.Clear();
         free.Clear();
         Array.Clear(alive);
         Array.Clear(generations);
@@ -319,6 +358,18 @@ public sealed class World : IDisposable
     }
 
     internal void EnsureUsable() => ObjectDisposedException.ThrowIf(disposed, this);
+
+    private interface IEventQueue { void Advance(); }
+    private sealed class EventQueue<T> : IEventQueue where T : struct
+    {
+        internal List<T> Read = new();
+        internal List<T> Write = new();
+        public void Advance()
+        {
+            Read.Clear();
+            (Read, Write) = (Write, Read);
+        }
+    }
 
     private interface IStore { bool Remove(int index); }
     private sealed class Store<T>(int capacity) : IStore where T : struct

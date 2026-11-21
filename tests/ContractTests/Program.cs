@@ -560,6 +560,68 @@ var tests = new (string, Action)[] {
         try { ds2.Update(0); throw new Exception("expected inner"); }
         catch(FormatException ex) { Check(ReferenceEquals(ex,inner)); }
     }),
+    ("events",() =>
+    {
+        var w=new World(2);
+        Check(w.ReadEvents<Hit>().Length==0);
+        w.SendEvent(new Hit(1)); w.SendEvent(new Hit(2)); w.SendEvent(3);
+        // 보낸 이벤트 프레임에는 보이지 않고, AdvanceEvents 다음 한 프레임 동안 발행 순서대로 보인다.
+        Check(w.ReadEvents<Hit>().Length==0&&w.ReadEvents<int>().Length==0);
+        w.AdvanceEvents();
+        var r=w.ReadEvents<Hit>();
+        Check(r.Length==2&&r[0].V==1&&r[1].V==2&&w.ReadEvents<int>().ToArray().SequenceEqual(new[]{3}));
+        Check(w.ReadEvents<float>().Length==0);
+        // 순회 중 발행은 읽는 중인 span을 바꾸지 않고 다음 프레임으로 간다. 같은 프레임에 다시 읽어도 같은 내용이다.
+        int seen=0;
+        foreach(var h in w.ReadEvents<Hit>()) { w.SendEvent(new Hit(h.V*10)); seen++; }
+        Check(seen==2&&w.ReadEvents<Hit>().Length==2&&w.ReadEvents<Hit>()[1].V==2);
+        w.AdvanceEvents();
+        Check(w.ReadEvents<Hit>().ToArray().SequenceEqual(new[]{new Hit(10),new Hit(20)})&&w.ReadEvents<int>().Length==0);
+        w.AdvanceEvents();
+        Check(w.ReadEvents<Hit>().Length==0);
+        // 참조를 담은 이벤트는 읽기 프레임이 지나면 저장소에 남지 않는다.
+        var weak=PlantEvent(w);
+        Check(!Collected(weak));
+        w.AdvanceEvents();
+        Check(w.ReadEvents<Named>().Length==1&&!Collected(weak));
+        w.AdvanceEvents();
+        Check(w.ReadEvents<Named>().Length==0&&Collected(weak));
+        // 버퍼 용량을 다 쓴 뒤의 정상 프레임은 할당하지 않는다.
+        for(int i=0;i<100;i++){ w.SendEvent(new Hit(i)); w.SendEvent(new Hit(i)); w.AdvanceEvents(); _=w.ReadEvents<Hit>().Length; }
+        long before=GC.GetAllocatedBytesForCurrentThread();
+        for(int i=0;i<1000;i++){ w.SendEvent(new Hit(i)); w.SendEvent(new Hit(i)); w.AdvanceEvents(); Check(w.ReadEvents<Hit>().Length==2); }
+        Check(GC.GetAllocatedBytesForCurrentThread()==before);
+        var held=PlantEvent(w);
+        w.Dispose();
+        Check(Collected(held));
+        Throws<ObjectDisposedException>(()=>w.SendEvent(new Hit(1)));
+        Throws<ObjectDisposedException>(()=>w.ReadEvents<Hit>().ToArray());
+        Throws<ObjectDisposedException>(()=>w.AdvanceEvents());
+    }),
+    ("scheduler-events",() =>
+    {
+        using var w=new World(2);
+        using var s=new Scheduler(w);
+        var early=new List<int>(); var late=new List<int>();
+        int frame=0; bool fail=false;
+        // 읽는 시스템이 보내는 시스템 앞에 있든 뒤에 있든 모든 이벤트를 정확히 한 번, 다음 프레임에 본다.
+        s.Add(ctx=>{ foreach(var h in ctx.World.ReadEvents<Hit>()) early.Add(h.V); });
+        s.Add(ctx=>{ ctx.World.SendEvent(new Hit(frame)); if(fail) throw new FormatException(); });
+        s.Add(ctx=>{ foreach(var h in ctx.World.ReadEvents<Hit>()) late.Add(h.V); });
+        w.SendEvent(new Hit(-1));   // Update 밖(입력 처리 등)에서 보낸 이벤트는 바로 다음 Update에서 보인다
+        for(frame=0;frame<3;frame++) s.Update(0);
+        Check(early.SequenceEqual(new[]{-1,0,1})&&late.SequenceEqual(new[]{-1,0,1}));
+        // 실패한 프레임에서 이미 보낸 이벤트는 되돌리지 않고 다음 프레임에 보인다.
+        fail=true; frame=7;
+        Throws<FormatException>(()=>s.Update(0));
+        fail=false; frame=8;
+        s.Update(0);
+        Check(early.SequenceEqual(new[]{-1,0,1,2,7})&&late.SequenceEqual(new[]{-1,0,1,7}));
+        // 잘못된 dt나 재진입 거부는 이벤트 프레임을 넘기지 않는다.
+        Throws<ArgumentOutOfRangeException>(()=>s.Update(float.NaN));
+        Check(w.ReadEvents<Hit>().ToArray().SequenceEqual(new[]{new Hit(7)}));
+    }),
+    ("integration-scheduled-game-loop",() => ScheduledGameLoop.Run(frames:600)),
     ("integration-mini-game-loop",() => MiniGameLoop.Run(frames:600)),
     ("public-api-snapshot",() => ApiSurface.Verify()),
     ("differential-fuzz",() =>
@@ -582,7 +644,10 @@ static WeakReference PlantDeferred(CommandBuffer q, Entity e) { var payload = ne
 static bool Collected(WeakReference weak) { GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); return !weak.IsAlive; }
 [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 static WeakReference PlantResource(World w) { var payload = new List<int>(); w.SetResource(payload); return new WeakReference(payload); }
+[System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+static WeakReference PlantEvent(World w) { var payload = new object(); w.SendEvent(new Named { Name = "event", Payload = payload }); return new WeakReference(payload); }
 readonly record struct Clock(double Time);
+readonly record struct Hit(int V);
 sealed class Recorder(string name, List<string>? log, Action<SystemContext> body) : ISystem
 {
     public void Update(SystemContext context) { log?.Add(name); body(context); }

@@ -80,7 +80,10 @@ sealed class Noru.Ecs.World : IDisposable
   Int32 CopyQuery<T1, T2>(Span<Entity> destination) where T1 : struct where T2 : struct
   Int32 CopyQuery<T>(Span<Entity> destination) where T : struct
   Int32 CopyQueryWithout<T, TExclude>(Span<Entity> destination) where T : struct where TExclude : struct
+  ReadOnlySpan<T> ReadEvents<T>() where T : struct
+  Void AdvanceEvents()
   Void Dispose()
+  Void SendEvent<T>(in T value) where T : struct
   Void Set<T>(Entity entity, in T value) where T : struct
   Void SetResource<T>(T value) where T : notnull
   ctor(Int32 capacity = 1024, UInt32 maxGeneration = 4294967295)

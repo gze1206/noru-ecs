@@ -70,7 +70,7 @@ public sealed class Scheduler : IDisposable
     }
 
     /// <summary>
-    /// 한 프레임을 실행한다. 시스템을 등록 순서대로 호출하고, 각 시스템이 정상 종료하면 버퍼를 Flush한다. 시스템이 던지면 그 시스템이 버퍼에 남긴 대기 명령은 버리고(적용하지 않음)
+    /// 한 프레임을 실행한다. 먼저 World.AdvanceEvents로 이벤트 프레임을 넘긴 뒤 시스템을 등록 순서대로 호출하고, 각 시스템이 정상 종료하면 버퍼를 Flush한다. 시스템이 던지면 그 시스템이 버퍼에 남긴 대기 명령은 버리고(적용하지 않음)
     /// 같은 예외 인스턴스를 그대로 전파하며 남은 시스템은 실행하지 않는다. 시스템이 이미 월드에 직접 한 변경은 되돌리지 않는다.
     /// Flush가 던지면(예: 최대 용량 소진) 그 예외를 전파하고 남은 시스템을 건너뛴다. 어느 경우든 스케줄러는 계속 쓸 수 있고 다음
     /// Update는 첫 시스템부터 다시 돈다. deltaTime이 NaN/무한/음수면 아무것도 실행하지 않고 ArgumentOutOfRangeException.
@@ -84,6 +84,7 @@ public sealed class Scheduler : IDisposable
         running = true;
         try
         {
+            world.AdvanceEvents();
             var context = new SystemContext(world, commands, deltaTime);
             for (int i = 0; i < systems.Count; i++)
             {

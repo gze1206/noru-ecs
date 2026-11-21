@@ -102,7 +102,7 @@ sealed class DifferentialFuzz
 
     void Step()
     {
-        int op = rng.Next(100);
+        int op = rng.Next(108);
         int type = rng.Next(Types);
         int value = rng.Next(1000);
         switch (op)
@@ -118,8 +118,40 @@ sealed class DifferentialFuzz
             case < 74: DoQueuePending(type, value); break;
             case < 78: { log.Add("buffer.Clear()"); buffer.Clear(); ModelClear(); break; }
             case < 90: DoFlush(); break;
-            default: DoResolve(); break;
+            case < 100: DoResolve(); break;
+            default: DoEvents(value); break;
         }
+    }
+
+    // 이벤트 모델: 쓰기/읽기 리스트 두 개. Advance는 읽기를 버리고 쓰기를 읽기로 옮긴다.
+    readonly List<int> eventsWrite = new();
+    readonly List<int> eventsRead = new();
+
+    void DoEvents(int value)
+    {
+        switch (rng.Next(4))
+        {
+            case 0:
+            case 1:
+                log.Add($"SendEvent({value})");
+                world.SendEvent(new CA(value));
+                eventsWrite.Add(value);
+                break;
+            case 2:
+                log.Add("AdvanceEvents()");
+                world.AdvanceEvents();
+                eventsRead.Clear();
+                eventsRead.AddRange(eventsWrite);
+                eventsWrite.Clear();
+                break;
+            default:
+                log.Add("ReadEvents()");
+                break;
+        }
+        var read = world.ReadEvents<CA>();
+        Expect(read.Length == eventsRead.Count, "ReadEvents length");
+        for (int i = 0; i < read.Length; i++) Expect(read[i].V == eventsRead[i], "ReadEvents order");
+        Expect(world.ReadEvents<CB>().Length == 0, "ReadEvents other type");
     }
 
     void DoCreate()

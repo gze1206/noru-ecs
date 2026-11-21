@@ -13,6 +13,7 @@
 - 월드 리소스(타입당 하나, class/struct): `SetResource<T>` / `TryGetResource<T>` / `RemoveResource<T>`.
 - owner-bound `CommandBuffer`: FIFO `Create`/`Set`/`Remove`/`Destroy`, 명시적 `Flush`와 Applied/Skipped 보고서. `Create()`는 `PendingEntity` 토큰을 주고 Flush 뒤 `Resolve`로 실제 핸들을 얻는다.
 - 시스템과 스케줄러: `ISystem.Update(SystemContext)` 또는 `Action<SystemContext>`를 `Scheduler.Add`로 등록하고 `Scheduler.Update(dt)`로 한 프레임을 돈다. `SystemContext`는 `World`, 스케줄러 소유 `Commands`, `DeltaTime`을 준다.
+- 이벤트(타입별, `T : struct`): `SendEvent<T>` / `ReadEvents<T>`(`ReadOnlySpan<T>`) / `AdvanceEvents`. 프레임 단위 이중 버퍼다.
 
 ### 안정 영역과 골격 영역
 
@@ -20,9 +21,9 @@
 |---|---|
 | 핸들 수명(세대, 월드 id, 은퇴), 컴포넌트 CRUD, 1~3 타입 query/CopyQuery, CommandBuffer FIFO·지연 생성 | 안정. 계약·퍼즈·통합 테스트로 고정 |
 | 제외 query(`QueryWithout`, 포함 1개·제외 1개), 전체 열거, 월드 리소스 | 골격만 있음. 최소 형태이며 게임 요구에 따라 넓힐 수 있다 |
-| 시스템/스케줄러(등록 순서 실행, 시스템 끝 Flush, 예외 전파) | 골격. 계약 테스트로 고정했지만 실제 게임에서 검증 전이다. 순서 지정·단계는 요구가 생기면 넓힌다 |
+| 시스템/스케줄러(등록 순서 실행, 시스템 끝 Flush, 예외 전파), 이벤트(이중 버퍼) | 골격. 계약 테스트로 고정했지만 실제 게임에서 검증 전이다. 순서 지정·단계는 요구가 생기면 넓힌다 |
 | 성능 특성(O(capacity) 순회, 고정 배열) | 미정. Arch/Friflo 대비 감수 가능한 수준만 목표(수치 미정) |
-| 이벤트, 태그 전용 저장소, 직렬화, 스레드 안전성, 4개 이상 타입 query | 제공하지 않음 |
+| 태그 전용 저장소, 직렬화, 스레드 안전성, 4개 이상 타입 query | 제공하지 않음 |
 
 ## 게임 루프 사용 예
 
@@ -57,14 +58,19 @@ scheduler.Add(ctx =>
         life = life with { Seconds = life.Seconds - ctx.DeltaTime };
         if (life.Seconds > 0) continue;
         ctx.Commands.Destroy(e);
+        w.SendEvent(new Expired(e));        // 다음 프레임에 모든 시스템이 한 번씩 본다
         var spark = ctx.Commands.Create();  // 지연 생성: Flush 때 실제 엔티티가 된다
         if (w.TryGet<Position>(e, out var at)) ctx.Commands.Set(spark, at);
         ctx.Commands.Set(spark, new Lifetime(0.3f));
     }
 });
 
-// 3) 앞 시스템의 Destroy/Create는 이미 적용돼 있다
-scheduler.Add(ctx => { /* 렌더 데이터 수집 등 */ });
+// 3) 앞 시스템의 Destroy/Create는 이미 적용돼 있다. 이벤트는 지난 프레임에 보낸 것이 보인다
+int score = 0;
+scheduler.Add(ctx =>
+{
+    foreach (var ev in ctx.World.ReadEvents<Expired>()) score++;
+});
 
 void Frame(float dt) => scheduler.Update(dt);
 
@@ -72,6 +78,7 @@ readonly record struct Position(float X, float Y);
 readonly record struct Velocity(float X, float Y);
 readonly record struct Lifetime(float Seconds);
 readonly record struct Frozen;
+readonly record struct Expired(Entity Entity);
 ```
 
 - `CopyQuery` 결과는 핸들 스냅샷이다. 같은 프레임에 즉시(`world.Destroy`) 파괴했다면 이후 원소는 `world.Has`/`IsAlive`로 다시 확인한다. 버퍼에 기록한 변경은 Flush 전까지 월드에 보이지 않는다.
@@ -131,13 +138,25 @@ readonly record struct Frozen;
 - 스케줄러는 월드를 폐기하지 않는다. 스케줄러 `Dispose`는 소유 버퍼만 해제한다. 정상 프레임(빈 버퍼)은 할당하지 않는다.
 - `SystemContext`는 public 생성자가 있어 시스템을 스케줄러 없이 단위 테스트할 수 있다.
 
+### 이벤트
+
+- 타입별 큐 두 개(쓰기·읽기)다. `SendEvent<T>`는 쓰기 쪽 끝에 값을 복사한다. `ReadEvents<T>`는 읽기 쪽을 발행 순서대로 준다. `AdvanceEvents`는 읽기 쪽을 비우고 쓰기 쪽을 읽기 쪽으로 옮긴다(모든 타입 한꺼번에).
+- **수명: 보낸 이벤트는 다음 `AdvanceEvents` 뒤 정확히 한 이벤트 프레임 동안 보이고, 그다음 `AdvanceEvents`에서 사라진다.** 보낸 이벤트 프레임 안에서는 보이지 않는다.
+- `Scheduler.Update`는 시작할 때(dt 검사·재진입 검사를 통과한 뒤, 첫 시스템 전) `AdvanceEvents`를 한 번 부른다. 그래서 프레임 N에서 보낸 이벤트(또는 Update N과 N+1 사이에 호스트가 보낸 이벤트)는 프레임 N+1의 모든 시스템이 등록 순서와 무관하게 한 번씩 본다. 같은 프레임 반응은 없다(1프레임 지연). (판단: 독자별 커서 없이 "읽기 쪽은 프레임 내내 고정"이 가장 단순하고 순서에 무관하게 결정적이다.)
+- 읽기 쪽은 프레임 동안 바뀌지 않으므로 같은 프레임에 몇 번 읽어도, 어느 시스템이 읽어도 같다. 읽어도 소비되지 않는다.
+- **순회 중 발행:** `ReadEvents` span을 도는 중에 같은 타입을 `SendEvent`해도 span은 바뀌지 않는다. 새 이벤트는 다음 프레임에 보인다.
+- 실패한 프레임에서 이미 보낸 이벤트는 되돌리지 않고 다음 프레임에 보인다. 잘못된 dt·재진입으로 거부된 `Update`는 이벤트 프레임을 넘기지 않는다.
+- 돌려준 span은 다음 `AdvanceEvents`/`Dispose` 전까지만 쓴다. 그 뒤에는 다른 이벤트를 가리킬 수 있다. 사라진 이벤트의 참조 필드는 저장소에 남지 않는다.
+- 한 월드에 `Update`하는 스케줄러를 둘 이상 두면 각 `Update`가 이벤트 프레임을 넘긴다. 이벤트를 쓰면 스케줄러를 하나만 둔다. 스케줄러 없이 돌 때는 호스트가 프레임마다 `AdvanceEvents`를 한 번 부른다.
+- 폐기된 월드에서는 세 메서드 모두 `ObjectDisposedException`이다. 버퍼 용량을 다 채운 뒤의 정상 프레임은 할당하지 않는다.
+
 ### 스레드
 
 - **스레드 안전하지 않다.** `World`, `CommandBuffer`, `Scheduler`는 한 스레드에서만 쓴다. 동시 읽기 안전성도 보장하지 않는다(확인 못 함).
 
 ### 의도적으로 제공하지 않는 것
 
-시스템 단계(phase)·의존성 정렬·병렬 실행·시스템 제거/비활성화, 이벤트, 직렬화·스냅샷, 스레드 안전성, 성장형 용량, 4개 이상 타입 query, 정렬·부모-자식 관계. 필요하면 게임 요구가 정해진 뒤 따로 결정한다.
+시스템 단계(phase)·의존성 정렬·병렬 실행·시스템 제거/비활성화, 같은 프레임 이벤트 전달·독자별 커서·이벤트 구독 콜백, 직렬화·스냅샷, 스레드 안전성, 성장형 용량, 4개 이상 타입 query, 정렬·부모-자식 관계. 필요하면 게임 요구가 정해진 뒤 따로 결정한다.
 
 ## 검증과 패키징
 
