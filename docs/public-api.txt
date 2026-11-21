@@ -70,16 +70,20 @@ sealed class Noru.Ecs.World : IDisposable
   Boolean TryGetResource<T>(out T value) where T : notnull
   CommandBuffer CreateCommandBuffer()
   Entity Create()
+  Entity[] Query<T1, T2, T3, T4>() where T1 : struct where T2 : struct where T3 : struct where T4 : struct
   Entity[] Query<T1, T2, T3>() where T1 : struct where T2 : struct where T3 : struct
   Entity[] Query<T1, T2>() where T1 : struct where T2 : struct
   Entity[] Query<T>() where T : struct
   Entity[] QueryEntities()
   Entity[] QueryWithout<T, TExclude>() where T : struct where TExclude : struct
+  Entity[] QueryWithout<T1, T2, TExclude>() where T1 : struct where T2 : struct where TExclude : struct
   Int32 CopyEntities(Span<Entity> destination)
+  Int32 CopyQuery<T1, T2, T3, T4>(Span<Entity> destination) where T1 : struct where T2 : struct where T3 : struct where T4 : struct
   Int32 CopyQuery<T1, T2, T3>(Span<Entity> destination) where T1 : struct where T2 : struct where T3 : struct
   Int32 CopyQuery<T1, T2>(Span<Entity> destination) where T1 : struct where T2 : struct
   Int32 CopyQuery<T>(Span<Entity> destination) where T : struct
   Int32 CopyQueryWithout<T, TExclude>(Span<Entity> destination) where T : struct where TExclude : struct
+  Int32 CopyQueryWithout<T1, T2, TExclude>(Span<Entity> destination) where T1 : struct where T2 : struct where TExclude : struct
   ReadOnlySpan<T> ReadEvents<T>() where T : struct
   Void AdvanceEvents()
   Void Dispose()

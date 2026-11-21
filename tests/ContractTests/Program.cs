@@ -451,6 +451,44 @@ var tests = new (string, Action)[] {
         Throws<ObjectDisposedException>(()=>w.QueryEntities());
         Throws<ObjectDisposedException>(()=>w.CopyEntities(buffer));
     }),
+    ("query-four-and-multi-without",() =>
+    {
+        using var w=new World(6);
+        var a=w.Create(); var b=w.Create(); var c=w.Create(); var d=w.Create(); var e=w.Create();
+        foreach(var x in new[]{a,b,c,d,e}) w.Set(x,1);
+        foreach(var x in new[]{b,c,d,e}) w.Set(x,2f);
+        foreach(var x in new[]{c,d,e}) w.Set(x,3.0);
+        foreach(var x in new[]{d,e}) w.Set(x,(short)4);
+        Check(w.Query<int,float,double,short>().SequenceEqual(new[]{d,e}));
+        Check(w.Query<int,int,int,int>().SequenceEqual(w.Query<int>()));
+        Check(w.Query<int,float,float,double>().SequenceEqual(w.Query<int,float,double>()));
+        Check(w.Query<int,float,double,long>().Length==0);
+        var buffer=new Entity[4]; buffer[3]=a;
+        Check(w.CopyQuery<int,float,double,short>(Span<Entity>.Empty)==2);
+        Check(w.CopyQuery<int,float,double,short>(buffer.AsSpan(0,1))==2&&buffer[0]==d&&buffer[1]==default);
+        Check(w.CopyQuery<int,float,double,short>(buffer)==2&&buffer[1]==e&&buffer[2]==default&&buffer[3]==a);
+        Check(w.CopyQuery<int,float,double,long>(buffer)==0&&buffer[0]==d);
+        // 포함 2개 + 제외 1개: 마지막 타입 인자가 제외다.
+        Check(w.QueryWithout<int,float,short>().SequenceEqual(new[]{b,c}));
+        Check(w.QueryWithout<int,float,long>().SequenceEqual(new[]{b,c,d,e}));
+        Check(w.QueryWithout<int,int,float>().SequenceEqual(w.QueryWithout<int,float>())&&w.QueryWithout<int,int,float>().SequenceEqual(new[]{a}));
+        Check(w.QueryWithout<int,float,float>().Length==0&&w.QueryWithout<int,float,int>().Length==0);
+        Check(w.QueryWithout<long,float,short>().Length==0);
+        Check(w.CopyQueryWithout<int,float,short>(buffer.AsSpan(0,1))==2&&buffer[0]==b&&buffer[1]==e);
+        Check(w.CopyQueryWithout<int,float,short>(buffer)==2&&buffer[1]==c&&buffer[2]==default);
+        Check(w.CopyQueryWithout<int,float,float>(buffer)==0&&w.CopyQueryWithout<int,float,long>(Span<Entity>.Empty)==4);
+        Check(w.Remove<short>(d)&&w.QueryWithout<int,float,short>().SequenceEqual(new[]{b,c,d}));
+        Check(w.Destroy(c)&&w.Query<int,float,double,short>().SequenceEqual(new[]{e})&&w.QueryWithout<int,float,short>().SequenceEqual(new[]{b,d}));
+        for(int i=0;i<100;i++){ w.CopyQuery<int,float,double,short>(buffer); w.CopyQueryWithout<int,float,short>(buffer); }
+        long before=GC.GetAllocatedBytesForCurrentThread();
+        for(int i=0;i<1000;i++){ w.CopyQuery<int,float,double,short>(buffer); w.CopyQueryWithout<int,float,short>(buffer); }
+        Check(GC.GetAllocatedBytesForCurrentThread()==before);
+        w.Dispose();
+        Throws<ObjectDisposedException>(()=>w.Query<int,float,double,short>());
+        Throws<ObjectDisposedException>(()=>w.CopyQuery<int,float,double,short>(buffer));
+        Throws<ObjectDisposedException>(()=>w.QueryWithout<int,float,short>());
+        Throws<ObjectDisposedException>(()=>w.CopyQueryWithout<int,float,short>(buffer));
+    }),
     ("resources",() =>
     {
         var w=new World(1);

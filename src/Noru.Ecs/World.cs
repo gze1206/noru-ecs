@@ -276,6 +276,83 @@ public sealed class World : IDisposable
         return matched;
     }
 
+    /// <summary>네 컴포넌트를 모두 가진 슬롯순 핸들 배열 스냅샷. 중복 타입은 더 적은 타입 query와 같다.</summary>
+    public Entity[] Query<T1, T2, T3, T4>() where T1 : struct where T2 : struct where T3 : struct where T4 : struct
+    {
+        EnsureUsable();
+        if (!stores.TryGetValue(typeof(T1), out var first) || !stores.TryGetValue(typeof(T2), out var second)
+            || !stores.TryGetValue(typeof(T3), out var third) || !stores.TryGetValue(typeof(T4), out var fourth))
+            return Array.Empty<Entity>();
+        var a = (Store<T1>)first;
+        var b = (Store<T2>)second;
+        var c = (Store<T3>)third;
+        var d = (Store<T4>)fourth;
+        var result = new List<Entity>();
+        for (int i = 0; i < alive.Length; i++)
+            if (alive[i] && a.Present[i] && b.Present[i] && c.Present[i] && d.Present[i]) result.Add(new Entity(id, i, generations[i]));
+        return result.ToArray();
+    }
+
+    /// <summary>네 컴포넌트 교집합 매칭 총수를 반환하며 CopyQuery&lt;T&gt;와 같은 prefix 규칙으로 기록한다. 할당하지 않는다.</summary>
+    public int CopyQuery<T1, T2, T3, T4>(Span<Entity> destination) where T1 : struct where T2 : struct where T3 : struct where T4 : struct
+    {
+        EnsureUsable();
+        if (!stores.TryGetValue(typeof(T1), out var first) || !stores.TryGetValue(typeof(T2), out var second)
+            || !stores.TryGetValue(typeof(T3), out var third) || !stores.TryGetValue(typeof(T4), out var fourth))
+            return 0;
+        var a = (Store<T1>)first;
+        var b = (Store<T2>)second;
+        var c = (Store<T3>)third;
+        var d = (Store<T4>)fourth;
+        int matched = 0;
+        for (int i = 0; i < alive.Length; i++)
+        {
+            if (!alive[i] || !a.Present[i] || !b.Present[i] || !c.Present[i] || !d.Present[i]) continue;
+            if (matched < destination.Length) destination[matched] = new Entity(id, i, generations[i]);
+            matched++;
+        }
+        return matched;
+    }
+
+    /// <summary>
+    /// T1과 T2를 모두 가졌고 TExclude는 없는 슬롯순 핸들 배열 스냅샷. 마지막 타입 인자가 제외 대상이다.
+    /// TExclude가 T1 또는 T2와 같으면 항상 비어 있다. 제외가 둘 이상이면 결과를 Has로 거른다.
+    /// </summary>
+    public Entity[] QueryWithout<T1, T2, TExclude>() where T1 : struct where T2 : struct where TExclude : struct
+    {
+        EnsureUsable();
+        if (typeof(T1) == typeof(TExclude) || typeof(T2) == typeof(TExclude)
+            || !stores.TryGetValue(typeof(T1), out var first) || !stores.TryGetValue(typeof(T2), out var second))
+            return Array.Empty<Entity>();
+        var a = (Store<T1>)first;
+        var b = (Store<T2>)second;
+        bool[]? excluded = stores.TryGetValue(typeof(TExclude), out var other) ? ((Store<TExclude>)other).Present : null;
+        var result = new List<Entity>();
+        for (int i = 0; i < alive.Length; i++)
+            if (alive[i] && a.Present[i] && b.Present[i] && (excluded == null || !excluded[i])) result.Add(new Entity(id, i, generations[i]));
+        return result.ToArray();
+    }
+
+    /// <summary>QueryWithout&lt;T1,T2,TExclude&gt;의 할당 없는 판. 매칭 총수를 반환하며 CopyQuery&lt;T&gt;와 같은 prefix 규칙으로 기록한다.</summary>
+    public int CopyQueryWithout<T1, T2, TExclude>(Span<Entity> destination) where T1 : struct where T2 : struct where TExclude : struct
+    {
+        EnsureUsable();
+        if (typeof(T1) == typeof(TExclude) || typeof(T2) == typeof(TExclude)
+            || !stores.TryGetValue(typeof(T1), out var first) || !stores.TryGetValue(typeof(T2), out var second))
+            return 0;
+        var a = (Store<T1>)first;
+        var b = (Store<T2>)second;
+        bool[]? excluded = stores.TryGetValue(typeof(TExclude), out var other) ? ((Store<TExclude>)other).Present : null;
+        int matched = 0;
+        for (int i = 0; i < alive.Length; i++)
+        {
+            if (!alive[i] || !a.Present[i] || !b.Present[i] || (excluded != null && excluded[i])) continue;
+            if (matched < destination.Length) destination[matched] = new Entity(id, i, generations[i]);
+            matched++;
+        }
+        return matched;
+    }
+
     /// <summary>살아 있는 모든 엔티티의 슬롯순 핸들 배열 스냅샷.</summary>
     public Entity[] QueryEntities()
     {

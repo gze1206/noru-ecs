@@ -9,6 +9,7 @@ interface IComp<TSelf> where TSelf : struct, IComp<TSelf>
 readonly record struct CA(int V) : IComp<CA> { public static int Slot => 0; public static CA Make(int v) => new(v); }
 readonly record struct CB(int V) : IComp<CB> { public static int Slot => 1; public static CB Make(int v) => new(v); }
 readonly record struct CC(int V) : IComp<CC> { public static int Slot => 2; public static CC Make(int v) => new(v); }
+readonly record struct CD(int V) : IComp<CD> { public static int Slot => 3; public static CD Make(int v) => new(v); }
 
 /// <summary>
 /// World/CommandBuffer를 Dictionary 기반 참조 모델과 같은 무작위 연산열로 돌려 관측 결과를 비교한다.
@@ -16,7 +17,7 @@ readonly record struct CC(int V) : IComp<CC> { public static int Slot => 2; publ
 /// </summary>
 sealed class DifferentialFuzz
 {
-    const int Types = 3;
+    const int Types = 4;
     readonly Random rng;
     readonly List<string> log = new();
     readonly int capacity;
@@ -204,7 +205,7 @@ sealed class DifferentialFuzz
 
     void DoQuery()
     {
-        int kind = rng.Next(10);
+        int kind = rng.Next(14);
         int length = rng.Next(modelCapacity + 2);
         var span = new Entity[length + 1];
         var sentinel = new Entity(Guid.NewGuid(), 99, 99);
@@ -216,15 +217,18 @@ sealed class DifferentialFuzz
             1 or 4 => v => v[0] != null && v[1] != null,
             2 or 5 => v => v[0] != null && v[1] != null && v[2] != null,
             6 or 7 => v => v[0] != null && v[1] == null,
+            10 or 11 => v => v[0] != null && v[1] != null && v[2] != null && v[3] != null,
+            12 or 13 => v => v[0] != null && v[1] != null && v[2] == null,
             _ => v => true,
         };
         var expected = alive.Where(p => match(p.Value)).Select(p => p.Key).OrderBy(e => e.Index).ToArray();
-        if (kind is < 3 or 6 or 8)
+        if (kind is < 3 or 6 or 8 or 10 or 12)
         {
             Entity[] actual = kind switch
             {
                 0 => world.Query<CA>(), 1 => world.Query<CA, CB>(), 2 => world.Query<CA, CB, CC>(),
-                6 => world.QueryWithout<CA, CB>(), _ => world.QueryEntities(),
+                6 => world.QueryWithout<CA, CB>(), 10 => world.Query<CA, CB, CC, CD>(),
+                12 => world.QueryWithout<CA, CB, CC>(), _ => world.QueryEntities(),
             };
             Expect(actual.SequenceEqual(expected), "Query result");
             return;
@@ -233,7 +237,8 @@ sealed class DifferentialFuzz
         int count = kind switch
         {
             3 => world.CopyQuery<CA>(dest), 4 => world.CopyQuery<CA, CB>(dest), 5 => world.CopyQuery<CA, CB, CC>(dest),
-            7 => world.CopyQueryWithout<CA, CB>(dest), _ => world.CopyEntities(dest),
+            7 => world.CopyQueryWithout<CA, CB>(dest), 11 => world.CopyQuery<CA, CB, CC, CD>(dest),
+            13 => world.CopyQueryWithout<CA, CB, CC>(dest), _ => world.CopyEntities(dest),
         };
         Expect(count == expected.Length, "CopyQuery count");
         int written = Math.Min(count, length);
@@ -350,6 +355,7 @@ sealed class DifferentialFuzz
             CheckComponent<CA>(e, values);
             CheckComponent<CB>(e, values);
             CheckComponent<CC>(e, values);
+            CheckComponent<CD>(e, values);
         }
         Expect(foreign.TryGet<CA>(foreignEntity, out var f) && f.V == -1 && foreign.Count == 1, "foreign world untouched");
     }
@@ -379,7 +385,7 @@ sealed class DifferentialFuzz
     interface ITypedOp { void Run<T>() where T : unmanaged, IComp<T>; }
     void Dispatch<TOp>(int type, TOp op) where TOp : ITypedOp
     {
-        switch (type) { case 0: op.Run<CA>(); break; case 1: op.Run<CB>(); break; default: op.Run<CC>(); break; }
+        switch (type) { case 0: op.Run<CA>(); break; case 1: op.Run<CB>(); break; case 2: op.Run<CC>(); break; default: op.Run<CD>(); break; }
     }
 
     readonly record struct SetOp(DifferentialFuzz F, Entity E, int Value) : ITypedOp

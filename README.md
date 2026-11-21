@@ -8,8 +8,8 @@
 
 - world-local `Entity(Guid WorldId, int Index, uint Generation)` 및 성장형 용량 `World(capacity, maxGeneration, maxCapacity)`, 현재 슬롯 수 `Capacity`.
 - 컴포넌트(`T : struct`, 참조 필드 허용): `Set<T>` upsert / `TryGet<T>` copy-out / `Has<T>` / by-ref `Get<T>` / `Remove<T>`.
-- query(slot 오름차순 핸들 스냅샷): `Query<T>`, `Query<T1,T2>`, `Query<T1,T2,T3>`, `QueryWithout<T,TExclude>`, `QueryEntities()`.
-- 할당 없는 판: `CopyQuery<T>`, `CopyQuery<T1,T2>`, `CopyQuery<T1,T2,T3>`, `CopyQueryWithout<T,TExclude>`, `CopyEntities`. `Span<Entity>`에 prefix만 기록하고 매칭 총수를 반환한다. 나머지 원소는 건드리지 않는다.
+- query(slot 오름차순 핸들 스냅샷): `Query<T>`~`Query<T1,T2,T3,T4>`, `QueryWithout<T,TExclude>`, `QueryWithout<T1,T2,TExclude>`, `QueryEntities()`. `QueryWithout`은 마지막 타입 인자가 제외 대상이다.
+- 할당 없는 판: `CopyQuery<T>`~`CopyQuery<T1,T2,T3,T4>`, `CopyQueryWithout<T,TExclude>`, `CopyQueryWithout<T1,T2,TExclude>`, `CopyEntities`. `Span<Entity>`에 prefix만 기록하고 매칭 총수를 반환한다. 나머지 원소는 건드리지 않는다.
 - 월드 리소스(타입당 하나, class/struct): `SetResource<T>` / `TryGetResource<T>` / `RemoveResource<T>`.
 - owner-bound `CommandBuffer`: FIFO `Create`/`Set`/`Remove`/`Destroy`, 명시적 `Flush`와 Applied/Skipped 보고서. `Create()`는 `PendingEntity` 토큰을 주고 Flush 뒤 `Resolve`로 실제 핸들을 얻는다.
 - 시스템과 스케줄러: `ISystem.Update(SystemContext)` 또는 `Action<SystemContext>`를 `Scheduler.Add`로 등록하고 `Scheduler.Update(dt)`로 한 프레임을 돈다. `SystemContext`는 `World`, 스케줄러 소유 `Commands`, `DeltaTime`을 준다.
@@ -19,11 +19,11 @@
 
 | 영역 | 상태 |
 |---|---|
-| 핸들 수명(세대, 월드 id, 은퇴), 컴포넌트 CRUD, 1~3 타입 query/CopyQuery, CommandBuffer FIFO·지연 생성, 용량 성장(2배, 최대 한도, 성장 뒤 ref 유지) | 안정. 계약·퍼즈·통합 테스트로 고정 |
-| 제외 query(`QueryWithout`, 포함 1개·제외 1개), 전체 열거, 월드 리소스 | 골격만 있음. 최소 형태이며 게임 요구에 따라 넓힐 수 있다 |
+| 핸들 수명(세대, 월드 id, 은퇴), 컴포넌트 CRUD, 1~4 타입 query/CopyQuery, CommandBuffer FIFO·지연 생성, 용량 성장(2배, 최대 한도, 성장 뒤 ref 유지) | 안정. 계약·퍼즈·통합 테스트로 고정 |
+| 제외 query(`QueryWithout`, 포함 1~2개·제외 1개), 전체 열거, 월드 리소스 | 골격만 있음. 퍼즈로 결과는 고정했지만 최소 형태이며 게임 요구에 따라 넓힐 수 있다 |
 | 시스템/스케줄러(등록 순서 실행, 시스템 끝 Flush, 예외 전파), 이벤트(이중 버퍼) | 골격. 계약 테스트로 고정했지만 실제 게임에서 검증 전이다. 순서 지정·단계는 요구가 생기면 넓힌다 |
 | 성능 특성(O(Capacity) 순회, 페이지 저장, 성장 시 복사) | 미정. Arch/Friflo 대비 감수 가능한 수준만 목표(수치 미정) |
-| 태그 전용 저장소, 직렬화, 스레드 안전성, 4개 이상 타입 query | 제공하지 않음 |
+| 태그 전용 저장소, 직렬화, 스레드 안전성, 5개 이상 타입 query, 제외 2개 이상 query | 제공하지 않음 |
 
 ## 게임 루프 사용 예
 
@@ -130,6 +130,11 @@ readonly record struct Expired(Entity Entity);
 - `Flush`는 rollback 트랜잭션이 아니다. 예외(예: `Create` 중 `maxCapacity` 소진)가 나면 그때까지 적용한 것은 남고 대기 명령은 모두 비운다. 호스트가 월드를 재동기화해야 한다.
 - 버퍼는 월드마다 여러 개 만들 수 있고 서로 독립이다. 버퍼는 호출자가 `Dispose`해야 한다.
 
+### query 조합
+
+- 같은 타입 인자를 반복하면 더 적은 타입 query와 같다(`Query<A,A,B,B>` = `Query<A,B>`). 제외 타입이 포함 타입과 같으면 결과는 항상 비어 있다. 한 번도 저장하지 않은 타입을 포함하면 비어 있고, 제외하면 아무것도 거르지 않는다.
+- 지원 조합: 포함 1~4개, 또는 포함 1~2개 + 제외 1개. 그 밖(예: 포함 3개 + 제외, 제외 2개)은 가장 가까운 query 결과를 `Has<T>`로 거른다. (판단: 필터 builder 같은 새 타입 없이 오버로드 두 개만 더하는 것이 최소다. 제외는 항상 마지막 타입 인자라는 한 규칙으로 읽는다.)
+
 ### 반복 중 구조 변경
 
 - query 결과는 스냅샷이라 반복 중 즉시 `Create`/`Destroy`/`Set`/`Remove`를 해도 예외는 나지 않는다. 대신 이미 받은 핸들은 낡았을 수 있으니 `Has`/`IsAlive`/`TryGet`으로 재확인한다.
@@ -164,7 +169,7 @@ readonly record struct Expired(Entity Entity);
 
 ### 의도적으로 제공하지 않는 것
 
-시스템 단계(phase)·의존성 정렬·병렬 실행·시스템 제거/비활성화, 같은 프레임 이벤트 전달·독자별 커서·이벤트 구독 콜백, 직렬화·스냅샷, 스레드 안전성, 용량 축소·1,000,000 초과 용량, 4개 이상 타입 query, 정렬·부모-자식 관계. 필요하면 게임 요구가 정해진 뒤 따로 결정한다.
+시스템 단계(phase)·의존성 정렬·병렬 실행·시스템 제거/비활성화, 같은 프레임 이벤트 전달·독자별 커서·이벤트 구독 콜백, 직렬화·스냅샷, 스레드 안전성, 용량 축소·1,000,000 초과 용량, 5개 이상 타입 query와 제외 2개 이상 query, 정렬·부모-자식 관계. 필요하면 게임 요구가 정해진 뒤 따로 결정한다.
 
 ## 검증과 패키징
 
