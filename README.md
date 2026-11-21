@@ -6,7 +6,7 @@
 
 전체 공개 표면은 [`docs/public-api.txt`](docs/public-api.txt)에 있다. 계약 테스트가 이 파일과 실제 표면을 비교하므로 바뀌면 테스트가 실패한다.
 
-- world-local `Entity(Guid WorldId, int Index, uint Generation)` 및 fixed-capacity `World(capacity, maxGeneration)`.
+- world-local `Entity(Guid WorldId, int Index, uint Generation)` 및 성장형 용량 `World(capacity, maxGeneration, maxCapacity)`, 현재 슬롯 수 `Capacity`.
 - 컴포넌트(`T : struct`, 참조 필드 허용): `Set<T>` upsert / `TryGet<T>` copy-out / `Has<T>` / by-ref `Get<T>` / `Remove<T>`.
 - query(slot 오름차순 핸들 스냅샷): `Query<T>`, `Query<T1,T2>`, `Query<T1,T2,T3>`, `QueryWithout<T,TExclude>`, `QueryEntities()`.
 - 할당 없는 판: `CopyQuery<T>`, `CopyQuery<T1,T2>`, `CopyQuery<T1,T2,T3>`, `CopyQueryWithout<T,TExclude>`, `CopyEntities`. `Span<Entity>`에 prefix만 기록하고 매칭 총수를 반환한다. 나머지 원소는 건드리지 않는다.
@@ -19,26 +19,27 @@
 
 | 영역 | 상태 |
 |---|---|
-| 핸들 수명(세대, 월드 id, 은퇴), 컴포넌트 CRUD, 1~3 타입 query/CopyQuery, CommandBuffer FIFO·지연 생성 | 안정. 계약·퍼즈·통합 테스트로 고정 |
+| 핸들 수명(세대, 월드 id, 은퇴), 컴포넌트 CRUD, 1~3 타입 query/CopyQuery, CommandBuffer FIFO·지연 생성, 용량 성장(2배, 최대 한도, 성장 뒤 ref 유지) | 안정. 계약·퍼즈·통합 테스트로 고정 |
 | 제외 query(`QueryWithout`, 포함 1개·제외 1개), 전체 열거, 월드 리소스 | 골격만 있음. 최소 형태이며 게임 요구에 따라 넓힐 수 있다 |
 | 시스템/스케줄러(등록 순서 실행, 시스템 끝 Flush, 예외 전파), 이벤트(이중 버퍼) | 골격. 계약 테스트로 고정했지만 실제 게임에서 검증 전이다. 순서 지정·단계는 요구가 생기면 넓힌다 |
-| 성능 특성(O(capacity) 순회, 고정 배열) | 미정. Arch/Friflo 대비 감수 가능한 수준만 목표(수치 미정) |
+| 성능 특성(O(Capacity) 순회, 페이지 저장, 성장 시 복사) | 미정. Arch/Friflo 대비 감수 가능한 수준만 목표(수치 미정) |
 | 태그 전용 저장소, 직렬화, 스레드 안전성, 4개 이상 타입 query | 제공하지 않음 |
 
 ## 게임 루프 사용 예
 
 ```csharp
 using Noru.Ecs;
-using var world = new World(capacity: 4096);
+using var world = new World(capacity: 4096);   // 초기 용량. 넘치면 두 배씩(기본 최대 1,000,000) 늘어난다
 using var scheduler = new Scheduler(world);
-var scratch = new Entity[4096];             // 한 번만 할당해 매 프레임 재사용한다
+var scratch = new Entity[4096];             // 한 번만 할당해 재사용한다. 월드가 자라면 아래처럼 다시 잡는다
 
 // 1) 이동: ref로 직접 고친다(Set 복사 없음). Frozen은 제외한다
 scheduler.Add(ctx =>
 {
     var w = ctx.World;
     int n = w.CopyQueryWithout<Velocity, Frozen>(scratch);
-    foreach (var e in scratch.AsSpan(0, Math.Min(n, scratch.Length)))
+    if (n > scratch.Length) { scratch = new Entity[w.Capacity]; n = w.CopyQueryWithout<Velocity, Frozen>(scratch); }
+    foreach (var e in scratch.AsSpan(0, n))
     {
         if (!w.Has<Position>(e)) continue;
         ref var p = ref w.Get<Position>(e);
@@ -82,20 +83,27 @@ readonly record struct Expired(Entity Entity);
 ```
 
 - `CopyQuery` 결과는 핸들 스냅샷이다. 같은 프레임에 즉시(`world.Destroy`) 파괴했다면 이후 원소는 `world.Has`/`IsAlive`로 다시 확인한다. 버퍼에 기록한 변경은 Flush 전까지 월드에 보이지 않는다.
-- `scratch`보다 매칭이 많으면 반환값이 길이보다 크다. 잘린 나머지가 필요하면 더 큰 버퍼로 다시 부른다.
+- `scratch`보다 매칭이 많으면 반환값이 길이보다 크다. 잘린 나머지가 필요하면 더 큰 버퍼로 다시 부른다. 매칭 수는 `world.Capacity`를 넘지 않으므로 그 크기로 잡으면 한 번에 들어간다.
 - Flush 뒤 새 엔티티 핸들이 필요하면 `Resolve(spark)`(`Entity?`)를 다음 Flush/Clear 전에 읽는다. 스케줄러 버퍼는 시스템 끝마다 Flush되므로 다음 시스템에서 `ctx.Commands.Resolve`로 읽는다. 그보다 오래 필요하면 직접 만든 버퍼를 쓴다.
 - 스케줄러 없이 직접 루프를 돌려도 된다. 그때는 `world.CreateCommandBuffer()`로 버퍼를 만들고 원하는 지점에서 `Flush`한다.
 
-**by-ref 수명 경고:** `Get<T>`가 돌려준 `ref`는 저장 슬롯을 직접 가리킨다. 저장 배열은 월드 용량 크기로 고정이라 다른 엔티티·컴포넌트 추가로 재할당되지는 않는다. 하지만 그 엔티티의 `Remove`/`Destroy`, 그 변경을 담은 `Flush`, `World.Dispose` 뒤에는 무효다. 슬롯은 새 엔티티에 재사용되므로 남겨 둔 `ref`에 쓰면 **오류 없이 다른 엔티티 값을 바꾼다.** 필드나 컬렉션에 보관하지 말고 루프 한 번 안에서만 쓴다.
+**by-ref 수명 경고:** `Get<T>`가 돌려준 `ref`는 저장 슬롯을 직접 가리킨다. 값은 옮기지 않는 고정 크기 페이지에 있어 다른 엔티티·컴포넌트 추가와 **용량 성장으로는 끊기지 않는다.** 하지만 그 엔티티의 `Remove`/`Destroy`, 그 변경을 담은 `Flush`, `World.Dispose` 뒤에는 무효다. 슬롯은 새 엔티티에 재사용되므로 남겨 둔 `ref`에 쓰면 **오류 없이 다른 엔티티 값을 바꾼다.** 필드나 컬렉션에 보관하지 말고 루프 한 번 안에서만 쓴다.
 
 ## 보장과 계약
 
 ### 핸들 수명
 
 - 핸들은 `(WorldId, Index, Generation)`이다. 슬롯 첫 발급 세대는 1이고, 파괴할 때마다 1 증가한다. 같은 핸들은 다시 발급되지 않는다.
-- 세대가 `maxGeneration`에 도달한 슬롯은 파괴 뒤 영구 은퇴한다. 세대는 되돌아가지(wrap) 않는다. 은퇴로 사용할 슬롯이 없으면 `Create`가 `InvalidOperationException`이다.
+- 세대가 `maxGeneration`에 도달한 슬롯은 파괴 뒤 영구 은퇴한다. 세대는 되돌아가지(wrap) 않는다. 은퇴한 슬롯은 재사용하지 않으며 남은 슬롯이 없으면 아래 성장 규칙을 따른다.
 - `IsAlive`는 같은 월드, 범위 안 슬롯, 살아 있음, 같은 세대일 때만 true다. `default(Entity)`, 다른 월드 핸들, 파괴된(stale) 핸들은 모두 거부한다.
 - 슬롯 배정 순서는 계약이 아니다. query 결과의 slot 오름차순은 계약이다.
+
+### 용량
+
+- `new World(capacity = 1024, maxGeneration = uint.MaxValue, maxCapacity = 1_000_000)`. `capacity`는 처음 할당하는 슬롯 수(1~1,000,000), `maxCapacity`는 성장 상한(`capacity` 이상 1,000,000 이하)이다. 범위를 벗어나면 `ArgumentOutOfRangeException`이다. `maxCapacity == capacity`면 예전처럼 고정 용량이다.
+- `Create`(직접이든 `Flush` 중이든)가 재사용할 빈 슬롯을 찾지 못하면 용량을 `min(2 × Capacity, maxCapacity)`로 늘린 뒤 생성한다. 이미 `maxCapacity`이고 빈 슬롯(은퇴 제외)이 없으면 상태를 바꾸지 않고 `InvalidOperationException`이다. 용량은 줄지 않는다. (판단: 기본은 성장 허용이다. 9일 잼에서 "슬롯 부족" 크래시가 메모리 상한보다 더 흔한 실패라서다. 1,000,000 상한은 예전 고정 상한을 그대로 썼다.)
+- **성장은 아무것도 무효화하지 않는다.** 기존 핸들, 컴포넌트 값, `Get<T>`로 받은 `ref`, query 스냅샷 배열은 성장 뒤에도 그대로 유효하다. 값 저장소는 256 슬롯 페이지로 나뉘고 성장해도 페이지를 옮기지 않기 때문이다. (판단: 성장 시 ref가 조용히 끊기는 것보다 이쪽이 안전해서 골랐다.)
+- 성장 뒤에는 `CopyQuery*`에 넘기던 버퍼가 작을 수 있다. 반환값이 길이보다 크면 `Capacity` 크기로 다시 잡는다.
 
 ### 메서드별 거부 방식
 
@@ -119,7 +127,7 @@ readonly record struct Expired(Entity Entity);
 ### CommandBuffer
 
 - 기록 순서(FIFO)대로 적용한다. `Create`는 Applied 1건이다. `FlushReport.Applied + Skipped`는 대기 명령 수와 같다(예외로 중단된 경우 제외).
-- `Flush`는 rollback 트랜잭션이 아니다. 예외(예: `Create` 중 용량 소진)가 나면 그때까지 적용한 것은 남고 대기 명령은 모두 비운다. 호스트가 월드를 재동기화해야 한다.
+- `Flush`는 rollback 트랜잭션이 아니다. 예외(예: `Create` 중 `maxCapacity` 소진)가 나면 그때까지 적용한 것은 남고 대기 명령은 모두 비운다. 호스트가 월드를 재동기화해야 한다.
 - 버퍼는 월드마다 여러 개 만들 수 있고 서로 독립이다. 버퍼는 호출자가 `Dispose`해야 한다.
 
 ### 반복 중 구조 변경
@@ -132,7 +140,7 @@ readonly record struct Expired(Entity Entity);
 - `Scheduler.Update(dt)`는 등록 순서대로 시스템을 한 번씩 부른다. 순서는 `Add` 호출 순서 하나로만 정해지며 매 프레임 같다. 같은 인스턴스를 두 번 등록하면 두 위치에서 돈다. (판단: 단계·Before/After 지정보다 등록 순서가 가장 단순하고 결정적이라 이것만 둔다.)
 - **Flush 지점은 각 시스템이 정상 종료한 직후다.** 스케줄러는 버퍼 하나를 소유하고 `SystemContext.Commands`로 넘기며, 시스템이 끝날 때마다 Flush한다. 그래서 다음 시스템은 앞 시스템이 기록한 구조 변경을 본다. 같은 시스템 안에서는 Flush 전까지 보이지 않는다. 시스템 안에서 직접 `Flush`/`Clear`해도 된다. (판단: 단계 끝 Flush보다 "시스템 경계 = barrier" 한 규칙이 더 단순하다.)
 - **시스템 예외:** 던진 예외 인스턴스를 감싸지 않고 그대로 전파한다. 그 시스템이 스케줄러 버퍼에 남긴 대기 명령은 적용하지 않고 버린다. 이미 월드에 직접 한 변경(`World.Set` 등)은 되돌리지 않는다. 그 프레임의 남은 시스템은 실행하지 않는다. (판단: rollback 없이 "실패한 시스템의 지연 명령만 버림"이 상태를 가장 예측하기 쉽다.)
-- **Flush 예외**(예: 버퍼 `Create`로 용량 소진, 시스템이 월드를 폐기)도 그대로 전파하고 남은 시스템을 건너뛴다. 그때까지 적용한 명령은 남는다(`CommandBuffer.Flush`와 같다).
+- **Flush 예외**(예: 버퍼 `Create`로 `maxCapacity` 소진, 시스템이 월드를 폐기)도 그대로 전파하고 남은 시스템을 건너뛴다. 그때까지 적용한 명령은 남는다(`CommandBuffer.Flush`와 같다).
 - 예외 뒤에도 스케줄러는 쓸 수 있고 다음 `Update`는 첫 시스템부터 다시 돈다.
 - `dt`가 NaN·무한·음수면 아무 시스템도 돌지 않고 `ArgumentOutOfRangeException`이다. `Update` 실행 중의 `Update`/`Add`/`Dispose` 재호출은 `InvalidOperationException`이다. 폐기된 스케줄러의 `Add`/`Update`/`Count`, 폐기된 월드의 `Update`, 폐기된 월드로 만드는 `new Scheduler`는 `ObjectDisposedException`이다.
 - 스케줄러는 월드를 폐기하지 않는다. 스케줄러 `Dispose`는 소유 버퍼만 해제한다. 정상 프레임(빈 버퍼)은 할당하지 않는다.
@@ -156,7 +164,7 @@ readonly record struct Expired(Entity Entity);
 
 ### 의도적으로 제공하지 않는 것
 
-시스템 단계(phase)·의존성 정렬·병렬 실행·시스템 제거/비활성화, 같은 프레임 이벤트 전달·독자별 커서·이벤트 구독 콜백, 직렬화·스냅샷, 스레드 안전성, 성장형 용량, 4개 이상 타입 query, 정렬·부모-자식 관계. 필요하면 게임 요구가 정해진 뒤 따로 결정한다.
+시스템 단계(phase)·의존성 정렬·병렬 실행·시스템 제거/비활성화, 같은 프레임 이벤트 전달·독자별 커서·이벤트 구독 콜백, 직렬화·스냅샷, 스레드 안전성, 용량 축소·1,000,000 초과 용량, 4개 이상 타입 query, 정렬·부모-자식 관계. 필요하면 게임 요구가 정해진 뒤 따로 결정한다.
 
 ## 검증과 패키징
 
@@ -167,7 +175,7 @@ dotnet run --project tests/ContractTests -c Release
 dotnet pack src/Noru.Ecs -c Release -o artifacts
 ```
 
-ContractTests는 외부 프레임워크 없는 실행형 assertion suite다. 단위 계약 테스트, 고정 시드 차등 퍼즈(4,000 시퀀스 x 80단계, Dictionary 기반 참조 모델과 비교, 실패 시 시드와 최근 연산 로그 출력), 미니 게임 루프 통합 시나리오, 공개 API 스냅샷 비교를 함께 돈다. 공개 API를 의도적으로 바꿨으면 `NORU_ECS_UPDATE_API=1`로 한 번 실행해 `docs/public-api.txt`를 다시 만들고 함께 커밋한다. `dotnet test` 기반 탐색은 제공하지 않는다.
+ContractTests는 외부 프레임워크 없는 실행형 assertion suite다. 단위 계약 테스트, 고정 시드 차등 퍼즈(4,000 시퀀스 x 80단계, Dictionary 기반 참조 모델과 비교, 실패 시 시드와 최근 연산 로그 출력), 미니 게임 루프 통합 시나리오 두 개(직접 루프, 스케줄러·이벤트·용량 성장), 공개 API 스냅샷 비교를 함께 돈다. 공개 API를 의도적으로 바꿨으면 `NORU_ECS_UPDATE_API=1`로 한 번 실행해 `docs/public-api.txt`를 다시 만들고 함께 커밋한다. `dotnet test` 기반 탐색은 제공하지 않는다.
 
 market-ccg에서 git submodule(`libraries/noru-ecs`)로 소비할 때는 그 저장소 루트에서 `mise run test:ecs`, `mise run pack:ecs`, `mise run test:ecs:compare`, `mise run test:ecs:browser`를 쓴다.
 
@@ -175,7 +183,7 @@ package는 `0.1.0-alpha.1`, TFM `net11.0`이다. 버전·명칭은 실험용이�
 
 ## 현재 비용과 한계
 
-type별 capacity 크기의 managed 배열, O(capacity) query, `Query*` 결과 배열과 명령 객체 할당(`CopyQuery*`, `CopyEntities`, `Get`은 할당 없음). sparse-set/SoA 최적화 아님. 리소스 조회는 `Dictionary<Type, object>`라 struct 리소스는 boxing된다. 코어 라이브러리의 NativeAOT·trimming 경고 검사는 확인 못 함. 브라우저 WASM 빌드는 `browser/` 샘플과 tiny-loop-jam에서 통과했다.
+type별 `Capacity` 길이의 존재 표시 배열과 처음 쓸 때 할당하는 256 슬롯 값 페이지, 성장 때 슬롯·존재 배열 전체 복사(값 페이지는 복사하지 않음), O(Capacity) query, `Query*` 결과 배열과 명령 객체 할당(`CopyQuery*`, `CopyEntities`, `Get`은 할당 없음). sparse-set/SoA 최적화 아님. 리소스 조회는 `Dictionary<Type, object>`라 struct 리소스는 boxing된다. 코어 라이브러리의 NativeAOT·trimming 경고 검사는 확인 못 함. 브라우저 WASM 빌드는 `browser/` 샘플과 tiny-loop-jam에서 통과했다.
 
 설계·검증 문서는 market-ccg 저장소의 `docs/ecs/`에 있다. 패키지에는 이 README만 포함한다. `browser/`는 별도 실행 샘플이며 core NuGet에 포함되는 런타임/renderer가 아니다.
 

@@ -86,6 +86,7 @@ sealed class Noru.Ecs.World : IDisposable
   Void SendEvent<T>(in T value) where T : struct
   Void Set<T>(Entity entity, in T value) where T : struct
   Void SetResource<T>(T value) where T : notnull
-  ctor(Int32 capacity = 1024, UInt32 maxGeneration = 4294967295)
+  ctor(Int32 capacity = 1024, UInt32 maxGeneration = 4294967295, Int32 maxCapacity = 1000000)
+  property Int32 Capacity { get; }
   property Int32 Count { get; }
   ref T Get<T>(Entity entity) where T : struct

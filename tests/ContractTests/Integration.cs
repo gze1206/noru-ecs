@@ -130,7 +130,7 @@ static class ScheduledGameLoop
     readonly record struct Bonus(int Points);
     sealed class GameState { public int Frame; public int Spawned; public int Despawned; public int Scored; public int Bonus; public int BonusSent; }
 
-    public static void Run(int frames = 600, int capacity = 16)
+    public static void Run(int frames = 600, int capacity = 2)
     {
         var rng = new Random(7);
         using var world = new World(capacity);
@@ -138,6 +138,16 @@ static class ScheduledGameLoop
         var state = new GameState();
         world.SetResource(state);
         var scratch = new Entity[capacity];
+        // 월드가 성장하면 CopyQuery 반환값이 scratch보다 커진다. 그때 Capacity 크기로 다시 잡는다.
+        int Fill(Func<Span<Entity>, int> copy)
+        {
+            int n = copy(scratch);
+            if (n <= scratch.Length) return n;
+            scratch = new Entity[world.Capacity];
+            n = copy(scratch);
+            Ensure(n <= scratch.Length, "Capacity bounds matches");
+            return n;
+        }
         var despawned = new HashSet<Entity>();
         var scored = new HashSet<Entity>();
 
@@ -171,8 +181,7 @@ static class ScheduledGameLoop
         scheduler.Add(ctx =>
         {
             var w = ctx.World;
-            int moving = w.CopyQueryWithout<Velocity, Frozen>(scratch);
-            Ensure(moving <= scratch.Length, "scratch fits");
+            int moving = Fill(span => w.CopyQueryWithout<Velocity, Frozen>(span));
             foreach (var e in scratch.AsSpan(0, moving))
             {
                 ref var pos = ref w.Get<Position>(e);
@@ -185,7 +194,7 @@ static class ScheduledGameLoop
         scheduler.Add(ctx =>
         {
             var w = ctx.World;
-            int living = w.CopyQuery<Lifetime>(scratch);
+            int living = Fill(span => w.CopyQuery<Lifetime>(span));
             foreach (var e in scratch.AsSpan(0, living))
             {
                 ref var life = ref w.Get<Lifetime>(e);
@@ -226,7 +235,7 @@ static class ScheduledGameLoop
         state.Frame = frames;
         scheduler.Update(1f / 60);
         Ensure(state.Scored == despawnedBefore && scored.IsSubsetOf(despawned), "every despawn scored exactly once");
-        Ensure(state.Spawned > capacity * 3, "spawned well beyond capacity");
+        Ensure(state.Spawned > capacity * 3 && world.Capacity > capacity && world.Capacity <= 16, "grew from small initial capacity");
         Ensure(state.Bonus == state.BonusSent, "every host bonus delivered once");
         Ensure(world.TryGetResource<GameState>(out var final) && ReferenceEquals(final, state), "resource persisted");
     }

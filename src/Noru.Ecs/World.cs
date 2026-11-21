@@ -11,13 +11,16 @@ public readonly record struct Entity(Guid WorldId, int Index, uint Generation);
 /// <param name="Skipped">무효 핸들 또는 없는 컴포넌트 Remove 수.</param>
 public readonly record struct FlushReport(int Applied, int Skipped);
 
-/// <summary>고정 용량 단일 스레드 월드. 동시 접근과 성능 보장은 제공하지 않는다.</summary>
+/// <summary>성장형 용량 단일 스레드 월드. 동시 접근과 성능 보장은 제공하지 않는다.</summary>
 public sealed class World : IDisposable
 {
+    /// <summary>생성자가 허용하는 capacity/maxCapacity 상한.</summary>
+    private const int CapacityLimit = 1_000_000;
     private readonly Guid id = Guid.NewGuid();
     private readonly uint maxGeneration;
-    private readonly uint[] generations;
-    private readonly bool[] alive;
+    private readonly int maxCapacity;
+    private uint[] generations;
+    private bool[] alive;
     private readonly Stack<int> free;
     private readonly Dictionary<Type, IStore> stores = new();
     private readonly Dictionary<Type, object> resources = new();
@@ -25,12 +28,18 @@ public sealed class World : IDisposable
     private int count;
     private bool disposed;
 
-    /// <summary>1~1,000,000 슬롯을 예약한다. maxGeneration은 1 이상이며 도달한 슬롯은 파괴 후 영구 은퇴한다.</summary>
-    public World(int capacity = 1024, uint maxGeneration = uint.MaxValue)
+    /// <summary>
+    /// 초기 슬롯 capacity(1~1,000,000)를 예약한다. 빈 슬롯이 없을 때 Create는 용량을 두 배(최대 maxCapacity)로 늘린다.
+    /// maxCapacity는 capacity 이상 1,000,000 이하이며, capacity와 같으면 고정 용량이다. 범위를 벗어나면 ArgumentOutOfRangeException.
+    /// maxGeneration은 1 이상이며 도달한 슬롯은 파괴 후 영구 은퇴한다.
+    /// </summary>
+    public World(int capacity = 1024, uint maxGeneration = uint.MaxValue, int maxCapacity = CapacityLimit)
     {
-        if (capacity is < 1 or > 1_000_000) throw new ArgumentOutOfRangeException(nameof(capacity));
+        if (capacity is < 1 or > CapacityLimit) throw new ArgumentOutOfRangeException(nameof(capacity));
         if (maxGeneration == 0) throw new ArgumentOutOfRangeException(nameof(maxGeneration));
+        if (maxCapacity < capacity || maxCapacity > CapacityLimit) throw new ArgumentOutOfRangeException(nameof(maxCapacity));
         this.maxGeneration = maxGeneration;
+        this.maxCapacity = maxCapacity;
         generations = new uint[capacity];
         Array.Fill(generations, 1u);
         alive = new bool[capacity];
@@ -41,11 +50,22 @@ public sealed class World : IDisposable
     /// <summary>살아 있는 엔티티 수.</summary>
     public int Count { get { EnsureUsable(); return count; } }
 
-    /// <summary>빈 슬롯을 생성한다. 용량 소진 시 InvalidOperationException.</summary>
+    /// <summary>현재 할당된 슬롯 수. 처음에는 생성자의 capacity이고 성장할 때만 늘며 줄지 않는다. 슬롯순 query 버퍼 크기의 상한이다.</summary>
+    public int Capacity { get { EnsureUsable(); return alive.Length; } }
+
+    /// <summary>
+    /// 빈 슬롯을 생성한다. 빈 슬롯이 없으면 용량을 min(2배, maxCapacity)로 늘린 뒤 생성한다. 성장은 기존 핸들, 컴포넌트 값,
+    /// Get이 돌려준 ref를 무효화하지 않는다. 이미 maxCapacity이고 남은 슬롯(은퇴 제외)이 없으면 상태를 바꾸지 않고 InvalidOperationException.
+    /// </summary>
     public Entity Create()
     {
         EnsureUsable();
-        if (!free.TryPop(out int index)) throw new InvalidOperationException("No reusable entity slots remain.");
+        if (!free.TryPop(out int index))
+        {
+            if (alive.Length >= maxCapacity) throw new InvalidOperationException("No reusable entity slots remain and maxCapacity is reached.");
+            Grow();
+            index = free.Pop();
+        }
         alive[index] = true;
         count++;
         return new Entity(id, index, generations[index]);
@@ -84,9 +104,7 @@ public sealed class World : IDisposable
             raw = new Store<T>(alive.Length);
             stores.Add(typeof(T), raw);
         }
-        var store = (Store<T>)raw;
-        store.Values[entity.Index] = value;
-        store.Present[entity.Index] = true;
+        ((Store<T>)raw).Write(entity.Index, value);
     }
 
     /// <summary>값 복사 조회. 무효 핸들 또는 컴포넌트 부재 시 false와 기본값.</summary>
@@ -96,7 +114,7 @@ public sealed class World : IDisposable
         if (!IsAlive(entity) || !stores.TryGetValue(typeof(T), out var raw)) return false;
         var store = (Store<T>)raw;
         if (!store.Present[entity.Index]) return false;
-        value = store.Values[entity.Index];
+        value = store.Slot(entity.Index);
         return true;
     }
 
@@ -112,18 +130,18 @@ public sealed class World : IDisposable
     /// 컴포넌트 부재 시 KeyNotFoundException. 실패 시 다른 엔티티 슬롯을 가리키는 ref는 절대 돌려주지 않는다.
     /// </summary>
     /// <remarks>
-    /// 반환 ref는 해당 슬롯의 저장소를 직접 가리킨다. 저장 배열은 타입별 첫 Set 때 월드 용량 크기로 한 번 할당되고
-    /// 재할당(성장)되지 않으므로, 다른 엔티티·타입 추가로 ref가 끊기지는 않는다. 대신 그 엔티티의 Remove/Destroy,
+    /// 반환 ref는 해당 슬롯의 저장소를 직접 가리킨다. 값은 고정 크기 페이지에 저장되고 페이지는 옮기지 않으므로,
+    /// 다른 엔티티·타입 추가와 용량 성장(Create, Flush 중 Create)으로 ref가 끊기지 않는다. 대신 그 엔티티의 Remove/Destroy,
     /// 그 변경을 담은 CommandBuffer.Flush, World.Dispose 같은 구조 변경 뒤에는 무효다. 슬롯은 기본값으로 지워진 뒤
     /// 새 엔티티에 재사용될 수 있어, 남겨 둔 ref에 쓰면 오류 없이 새 소유자 값을 바꾼다. 구조 변경을 넘겨 ref를
-    /// 보관하지 말고 반복 한 번 안에서만 쓴다. 향후 저장소가 성장형으로 바뀌면 성장도 무효화 조건에 포함된다.
+    /// 보관하지 말고 반복 한 번 안에서만 쓴다.
     /// </remarks>
     public ref T Get<T>(Entity entity) where T : struct
     {
         if (!IsAlive(entity)) throw new ArgumentException("Entity is not alive in this world.", nameof(entity));
         if (!stores.TryGetValue(typeof(T), out var raw) || !((Store<T>)raw).Present[entity.Index])
             throw new KeyNotFoundException($"Entity has no {typeof(T).Name} component.");
-        return ref ((Store<T>)raw).Values[entity.Index];
+        return ref ((Store<T>)raw).Slot(entity.Index);
     }
 
     /// <summary>컴포넌트를 제거한다. 무효 핸들 또는 부재 시 false.</summary>
@@ -359,6 +377,23 @@ public sealed class World : IDisposable
 
     internal void EnsureUsable() => ObjectDisposedException.ThrowIf(disposed, this);
 
+    // 저장소를 먼저 늘리고 슬롯 배열은 새로 만든 뒤 교체한다. 도중 OutOfMemory가 나도 월드 용량은 그대로이고
+    // 저장소가 더 클 뿐이라 불변식(저장소 길이 >= 용량)이 깨지지 않는다.
+    private void Grow()
+    {
+        int old = alive.Length;
+        int next = (int)Math.Min(maxCapacity, Math.Max(2L * old, old + 1L));
+        foreach (var store in stores.Values) store.Grow(next);
+        var nextGenerations = new uint[next];
+        Array.Copy(generations, nextGenerations, old);
+        Array.Fill(nextGenerations, 1u, old, next - old);
+        var nextAlive = new bool[next];
+        Array.Copy(alive, nextAlive, old);
+        generations = nextGenerations;
+        alive = nextAlive;
+        for (int i = next - 1; i >= old; i--) free.Push(i);
+    }
+
     private interface IEventQueue { void Advance(); }
     private sealed class EventQueue<T> : IEventQueue where T : struct
     {
@@ -371,17 +406,48 @@ public sealed class World : IDisposable
         }
     }
 
-    private interface IStore { bool Remove(int index); }
+    private interface IStore { bool Remove(int index); void Grow(int capacity); }
+
+    // 값은 PageSize 크기 페이지에 둔다. 페이지는 처음 쓸 때 할당하고 성장해도 옮기지 않아 Get의 ref가 성장 뒤에도 유효하다.
+    // Present는 슬롯 수 길이의 평범한 배열이며 성장 때 새로 만든다(외부에 ref로 노출하지 않는다).
     private sealed class Store<T>(int capacity) : IStore where T : struct
     {
-        internal readonly T[] Values = new T[capacity];
-        internal readonly bool[] Present = new bool[capacity];
+        private const int PageShift = 8;
+        private const int PageSize = 1 << PageShift;
+        private const int PageMask = PageSize - 1;
+        internal bool[] Present = new bool[capacity];
+        private T[]?[] pages = new T[]?[PageCount(capacity)];
+
+        private static int PageCount(int capacity) => (capacity + PageSize - 1) >> PageShift;
+
+        /// <summary>Present[index]가 true인 슬롯에만 부른다.</summary>
+        internal ref T Slot(int index) => ref pages[index >> PageShift]![index & PageMask];
+
+        internal void Write(int index, in T value)
+        {
+            ref var page = ref pages[index >> PageShift];
+            page ??= new T[PageSize];
+            page[index & PageMask] = value;
+            Present[index] = true;
+        }
+
         public bool Remove(int index)
         {
             if (!Present[index]) return false;
             Present[index] = false;
-            Values[index] = default;
+            Slot(index) = default;
             return true;
+        }
+
+        public void Grow(int capacity)
+        {
+            if (capacity <= Present.Length) return;
+            var nextPages = new T[]?[PageCount(capacity)];
+            Array.Copy(pages, nextPages, pages.Length);
+            var nextPresent = new bool[capacity];
+            Array.Copy(Present, nextPresent, Present.Length);
+            pages = nextPages;
+            Present = nextPresent;
         }
     }
 }

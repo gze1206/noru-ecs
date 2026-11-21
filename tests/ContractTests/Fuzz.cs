@@ -20,7 +20,9 @@ sealed class DifferentialFuzz
     readonly Random rng;
     readonly List<string> log = new();
     readonly int capacity;
+    readonly int maxCapacity;
     readonly uint maxGeneration;
+    int modelCapacity;
     readonly World world;
     readonly World foreign;
     readonly Entity foreignEntity;
@@ -51,14 +53,16 @@ sealed class DifferentialFuzz
         rng = new Random(seed);
         capacity = rng.Next(1, 7);
         maxGeneration = rng.Next(4) == 0 ? uint.MaxValue : (uint)rng.Next(1, 4);
-        world = new World(capacity, maxGeneration);
+        maxCapacity = rng.Next(3) == 0 ? capacity : capacity + rng.Next(1, 8);
+        modelCapacity = capacity;
+        world = new World(capacity, maxGeneration, maxCapacity);
         foreign = new World(2);
         foreignEntity = foreign.Create();
         foreign.Set(foreignEntity, new CA(-1));
         buffer = world.CreateCommandBuffer();
         otherBuffer = world.CreateCommandBuffer();
         otherToken = otherBuffer.Create();
-        log.Add($"World(capacity:{capacity}, maxGeneration:{maxGeneration})");
+        log.Add($"World(capacity:{capacity}, maxGeneration:{maxGeneration}, maxCapacity:{maxCapacity})");
     }
 
     public void Run(int steps)
@@ -73,7 +77,7 @@ sealed class DifferentialFuzz
 
     public string Log => string.Join(Environment.NewLine, log.TakeLast(40));
 
-    int FreeSlots => capacity - alive.Count - retired.Count;
+    int FreeSlots => maxCapacity - alive.Count - retired.Count;
 
     Entity PickHandle()
     {
@@ -85,7 +89,7 @@ sealed class DifferentialFuzz
             0 => default,
             1 => foreignEntity,
             2 => new Entity(worldId, -1, 1),
-            3 => new Entity(worldId, capacity + rng.Next(3), 1),
+            3 => new Entity(worldId, (rng.Next(2) == 0 ? capacity : maxCapacity) + rng.Next(3), 1),
             _ => issued.Count > 0 ? issued[rng.Next(issued.Count)] with { Generation = issued[0].Generation + 7 } : default,
         };
     }
@@ -168,8 +172,10 @@ sealed class DifferentialFuzz
     void ModelCreate(Entity e, string what)
     {
         if (worldId == Guid.Empty) worldId = e.WorldId;
+        // 성장 모델: 할당된 슬롯이 모두 살아 있거나 은퇴했으면 두 배(최대 한도까지)로 늘어난다.
+        if (alive.Count + retired.Count == modelCapacity) modelCapacity = Math.Min(maxCapacity, modelCapacity * 2);
         Expect(e.WorldId == worldId && e.WorldId != foreignEntity.WorldId, what + " world id");
-        Expect((uint)e.Index < (uint)capacity, what + " index range");
+        Expect((uint)e.Index < (uint)modelCapacity, what + " index range");
         Expect(!retired.Contains(e.Index), what + " reused retired slot");
         Expect(!alive.Keys.Any(a => a.Index == e.Index), what + " reused live slot");
         uint expected = lastGeneration.TryGetValue(e.Index, out var last) ? last + 1 : 1;
@@ -199,7 +205,7 @@ sealed class DifferentialFuzz
     void DoQuery()
     {
         int kind = rng.Next(10);
-        int length = rng.Next(capacity + 2);
+        int length = rng.Next(modelCapacity + 2);
         var span = new Entity[length + 1];
         var sentinel = new Entity(Guid.NewGuid(), 99, 99);
         Array.Fill(span, sentinel);
@@ -336,6 +342,7 @@ sealed class DifferentialFuzz
     void CheckInvariants()
     {
         Expect(world.Count == alive.Count, $"Count {world.Count} expected {alive.Count}");
+        Expect(world.Capacity == modelCapacity, $"Capacity {world.Capacity} expected {modelCapacity}");
         foreach (var e in issued.Append(default).Append(foreignEntity))
         {
             bool live = alive.TryGetValue(e, out var values);
@@ -413,6 +420,8 @@ sealed class DifferentialFuzz
             if (values[T.Slot] == null) { F.ExpectThrows<KeyNotFoundException>(() => w.Get<T>(e), "Get missing"); return; }
             ref T slot = ref w.Get<T>(e);
             F.Expect(slot.V == values[T.Slot], "Get value");
+            // ref를 쥔 채 Create(성장 가능)해도 ref는 같은 엔티티 값을 가리킨다.
+            if (F.rng.Next(3) == 0) F.DoCreate();
             slot = T.Make(Value);
             values[T.Slot] = Value;
         }

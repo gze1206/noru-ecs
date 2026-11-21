@@ -31,9 +31,69 @@ var tests = new (string, Action)[] {
         Throws<ArgumentOutOfRangeException>(()=>new World(-1));
         Throws<ArgumentOutOfRangeException>(()=>new World(int.MaxValue));
         Throws<ArgumentOutOfRangeException>(()=>new World(1,0));
-        using var w=new World(1);
+        using var w=new World(1, maxCapacity:1);
         w.Create();
         Throws<InvalidOperationException>(()=>w.Create());
+    }),
+    ("capacity-growth",() =>
+    {
+        Throws<ArgumentOutOfRangeException>(()=>new World(4, maxCapacity:3));
+        Throws<ArgumentOutOfRangeException>(()=>new World(1, maxCapacity:0));
+        Throws<ArgumentOutOfRangeException>(()=>new World(1, maxCapacity:1_000_001));
+        using(var defaults=new World()) Check(defaults.Capacity==1024);
+        using(var biggest=new World(1_000_000, maxCapacity:1_000_000)) Check(biggest.Capacity==1_000_000);
+        using var w=new World(2, maxCapacity:5);
+        Check(w.Capacity==2);
+        var a=w.Create(); var b=w.Create();
+        w.Set(a,1); w.Set(b,2); w.Set(a,new Named{Name="a",Payload="keep"});
+        ref int ra=ref w.Get<int>(a);
+        // 빈 슬롯이 없을 때 Create가 두 배로 성장한다. 기존 핸들·값·ref는 그대로 유효하다.
+        var c=w.Create();
+        Check(w.Capacity==4&&w.IsAlive(a)&&w.IsAlive(b)&&w.IsAlive(c)&&c.Generation==1);
+        ra=11;
+        Check(w.Get<int>(a)==11&&w.Get<int>(b)==2&&!w.Has<int>(c)&&w.TryGet<Named>(a,out var n)&&n.Payload is "keep");
+        w.Set(c,3); w.Set(c,3.0);
+        Check(w.Query<int>().SequenceEqual(new[]{a,b,c})&&w.Query<double>().SequenceEqual(new[]{c}));
+        var d=w.Create();
+        Check(w.Capacity==4);
+        var e=w.Create();
+        Check(w.Capacity==5&&w.Count==5);     // 최대 한도에서 멈춘다
+        w.Set(e,5);
+        // 최대 한도에서 빈 슬롯이 없으면 InvalidOperationException이며 상태는 그대로다.
+        Throws<InvalidOperationException>(()=>w.Create());
+        Check(w.Capacity==5&&w.Count==5&&w.QueryEntities().SequenceEqual(new[]{a,b,c,d,e}));
+        Check(w.Destroy(b));
+        var reused=w.Create();
+        Check(reused.Index==b.Index&&w.Capacity==5&&!w.Has<int>(reused));
+        // CommandBuffer.Flush의 Create도 같은 규칙으로 성장한다.
+        using var g=new World(1);
+        using var q=g.CreateCommandBuffer();
+        var first=g.Create(); g.Set(first,0);
+        ref int r0=ref g.Get<int>(first);
+        var tokens=new List<PendingEntity>();
+        for(int i=0;i<3;i++){ var t=q.Create(); q.Set(t,i+1); tokens.Add(t); }
+        Check(q.Flush()==new FlushReport(6,0)&&g.Count==4&&g.Capacity==4);
+        r0=42;
+        Check(g.Get<int>(first)==42&&tokens.Select(t=>g.Get<int>(q.Resolve(t)!.Value)).SequenceEqual(new[]{1,2,3}));
+        // 여러 번 성장해도 첫 엔티티 ref가 유효하다.
+        using var big=new World(1);
+        var root=big.Create(); big.Set(root,new Named{Name="root",Hp=1});
+        ref var rootRef=ref big.Get<Named>(root);
+        var all=new List<Entity>{root};
+        for(int i=1;i<3000;i++){ var x=big.Create(); big.Set(x,new Named{Hp=i}); all.Add(x); }
+        rootRef.Hp=-7;
+        Check(big.Capacity==4096&&big.Count==3000&&big.Get<Named>(root).Hp==-7&&big.Get<Named>(root).Name=="root");
+        Check(all.Skip(1).All(x=>big.Get<Named>(x).Hp==all.IndexOf(x)));
+        Check(big.Query<Named>().Length==3000);
+        // 은퇴 슬롯은 재사용하지 않고, 남은 슬롯이 없으면 성장한다.
+        using var r=new World(1,1,maxCapacity:2);
+        Check(r.Destroy(r.Create()));
+        var second=r.Create();
+        Check(r.Capacity==2&&second.Generation==1&&r.Destroy(second));
+        Throws<InvalidOperationException>(()=>r.Create());
+        Check(r.Count==0&&r.Capacity==2);
+        w.Dispose();
+        Throws<ObjectDisposedException>(()=>{_=w.Capacity;});
     }),
     ("identity-reuse-cross-world",() =>
     {
@@ -53,7 +113,7 @@ var tests = new (string, Action)[] {
     }),
     ("retirement",() =>
     {
-        using var w=new World(1,2);
+        using var w=new World(1,2,maxCapacity:1);
         var old=w.Create();
         Check(w.Destroy(old));
         var last=w.Create();
@@ -217,7 +277,7 @@ var tests = new (string, Action)[] {
         Check(w.TryGet<int>(e,out var x)&&x==42);
         w.Get<int>(e)++;
         Check(w.TryGet<int>(e,out x)&&x==43);
-        // 스토어 배열은 월드 용량으로 고정이라 다른 엔티티·타입 추가가 기존 ref를 재할당으로 끊지 않는다.
+        // 값 페이지는 옮기지 않으므로 다른 엔티티·타입 추가가 기존 ref를 끊지 않는다(성장은 capacity-growth에서 확인).
         var late=w.Create();
         w.Set(late,7); w.Set(late,1f); w.Set(e,2.0);
         r=100;
@@ -277,7 +337,7 @@ var tests = new (string, Action)[] {
     }),
     ("deferred-create",() =>
     {
-        using var w=new World(3);
+        using var w=new World(3, maxCapacity:3);
         using var q=w.CreateCommandBuffer();
         using var otherBuffer=w.CreateCommandBuffer();
         var existing=w.Create();
@@ -538,7 +598,7 @@ var tests = new (string, Action)[] {
         s.Update(1);
         Check(ranLast==1&&w.IsAlive(e));
         // 시스템 끝 Flush가 던지면(최대 용량 소진) 그 예외가 전파되고 남은 시스템은 건너뛴다.
-        using var full=new World(1);
+        using var full=new World(1, maxCapacity:1);
         using var fs=new Scheduler(full);
         int after=0; bool overflow=true;
         fs.Add(ctx=>{ if(!overflow) return; var a=ctx.Commands.Create(); var b=ctx.Commands.Create(); ctx.Commands.Set(b,1); });
