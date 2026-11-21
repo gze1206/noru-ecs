@@ -489,6 +489,43 @@ var tests = new (string, Action)[] {
         Throws<ObjectDisposedException>(()=>w.QueryWithout<int,float,short>());
         Throws<ObjectDisposedException>(()=>w.CopyQueryWithout<int,float,short>(buffer));
     }),
+    ("tag-components",() =>
+    {
+        // 필드 없는 struct는 C#에서 크기 1이다. 별도 태그 저장소 없이 일반 컴포넌트와 같은 규칙으로 동작해야 한다.
+        Check(System.Runtime.CompilerServices.Unsafe.SizeOf<Tag>()==1&&new Tag()==default(Tag));
+        using var w=new World(2);
+        using var q=w.CreateCommandBuffer();
+        var a=w.Create(); var b=w.Create(); var c=w.Create();   // 성장도 함께 거친다
+        Check(!w.Has<Tag>(a)&&w.Query<Tag>().Length==0&&w.QueryWithout<int,Tag>().Length==0);
+        foreach(var x in new[]{a,b,c}) w.Set(x,1);
+        w.Set(a,new Tag()); w.Set(c,default(Tag));
+        w.Set(a,new Tag());                                   // upsert 반복도 한 번만 센다
+        Check(w.Has<Tag>(a)&&!w.Has<Tag>(b)&&w.Has<Tag>(c));
+        Check(w.TryGet<Tag>(a,out var t)&&t==default&&!w.TryGet<Tag>(b,out _));
+        ref var tagRef=ref w.Get<Tag>(a);
+        tagRef=new Tag();
+        Throws<KeyNotFoundException>(()=>w.Get<Tag>(b));
+        Check(w.Query<Tag>().SequenceEqual(new[]{a,c})&&w.Query<int,Tag>().SequenceEqual(new[]{a,c}));
+        Check(w.QueryWithout<int,Tag>().SequenceEqual(new[]{b})&&w.QueryWithout<int,int,Tag>().SequenceEqual(new[]{b}));
+        Check(w.Query<int,Tag,Tag,int>().SequenceEqual(new[]{a,c})&&w.CopyQuery<Tag>(Span<Entity>.Empty)==2);
+        Check(w.Remove<Tag>(a)&&!w.Remove<Tag>(a)&&!w.Has<Tag>(a)&&w.Has<int>(a));
+        // 버퍼 기록(즉시 핸들·지연 생성)도 같다.
+        q.Set(b,new Tag()); q.Remove<Tag>(c);
+        var p=q.Create(); q.Set(p,new Tag()); q.Remove<Tag>(p); q.Set(p,new Tag());
+        Check(q.Flush()==new FlushReport(6,0));
+        var made=q.Resolve(p)!.Value;
+        Check(w.Query<Tag>().SequenceEqual(new[]{b,made})&&!w.Has<Tag>(c));
+        // 파괴 뒤 재사용 슬롯은 태그를 물려받지 않는다.
+        Check(w.Destroy(b));
+        var reused=w.Create();
+        Check(reused.Index==b.Index&&!w.Has<Tag>(reused)&&!w.Has<Tag>(b));
+        // 태그 이벤트와 태그 리소스.
+        w.SendEvent(new Tag()); w.SendEvent(new Tag());
+        w.AdvanceEvents();
+        Check(w.ReadEvents<Tag>().Length==2);
+        w.SetResource(new Tag());
+        Check(w.TryGetResource<Tag>(out _)&&w.RemoveResource<Tag>());
+    }),
     ("resources",() =>
     {
         var w=new World(1);
@@ -746,6 +783,7 @@ static WeakReference PlantResource(World w) { var payload = new List<int>(); w.S
 static WeakReference PlantEvent(World w) { var payload = new object(); w.SendEvent(new Named { Name = "event", Payload = payload }); return new WeakReference(payload); }
 readonly record struct Clock(double Time);
 readonly record struct Hit(int V);
+readonly record struct Tag;
 sealed class Recorder(string name, List<string>? log, Action<SystemContext> body) : ISystem
 {
     public void Update(SystemContext context) { log?.Add(name); body(context); }
