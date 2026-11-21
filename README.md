@@ -17,11 +17,11 @@
 
 ### 지원 타깃
 
-`net11.0`, `net8.0`, `netstandard2.1`을 함께 빌드한다. 공개 API와 동작은 타깃마다 같다. `netstandard2.1`은 Godot/Unity 같은 .NET 8 이하 호스트를 위한 것이다.
+`net11.0`(최신 .NET)과 `netstandard2.1`(.NET Core 3.0 이상, .NET 8 포함)을 함께 빌드한다. 공개 API와 동작은 두 타깃이 같다. `net11.0`은 BCL의 최신 API를 쓰고, `netstandard2.1`은 없는 API만 `#if`로 대체한다(`Guard`, `init` 폴리필). Godot/Unity 같은 .NET 8 이하 호스트는 `netstandard2.1`을 쓴다.
 
-- 세 타깃 모두 계약 테스트 29개가 통과한다. net8.0·netstandard2.1은 실제 .NET 8 런타임(Docker `sdk:8.0`)에서 `scripts/test-docker-net8.sh`로 확인했다. 이 검증이 Dispose 뒤 이벤트 값이 풀리지 않던 문제를 잡아 고쳤다.
+- 두 타깃 모두 계약 테스트 29개가 통과한다. `netstandard2.1`은 실제 .NET 8 런타임(Docker `sdk:8.0`)에서 `scripts/test-docker-net8.sh`로 확인했다. 이 검증이 Dispose 뒤 이벤트 값이 풀리지 않던 문제를 잡아 고쳤다.
 - `netstandard2.1` 산출물에서 `init` 마커 형식은 내부 폴리필이며 공개 API에 나타나지 않는다.
-- 다른 타깃으로 테스트하려면 `dotnet run --project tests/ContractTests -c Release -p:NoruEcsTfm=netstandard2.1`처럼 준다.
+- 타깃을 지정해 테스트하려면 `dotnet run --project tests/ContractTests -c Release -p:NoruEcsTfm=netstandard2.1`처럼 준다.
 - Godot·Redot·Stride에서 실제로 참조되는지는 확인 못 함.
 
 ### 안정 영역과 골격 영역

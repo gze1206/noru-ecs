@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# 실제 .NET 8 런타임(mcr.microsoft.com/dotnet/sdk:8.0)에서 net8.0·netstandard2.1 산출물을 계약 테스트로 검증한다.
+# 실제 .NET 8 런타임(mcr.microsoft.com/dotnet/sdk:8.0)에서 netstandard2.1 산출물을 계약 테스트로 검증한다.
 # 사용: scripts/test-docker-net8.sh  (Docker 필요, 저장소 루트에서 실행)
 set -euo pipefail
 export MSYS_NO_PATHCONV=1
 root="$(cd "$(dirname "$0")/.." && pwd)"
-for tfm in net8.0 netstandard2.1; do
+for tfm in netstandard2.1; do
   echo "== $tfm"
   docker run --rm -v "$root:/src:ro" mcr.microsoft.com/dotnet/sdk:8.0 bash -c "
     set -e; mkdir /w; cd /src
