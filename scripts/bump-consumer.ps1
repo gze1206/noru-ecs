@@ -8,6 +8,7 @@ param(
     [string]$Submodule = 'libraries/noru-ecs'
 )
 $ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 $lib = Resolve-Path (Join-Path $PSScriptRoot '..')
 $dirty = git -C $Consumer status --porcelain
 if ($dirty) { throw "소비 저장소 작업 트리가 깨끗하지 않다:`n$dirty" }
