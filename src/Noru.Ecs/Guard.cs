@@ -1,17 +1,32 @@
 namespace Noru.Ecs;
 
-// netstandard2.1에는 ThrowIf* 헬퍼가 없어 모든 타깃에서 같은 동작이 되도록 직접 둔다.
+// 검사 헬퍼. net8.0 이상은 BCL의 ThrowIf*를 그대로 써서 인라인되는 빠른 경로와 분리된 throw 경로를 얻는다.
+// netstandard2.1에는 그 API가 없어 같은 모양(검사만 인라인, throw는 별도 메서드)으로 직접 둔다.
 internal static class Guard
 {
+#if NET8_0_OR_GREATER
+    internal static void NotDisposed(bool disposed, object instance) => ObjectDisposedException.ThrowIf(disposed, instance);
+
+    internal static void NotNull(object? value, string? name = null) => ArgumentNullException.ThrowIfNull(value, name);
+#else
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
     internal static void NotDisposed(bool disposed, object instance)
     {
-        if (disposed) throw new ObjectDisposedException(instance.GetType().FullName);
+        if (disposed) ThrowDisposed(instance);
     }
 
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
     internal static void NotNull(object? value, string? name = null)
     {
-        if (value is null) throw new ArgumentNullException(name);
+        if (value is null) ThrowNull(name);
     }
+
+    [System.Diagnostics.CodeAnalysis.DoesNotReturn]
+    private static void ThrowDisposed(object instance) => throw new ObjectDisposedException(instance.GetType().FullName);
+
+    [System.Diagnostics.CodeAnalysis.DoesNotReturn]
+    private static void ThrowNull(string? name) => throw new ArgumentNullException(name);
+#endif
 }
 
 // List<T>와 CollectionsMarshal 없이 이벤트 버퍼를 span으로 노출한다.
