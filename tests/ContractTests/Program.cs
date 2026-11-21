@@ -770,7 +770,7 @@ int failed = 0;
 foreach (var (name, test) in tests) { try { test(); Console.WriteLine($"PASS {name}"); } catch (Exception ex) { failed++; Console.WriteLine($"FAIL {name}: {ex.Message}"); } }
 Console.WriteLine($"{tests.Length - failed} passed; {failed} failed");
 return failed == 0 ? 0 : 1;
-static void Check(bool condition) { if (!condition) throw new Exception("Assertion failed"); }
+static void Check(bool condition, [System.Runtime.CompilerServices.CallerLineNumber] int line = 0) { if (!condition) throw new Exception($"Assertion failed (Program.cs:{line})"); }
 static void Throws<T>(Action action) where T : Exception { try { action(); } catch (T) { return; } throw new Exception($"Expected {typeof(T).Name}"); }
 [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 static WeakReference Plant(World w, Entity e) { var payload = new object(); w.Set(e, new Named { Name = "planted", Payload = payload }); return new WeakReference(payload); }

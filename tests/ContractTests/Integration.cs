@@ -130,6 +130,9 @@ static class ScheduledGameLoop
     readonly record struct Bonus(int Points);
     sealed class GameState { public int Frame; public int Spawned; public int Despawned; public int Scored; public int Bonus; public int BonusSent; }
 
+    // Func<Span<T>, int>는 .NET 9 이상에서만 컴파일되므로 net8 검증을 위해 전용 델리게이트를 둔다.
+    delegate int CopyFn(Span<Entity> destination);
+
     public static void Run(int frames = 600, int capacity = 2)
     {
         var rng = new Random(7);
@@ -139,7 +142,7 @@ static class ScheduledGameLoop
         world.SetResource(state);
         var scratch = new Entity[capacity];
         // 월드가 성장하면 CopyQuery 반환값이 scratch보다 커진다. 그때 Capacity 크기로 다시 잡는다.
-        int Fill(Func<Span<Entity>, int> copy)
+        int Fill(CopyFn copy)
         {
             int n = copy(scratch);
             if (n <= scratch.Length) return n;

@@ -445,6 +445,7 @@ public sealed class World : IDisposable
         disposed = true;
         stores.Clear();
         resources.Clear();
+        foreach (var queue in events.Values) queue.ClearAll();
         events.Clear();
         free.Clear();
         Array.Clear(alive, 0, alive.Length);
@@ -471,7 +472,7 @@ public sealed class World : IDisposable
         for (int i = next - 1; i >= old; i--) free.Push(i);
     }
 
-    private interface IEventQueue { void Advance(); }
+    private interface IEventQueue { void Advance(); void ClearAll(); }
     private sealed class EventQueue<T> : IEventQueue where T : struct
     {
         internal EventBuffer<T> Read = new();
@@ -481,6 +482,8 @@ public sealed class World : IDisposable
             Read.Clear();
             (Read, Write) = (Write, Read);
         }
+        // Dispose에서 두 버퍼의 값을 모두 비운다. 배열이 어딘가에서 계속 참조돼도 담긴 참조 값은 풀어 준다.
+        public void ClearAll() { Read.Clear(); Write.Clear(); }
     }
 
     private interface IStore { bool Remove(int index); void Grow(int capacity); }

@@ -19,7 +19,7 @@
 
 `net11.0`, `net8.0`, `netstandard2.1`을 함께 빌드한다. 공개 API와 동작은 타깃마다 같다. `netstandard2.1`은 Godot/Unity 같은 .NET 8 이하 호스트를 위한 것이다.
 
-- 세 타깃 모두 계약 테스트 29개가 통과한다. 단 net8.0·netstandard2.1 산출물도 net11 런타임에서 실행해 확인했고, 해당 런타임에서 직접 돌리지는 못했다(그 SDK/런타임이 이 환경에 없음).
+- 세 타깃 모두 계약 테스트 29개가 통과한다. net8.0·netstandard2.1은 실제 .NET 8 런타임(Docker `sdk:8.0`)에서 `scripts/test-docker-net8.sh`로 확인했다. 이 검증이 Dispose 뒤 이벤트 값이 풀리지 않던 문제를 잡아 고쳤다.
 - `netstandard2.1` 산출물에서 `init` 마커 형식은 내부 폴리필이며 공개 API에 나타나지 않는다.
 - 다른 타깃으로 테스트하려면 `dotnet run --project tests/ContractTests -c Release -p:NoruEcsTfm=netstandard2.1`처럼 준다.
 - Godot·Redot·Stride에서 실제로 참조되는지는 확인 못 함.

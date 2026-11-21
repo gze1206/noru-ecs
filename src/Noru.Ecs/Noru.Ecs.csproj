@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFrameworks>net11.0;net8.0;netstandard2.1</TargetFrameworks>
+    <!-- 낮은 SDK(컨테이너 등)에서 한 타깃만 검증할 때: -p:NoruEcsTfm=net8.0 -->
+    <TargetFrameworks Condition="'$(NoruEcsTfm)' != ''">$(NoruEcsTfm)</TargetFrameworks>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
