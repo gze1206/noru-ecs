@@ -413,6 +413,153 @@ var tests = new (string, Action)[] {
         Throws<ObjectDisposedException>(()=>w.TryGetResource<string>(out _));
         Throws<ObjectDisposedException>(()=>w.RemoveResource<string>());
     }),
+    ("scheduler-order-and-flush",() =>
+    {
+        using var w=new World(4);
+        using var s=new Scheduler(w);
+        var log=new List<string>();
+        Entity made=default;
+        PendingEntity token=default;
+        // 등록 순서대로 실행하고, 각 시스템이 끝날 때마다 스케줄러 버퍼를 Flush한다.
+        s.Add(ctx=>
+        {
+            log.Add("spawn");
+            Check(ctx.World==w&&ctx.DeltaTime==0.5f);
+            token=ctx.Commands.Create(); ctx.Commands.Set(token,7);
+            Check(w.Count==0&&ctx.Commands.Resolve(token)==null);
+        });
+        s.Add(new Recorder("see", log, ctx=>
+        {
+            var found=ctx.World.Query<int>();
+            Check(found.Length==1&&ctx.World.Get<int>(found[0])==7);
+            made=found[0];
+            Check(ctx.Commands.Resolve(token)==made);   // 앞 시스템의 지연 생성은 다음 시스템에서 해석된다
+            ctx.Commands.Destroy(made);
+            Check(ctx.World.IsAlive(made));
+        }));
+        s.Add(ctx=>{ log.Add("after"); Check(!ctx.World.IsAlive(made)&&ctx.World.Count==0); });
+        Check(s.Count==3);
+        s.Update(0.5f);
+        Check(log.SequenceEqual(new[]{"spawn","see","after"}));
+        Check(w.Count==0);
+        // 순서는 매 프레임 같고, 같은 인스턴스를 두 번 등록하면 두 위치에서 실행한다.
+        log.Clear();
+        var twice=new Recorder("twice", log, _=>{});
+        using var w2=new World(4);
+        using var s2=new Scheduler(w2);
+        s2.Add(twice); s2.Add(_=>log.Add("mid")); s2.Add(twice);
+        s2.Update(0); s2.Update(0);
+        Check(log.SequenceEqual(new[]{"twice","mid","twice","twice","mid","twice"}));
+        // 시스템 안에서 직접 Flush/Clear해도 되고, 그 뒤 기록분만 시스템 끝에서 적용한다.
+        using var w3=new World(4);
+        using var s3=new Scheduler(w3);
+        s3.Add(ctx=>
+        {
+            var a=ctx.Commands.Create();
+            Check(ctx.Commands.Flush()==new FlushReport(1,0)&&ctx.World.Count==1);
+            ctx.Commands.Create(); ctx.Commands.Clear();
+            ctx.Commands.Create();
+        });
+        s3.Add(ctx=>Check(ctx.World.Count==2));
+        s3.Update(1f/60);
+        Check(w3.Count==2);
+        // 빈 시스템만 도는 정상 프레임은 할당하지 않는다.
+        using var w4=new World(4);
+        using var s4=new Scheduler(w4);
+        int ticks=0;
+        s4.Add(_=>ticks++); s4.Add(new Recorder("quiet", null, _=>{}));
+        for(int i=0;i<100;i++) s4.Update(0.016f);
+        long before=GC.GetAllocatedBytesForCurrentThread();
+        for(int i=0;i<1000;i++) s4.Update(0.016f);
+        Check(GC.GetAllocatedBytesForCurrentThread()==before&&ticks==1100);
+        // 다른 버퍼로 직접 만든 컨텍스트도 쓸 수 있다(시스템 단위 테스트용).
+        using var own=w4.CreateCommandBuffer();
+        var manual=new SystemContext(w4, own, 2f);
+        Check(manual.World==w4&&manual.Commands==own&&manual.DeltaTime==2f);
+        Throws<ArgumentNullException>(()=>new SystemContext(null!, own, 0));
+        Throws<ArgumentNullException>(()=>new SystemContext(w4, null!, 0));
+    }),
+    ("scheduler-guards",() =>
+    {
+        var w=new World(4);
+        var s=new Scheduler(w);
+        int ran=0;
+        Throws<ArgumentNullException>(()=>new Scheduler(null!));
+        Throws<ArgumentNullException>(()=>s.Add((ISystem)null!));
+        Throws<ArgumentNullException>(()=>s.Add((Action<SystemContext>)null!));
+        s.Add(ctx=>
+        {
+            ran++;
+            // 재진입은 거부하고 바깥 프레임 상태를 바꾸지 않는다.
+            Throws<InvalidOperationException>(()=>s.Update(0));
+            Throws<InvalidOperationException>(()=>s.Add(_=>{}));
+            Throws<InvalidOperationException>(()=>s.Dispose());
+        });
+        s.Add(_=>ran++);
+        foreach(var bad in new[]{float.NaN,float.PositiveInfinity,float.NegativeInfinity,-0.001f})
+            Throws<ArgumentOutOfRangeException>(()=>s.Update(bad));
+        Check(ran==0);
+        s.Update(0);
+        Check(ran==2&&s.Count==2);
+        s.Dispose(); s.Dispose();
+        Throws<ObjectDisposedException>(()=>s.Update(0));
+        Throws<ObjectDisposedException>(()=>s.Add(_=>{}));
+        Throws<ObjectDisposedException>(()=>{_=s.Count;});
+        var live=new Scheduler(w);
+        live.Add(_=>ran++);
+        w.Dispose();
+        Throws<ObjectDisposedException>(()=>live.Update(0));
+        Throws<ObjectDisposedException>(()=>new Scheduler(w));
+        live.Dispose();
+        Check(ran==2);
+    }),
+    ("scheduler-exceptions",() =>
+    {
+        using var w=new World(4);
+        using var s=new Scheduler(w);
+        var e=w.Create();
+        var boom=new InvalidOperationException("boom");
+        bool fail=true; int ranLast=0;
+        s.Add(ctx=>ctx.Commands.Set(e,1f));
+        s.Add(ctx=>
+        {
+            if(!fail) return;
+            ctx.World.Set(e,10);              // 즉시 변경은 되돌리지 않는다
+            ctx.Commands.Set(e,3.0);          // 실패한 시스템의 대기 명령은 버린다
+            ctx.Commands.Destroy(e);
+            throw boom;
+        });
+        s.Add(_=>ranLast++);
+        try { s.Update(1); throw new Exception("expected system exception"); }
+        catch(InvalidOperationException ex) { Check(ReferenceEquals(ex,boom)); }
+        Check(w.IsAlive(e)&&w.Get<int>(e)==10&&w.Has<float>(e)&&!w.Has<double>(e)&&ranLast==0);
+        // 실패 뒤에도 스케줄러는 쓸 수 있고 다음 Update는 첫 시스템부터 다시 돈다.
+        fail=false;
+        s.Update(1);
+        Check(ranLast==1&&w.IsAlive(e));
+        // 시스템 끝 Flush가 던지면(최대 용량 소진) 그 예외가 전파되고 남은 시스템은 건너뛴다.
+        using var full=new World(1);
+        using var fs=new Scheduler(full);
+        int after=0; bool overflow=true;
+        fs.Add(ctx=>{ if(!overflow) return; var a=ctx.Commands.Create(); var b=ctx.Commands.Create(); ctx.Commands.Set(b,1); });
+        fs.Add(_=>after++);
+        Throws<InvalidOperationException>(()=>fs.Update(0));
+        Check(full.Count==1&&after==0&&full.Query<int>().Length==0);
+        overflow=false;
+        fs.Update(0);
+        Check(after==1);
+        // 시스템이 월드를 폐기하면 그 시스템 끝 Flush가 ObjectDisposedException을 던진다. 원래 예외는 가리지 않는다.
+        var doomed=new World(2);
+        using var ds=new Scheduler(doomed);
+        ds.Add(ctx=>{ ctx.Commands.Create(); ctx.World.Dispose(); });
+        Throws<ObjectDisposedException>(()=>ds.Update(0));
+        var doomed2=new World(2);
+        using var ds2=new Scheduler(doomed2);
+        var inner=new FormatException("inner");
+        ds2.Add(ctx=>{ ctx.Commands.Create(); ctx.World.Dispose(); throw inner; });
+        try { ds2.Update(0); throw new Exception("expected inner"); }
+        catch(FormatException ex) { Check(ReferenceEquals(ex,inner)); }
+    }),
     ("integration-mini-game-loop",() => MiniGameLoop.Run(frames:600)),
     ("public-api-snapshot",() => ApiSurface.Verify()),
     ("differential-fuzz",() =>
@@ -436,4 +583,8 @@ static bool Collected(WeakReference weak) { GC.Collect(); GC.WaitForPendingFinal
 [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 static WeakReference PlantResource(World w) { var payload = new List<int>(); w.SetResource(payload); return new WeakReference(payload); }
 readonly record struct Clock(double Time);
+sealed class Recorder(string name, List<string>? log, Action<SystemContext> body) : ISystem
+{
+    public void Update(SystemContext context) { log?.Add(name); body(context); }
+}
 struct Named { public string? Name; public int Hp; public object? Payload; }

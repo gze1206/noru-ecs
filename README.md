@@ -12,6 +12,7 @@
 - 할당 없는 판: `CopyQuery<T>`, `CopyQuery<T1,T2>`, `CopyQuery<T1,T2,T3>`, `CopyQueryWithout<T,TExclude>`, `CopyEntities`. `Span<Entity>`에 prefix만 기록하고 매칭 총수를 반환한다. 나머지 원소는 건드리지 않는다.
 - 월드 리소스(타입당 하나, class/struct): `SetResource<T>` / `TryGetResource<T>` / `RemoveResource<T>`.
 - owner-bound `CommandBuffer`: FIFO `Create`/`Set`/`Remove`/`Destroy`, 명시적 `Flush`와 Applied/Skipped 보고서. `Create()`는 `PendingEntity` 토큰을 주고 Flush 뒤 `Resolve`로 실제 핸들을 얻는다.
+- 시스템과 스케줄러: `ISystem.Update(SystemContext)` 또는 `Action<SystemContext>`를 `Scheduler.Add`로 등록하고 `Scheduler.Update(dt)`로 한 프레임을 돈다. `SystemContext`는 `World`, 스케줄러 소유 `Commands`, `DeltaTime`을 준다.
 
 ### 안정 영역과 골격 영역
 
@@ -19,45 +20,53 @@
 |---|---|
 | 핸들 수명(세대, 월드 id, 은퇴), 컴포넌트 CRUD, 1~3 타입 query/CopyQuery, CommandBuffer FIFO·지연 생성 | 안정. 계약·퍼즈·통합 테스트로 고정 |
 | 제외 query(`QueryWithout`, 포함 1개·제외 1개), 전체 열거, 월드 리소스 | 골격만 있음. 최소 형태이며 게임 요구에 따라 넓힐 수 있다 |
+| 시스템/스케줄러(등록 순서 실행, 시스템 끝 Flush, 예외 전파) | 골격. 계약 테스트로 고정했지만 실제 게임에서 검증 전이다. 순서 지정·단계는 요구가 생기면 넓힌다 |
 | 성능 특성(O(capacity) 순회, 고정 배열) | 미정. Arch/Friflo 대비 감수 가능한 수준만 목표(수치 미정) |
-| 시스템/스케줄러, 이벤트, 태그 전용 저장소, 직렬화, 스레드 안전성, 4개 이상 타입 query | 제공하지 않음 |
+| 이벤트, 태그 전용 저장소, 직렬화, 스레드 안전성, 4개 이상 타입 query | 제공하지 않음 |
 
 ## 게임 루프 사용 예
 
 ```csharp
 using Noru.Ecs;
 using var world = new World(capacity: 4096);
-using var commands = world.CreateCommandBuffer();
+using var scheduler = new Scheduler(world);
 var scratch = new Entity[4096];             // 한 번만 할당해 매 프레임 재사용한다
 
-void Update(float dt)
+// 1) 이동: ref로 직접 고친다(Set 복사 없음). Frozen은 제외한다
+scheduler.Add(ctx =>
 {
-    // 1) 이동: ref로 직접 고친다(Set 복사 없음). Frozen은 제외한다
-    int n = world.CopyQueryWithout<Velocity, Frozen>(scratch);
+    var w = ctx.World;
+    int n = w.CopyQueryWithout<Velocity, Frozen>(scratch);
     foreach (var e in scratch.AsSpan(0, Math.Min(n, scratch.Length)))
     {
-        if (!world.Has<Position>(e)) continue;
-        ref var p = ref world.Get<Position>(e);
-        var v = world.Get<Velocity>(e);
-        p = new Position(p.X + v.X * dt, p.Y + v.Y * dt);
+        if (!w.Has<Position>(e)) continue;
+        ref var p = ref w.Get<Position>(e);
+        var v = w.Get<Velocity>(e);
+        p = new Position(p.X + v.X * ctx.DeltaTime, p.Y + v.Y * ctx.DeltaTime);
     }
+});
 
-    // 2) 반복 중 구조 변경은 버퍼에 기록한다
-    n = world.CopyQuery<Lifetime>(scratch);
+// 2) 반복 중 구조 변경은 ctx.Commands에 기록한다. 이 시스템이 끝나면 스케줄러가 Flush한다
+scheduler.Add(ctx =>
+{
+    var w = ctx.World;
+    int n = w.CopyQuery<Lifetime>(scratch);
     foreach (var e in scratch.AsSpan(0, Math.Min(n, scratch.Length)))
     {
-        ref var life = ref world.Get<Lifetime>(e);
-        life = life with { Seconds = life.Seconds - dt };
+        ref var life = ref w.Get<Lifetime>(e);
+        life = life with { Seconds = life.Seconds - ctx.DeltaTime };
         if (life.Seconds > 0) continue;
-        commands.Destroy(e);
-        var spark = commands.Create();      // 지연 생성: Flush 때 실제 엔티티가 된다
-        if (world.TryGet<Position>(e, out var at)) commands.Set(spark, at);
-        commands.Set(spark, new Lifetime(0.3f));
+        ctx.Commands.Destroy(e);
+        var spark = ctx.Commands.Create();  // 지연 생성: Flush 때 실제 엔티티가 된다
+        if (w.TryGet<Position>(e, out var at)) ctx.Commands.Set(spark, at);
+        ctx.Commands.Set(spark, new Lifetime(0.3f));
     }
+});
 
-    // 3) 프레임 끝에 한 번 적용한다
-    FlushReport report = commands.Flush();
-}
+// 3) 앞 시스템의 Destroy/Create는 이미 적용돼 있다
+scheduler.Add(ctx => { /* 렌더 데이터 수집 등 */ });
+
+void Frame(float dt) => scheduler.Update(dt);
 
 readonly record struct Position(float X, float Y);
 readonly record struct Velocity(float X, float Y);
@@ -67,7 +76,8 @@ readonly record struct Frozen;
 
 - `CopyQuery` 결과는 핸들 스냅샷이다. 같은 프레임에 즉시(`world.Destroy`) 파괴했다면 이후 원소는 `world.Has`/`IsAlive`로 다시 확인한다. 버퍼에 기록한 변경은 Flush 전까지 월드에 보이지 않는다.
 - `scratch`보다 매칭이 많으면 반환값이 길이보다 크다. 잘린 나머지가 필요하면 더 큰 버퍼로 다시 부른다.
-- Flush 뒤 새 엔티티 핸들이 필요하면 `commands.Resolve(spark)`(`Entity?`)를 다음 Flush/Clear 전에 읽는다.
+- Flush 뒤 새 엔티티 핸들이 필요하면 `Resolve(spark)`(`Entity?`)를 다음 Flush/Clear 전에 읽는다. 스케줄러 버퍼는 시스템 끝마다 Flush되므로 다음 시스템에서 `ctx.Commands.Resolve`로 읽는다. 그보다 오래 필요하면 직접 만든 버퍼를 쓴다.
+- 스케줄러 없이 직접 루프를 돌려도 된다. 그때는 `world.CreateCommandBuffer()`로 버퍼를 만들고 원하는 지점에서 `Flush`한다.
 
 **by-ref 수명 경고:** `Get<T>`가 돌려준 `ref`는 저장 슬롯을 직접 가리킨다. 저장 배열은 월드 용량 크기로 고정이라 다른 엔티티·컴포넌트 추가로 재할당되지는 않는다. 하지만 그 엔티티의 `Remove`/`Destroy`, 그 변경을 담은 `Flush`, `World.Dispose` 뒤에는 무효다. 슬롯은 새 엔티티에 재사용되므로 남겨 둔 `ref`에 쓰면 **오류 없이 다른 엔티티 값을 바꾼다.** 필드나 컬렉션에 보관하지 말고 루프 한 번 안에서만 쓴다.
 
@@ -110,13 +120,24 @@ readonly record struct Frozen;
 - query 결과는 스냅샷이라 반복 중 즉시 `Create`/`Destroy`/`Set`/`Remove`를 해도 예외는 나지 않는다. 대신 이미 받은 핸들은 낡았을 수 있으니 `Has`/`IsAlive`/`TryGet`으로 재확인한다.
 - 권장 방식은 반복 중 변경을 `CommandBuffer`에 기록하고 프레임 끝에 `Flush`하는 것이다.
 
+### 시스템과 스케줄러
+
+- `Scheduler.Update(dt)`는 등록 순서대로 시스템을 한 번씩 부른다. 순서는 `Add` 호출 순서 하나로만 정해지며 매 프레임 같다. 같은 인스턴스를 두 번 등록하면 두 위치에서 돈다. (판단: 단계·Before/After 지정보다 등록 순서가 가장 단순하고 결정적이라 이것만 둔다.)
+- **Flush 지점은 각 시스템이 정상 종료한 직후다.** 스케줄러는 버퍼 하나를 소유하고 `SystemContext.Commands`로 넘기며, 시스템이 끝날 때마다 Flush한다. 그래서 다음 시스템은 앞 시스템이 기록한 구조 변경을 본다. 같은 시스템 안에서는 Flush 전까지 보이지 않는다. 시스템 안에서 직접 `Flush`/`Clear`해도 된다. (판단: 단계 끝 Flush보다 "시스템 경계 = barrier" 한 규칙이 더 단순하다.)
+- **시스템 예외:** 던진 예외 인스턴스를 감싸지 않고 그대로 전파한다. 그 시스템이 스케줄러 버퍼에 남긴 대기 명령은 적용하지 않고 버린다. 이미 월드에 직접 한 변경(`World.Set` 등)은 되돌리지 않는다. 그 프레임의 남은 시스템은 실행하지 않는다. (판단: rollback 없이 "실패한 시스템의 지연 명령만 버림"이 상태를 가장 예측하기 쉽다.)
+- **Flush 예외**(예: 버퍼 `Create`로 용량 소진, 시스템이 월드를 폐기)도 그대로 전파하고 남은 시스템을 건너뛴다. 그때까지 적용한 명령은 남는다(`CommandBuffer.Flush`와 같다).
+- 예외 뒤에도 스케줄러는 쓸 수 있고 다음 `Update`는 첫 시스템부터 다시 돈다.
+- `dt`가 NaN·무한·음수면 아무 시스템도 돌지 않고 `ArgumentOutOfRangeException`이다. `Update` 실행 중의 `Update`/`Add`/`Dispose` 재호출은 `InvalidOperationException`이다. 폐기된 스케줄러의 `Add`/`Update`/`Count`, 폐기된 월드의 `Update`, 폐기된 월드로 만드는 `new Scheduler`는 `ObjectDisposedException`이다.
+- 스케줄러는 월드를 폐기하지 않는다. 스케줄러 `Dispose`는 소유 버퍼만 해제한다. 정상 프레임(빈 버퍼)은 할당하지 않는다.
+- `SystemContext`는 public 생성자가 있어 시스템을 스케줄러 없이 단위 테스트할 수 있다.
+
 ### 스레드
 
-- **스레드 안전하지 않다.** `World`와 `CommandBuffer`는 한 스레드에서만 쓴다. 동시 읽기 안전성도 보장하지 않는다(확인 못 함).
+- **스레드 안전하지 않다.** `World`, `CommandBuffer`, `Scheduler`는 한 스레드에서만 쓴다. 동시 읽기 안전성도 보장하지 않는다(확인 못 함).
 
 ### 의도적으로 제공하지 않는 것
 
-시스템/스케줄러와 barrier 강제, 이벤트, 직렬화·스냅샷, 스레드 안전성, 성장형 용량, 4개 이상 타입 query, 정렬·부모-자식 관계. 필요하면 게임 요구가 정해진 뒤 따로 결정한다.
+시스템 단계(phase)·의존성 정렬·병렬 실행·시스템 제거/비활성화, 이벤트, 직렬화·스냅샷, 스레드 안전성, 성장형 용량, 4개 이상 타입 query, 정렬·부모-자식 관계. 필요하면 게임 요구가 정해진 뒤 따로 결정한다.
 
 ## 검증과 패키징
 

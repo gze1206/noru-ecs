@@ -34,6 +34,8 @@ readonly struct Noru.Ecs.FlushReport : IEquatable<FlushReport>
   property Int32 Skipped { get; init; }
   static Boolean op_Equality(FlushReport left, FlushReport right)
   static Boolean op_Inequality(FlushReport left, FlushReport right)
+interface Noru.Ecs.ISystem
+  Void Update(SystemContext context)
 readonly struct Noru.Ecs.PendingEntity : IEquatable<PendingEntity>
   Boolean Equals(Object obj)
   Boolean Equals(PendingEntity other)
@@ -46,6 +48,18 @@ readonly struct Noru.Ecs.PendingEntity : IEquatable<PendingEntity>
   property UInt64 Epoch { get; init; }
   static Boolean op_Equality(PendingEntity left, PendingEntity right)
   static Boolean op_Inequality(PendingEntity left, PendingEntity right)
+sealed class Noru.Ecs.Scheduler : IDisposable
+  Void Add(Action<SystemContext> update)
+  Void Add(ISystem system)
+  Void Dispose()
+  Void Update(Single deltaTime)
+  ctor(World world)
+  property Int32 Count { get; }
+readonly struct Noru.Ecs.SystemContext
+  ctor(World world, CommandBuffer commands, Single deltaTime)
+  property CommandBuffer Commands { get; }
+  property Single DeltaTime { get; }
+  property World World { get; }
 sealed class Noru.Ecs.World : IDisposable
   Boolean Destroy(Entity entity)
   Boolean Has<T>(Entity entity) where T : struct

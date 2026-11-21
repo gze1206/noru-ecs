@@ -94,6 +94,13 @@ public sealed class CommandBuffer : IDisposable
     public void Clear()
     {
         EnsureUsable();
+        DiscardPending();
+    }
+
+    /// <summary>Clear와 같지만 월드 폐기 여부를 검사하지 않는다. 스케줄러가 실패한 시스템의 기록을 버릴 때 원래 예외를 가리지 않기 위해 쓴다.</summary>
+    internal void DiscardPending()
+    {
+        if (disposed) return;
         commands.Clear();
         pending.Clear();
         resolved.Clear();
