@@ -380,6 +380,31 @@ NativeAOT와 WASM은 단순 러너 값이다(`compare-all.md`의 `access*`).
 - **market-ccg**: 라이브러리를 쓰는 C# 코드가 저장소에 없다. 서브모듈의 계약 테스트(`-warnaserror`), EngineComparison, VisualSample을 돌린다. 계약 테스트 `-warnaserror` 빌드는 위에서 확인했다. EngineComparison과 VisualSample은 이번에 돌리지 않았다(측정 못 함).
 - 핀 올리기(`bump-consumer.ps1`)는 하지 않았다.
 
+### 핀을 올릴 때 소비 프로젝트에서 바꿀 코드(읽기 전용 확인, 2026-11-24)
+
+컴파일과 동작은 바뀌지 않는다. 공개 API는 추가만 했고, `Query` 결과 순서(slot 오름차순)도 그대로다. 아래는 새 저장의 비용 특성에 맞추는 권장 변경이다.
+
+- **tiny-loop-jam `src/Game/Sandbox.cs`**
+  - 22~26행 `Spawn`: `world.Create()` 뒤 `commands.Set(e, new Dot{...})`. Flush 때 빈 아키타입에서 `Dot` 아키타입으로 이동이 한 번 일어난다. `commands.Spawn(new Dot { ... })`로 바꾸면 Flush 때 바로 `Dot` 아키타입에 생긴다. 핸들이 필요하면 Flush 뒤 `Resolve`로 얻는다. 지금 코드는 핸들을 쓰지 않는다.
+  - 31~39행 `Tick`: 매 프레임 `world.Query<Dot>()`(배열 할당) → `TryGet` → `Set`. `foreach (var c in world.Each<Dot>().Chunks()) { var ds = c.Item1; for (int i = 0; i < ds.Length; i++) { ref var p = ref ds[i]; ... } }`로 바꾸면 할당과 조회가 없어진다. README 사용 지침의 "핫패스는 A4"다. 순회 중 구조 변경이 없으므로 그대로 옮길 수 있다.
+  - 45~51행 `Pack`: 같은 `Query` + `TryGet`. 같은 `Chunks` 순회로 채운다. 다만 순서가 slot 순서가 아니게 된다. JS 쪽이 순서에 기대지 않는지 그 프로젝트에서 확인해야 한다. 순서가 필요하면 `CopyQuery`(버퍼 재사용, slot 순서) + `Get`을 쓴다.
+- **market-ccg**: 바꿀 C# 코드가 없다. 핀을 올린 뒤 `mise run test:ecs`(계약 테스트 `-warnaserror`)로 확인한다.
+
+## 안정 후보 확인(`docs/consumers.md`의 "안정 상태", 2026-11-24)
+
+브랜치 `release/stable-candidate-2026-11-24`는 `main`(`102d8e9`) 위에 `feature/perf-baseline`(`4114e99`) → `feature/perf-step-1-2`(`29c200c`) → `feature/archetype-backend`가 병합 커밋 없이 한 줄로 쌓인 커밋을 가리킨다. `main`은 건드리지 않았고 푸시하지 않았다.
+
+| 조건 | 결과 | 방법 |
+|---|---|---|
+| 계약 테스트 `net11.0` | 45 passed, 0 failed(퍼즈 두 가지 포함) | `dotnet run -c Release --project tests/ContractTests` |
+| 계약 테스트 `netstandard2.1`(net11 런타임) | 45 passed | `-p:NoruEcsTfm=netstandard2.1` |
+| 계약 테스트 `netstandard2.1`(실제 .NET 8 런타임) | 45 passed | `-p:TestTfm=net8.0 -p:NoruEcsTfm=netstandard2.1`로 빌드하고 설치된 .NET 8 런타임(8.0.x, runtimeconfig 8.0.0)으로 실행. 이 기계에 Docker가 없어 `scripts/test-docker-net8.sh` 대신 썼다(2단계와 같은 방식) |
+| 공개 API 스냅샷과 `docs/public-api.txt` | 일치(`public-api-snapshot` 통과). `main` 대비 `Spawn` 16줄만 늘었다 | 계약 테스트 |
+| README 동기 | `Spawn`, 아키타입 저장, 좁힌 ref 계약, 사용 지침이 같은 브랜치에 반영됨 | 수동 확인 |
+| 작업 트리 | 깨끗함(`git status` 0줄), 모두 커밋됨 | |
+| 빌드 경고 | 라이브러리 두 타깃 0, 테스트 `-warnaserror` 0(net11, net8), 벤치 호스트 세 개 0 | |
+| trim·AOT 분석기 | 0 | `-p:NoruEcsTfm=net11.0 -p:IsAotCompatible=true -p:IsTrimmable=true -p:Enable{Trim,Aot,SingleFile}Analyzer=true` |
+
 ## 남은 한계와 측정하지 못한 것
 
 - **A1 JIT N=10k 회귀 원인(미확인).** 데스크톱 JIT의 조밀한 월드, N=10,000에서만 A1이 이전보다 2~13% 느리다. 행마다 하는 일(구조 버전 비교, 행 증가, 열 세 개 경계 검사)은 이전 열거자와 같은 수준이다. 데이터가 캐시에 들어가는 크기라 엔티티당 0.2~0.4ns의 루프 코드 차이가 드러난 것으로 보인다. 같은 코드가 NativeAOT(PGO 없음)에서는 28~34% 빠르다. 동적 PGO의 코드 배치 차이일 가능성이 있지만 검증하지 않았다. 같은 환경에서 A4가 2배 이상 빨라서 README에서 핫패스는 A4를 권장한다. 추가 조사는 하지 않았다.
@@ -412,7 +437,8 @@ NativeAOT와 WASM은 단순 러너 값이다(`compare-all.md`의 `access*`).
 | `44daace` | 첫 청크 행 수 8 |
 | `11ec83d` | 핸들 조회의 종속 읽기 줄임(청크에 열 위치 표, 슬롯 칸에 세대) |
 | `f3a7972` | 보고서, README, ref 수명 결정 기록 |
-| (수용 뒤 정리 커밋) | 이전 백엔드 사본과 벤치 배선 제거, README 사용 지침, 이 보고서의 상태·알려진 한계 갱신 |
+| `d4d5579` | 이전 백엔드 사본과 벤치 배선 제거, README 사용 지침, 이 보고서의 상태·알려진 한계 갱신 |
+| (마지막 커밋) | 안정 후보 확인표와 소비 프로젝트 변경 권장 |
 
 변경 파일은 다음과 같다.
 
