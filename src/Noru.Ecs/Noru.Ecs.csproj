@@ -15,4 +15,12 @@
   <ItemGroup>
     <None Include="../../README.md" Pack="true" PackagePath="/" />
   </ItemGroup>
+  <!--
+    소스 생성기([EachSystem] → Run…)를 이 패키지의 analyzers/dotnet/cs/에 넣는다. PackageReference 하나로 특성(이 DLL)과 생성기(분석기)가 함께 붙는다.
+    라이브러리 자체는 생성기를 참조하지도 실행하지도 않는다(ReferenceOutputAssembly=false). 빌드 순서만 맞춘다.
+  -->
+  <ItemGroup>
+    <ProjectReference Include="../Noru.Ecs.Generators/Noru.Ecs.Generators.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <None Include="../Noru.Ecs.Generators/bin/$(Configuration)/netstandard2.0/Noru.Ecs.Generators.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+  </ItemGroup>
 </Project>

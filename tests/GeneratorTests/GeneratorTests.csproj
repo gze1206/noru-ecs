@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    소스 생성기 시험(콘솔 러너, ContractTests와 같은 방식).
+    1) 생성기 단위 시험: 입력 소스를 Roslyn 4.3.0(생성기가 기대하는 가장 낮은 판)으로 컴파일하고 생성 결과·진단·증분성을 검사한다.
+    2) 실행 계약 시험: 이 프로젝트 자체가 생성기를 분석기로 붙여(OutputItemType="Analyzer") 만든 Run…을 실제 월드에서 불러
+       손으로 쓴 Each().Chunks() 루프와 결과를 비교한다(SDK의 최신 컴파일러에서 생성기가 도는지도 함께 확인된다).
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <!-- 생성 파일을 obj/…/generated 아래로 내보내 사람이 읽고 디버깅할 수 있게 한다(README "생성 코드 보기"). -->
+    <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.3.0" />
+    <ProjectReference Include="../../src/Noru.Ecs/Noru.Ecs.csproj" />
+    <!-- 분석기로 붙이면서 생성기 형식(EachSystemGenerator)을 시험 코드에서 직접 쓰기 위해 어셈블리도 참조한다. -->
+    <ProjectReference Include="../../src/Noru.Ecs.Generators/Noru.Ecs.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="true" />
+  </ItemGroup>
+</Project>
