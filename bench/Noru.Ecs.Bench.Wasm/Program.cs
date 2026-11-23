@@ -15,14 +15,14 @@ public static partial class BenchApi
 {
     private static RenderSim? render;
 
-    /// <summary>러너 기본 매트릭스를 "이름|N" 문자열 배열로 준다.</summary>
+    /// <summary>러너 기본 매트릭스를 "백엔드|이름|N" 문자열 배열로 준다(3단계: 같은 시나리오를 legacy, archetype 순서로 붙여 둔다).</summary>
     [JSExport]
-    public static string[] Matrix() => ScenarioRunner.DefaultMatrix().Select(m => m.Scenario + "|" + m.N.ToString(CultureInfo.InvariantCulture)).ToArray();
+    public static string[] Matrix() => Catalog.DefaultMatrix().Select(m => m.Backend + "|" + m.Scenario + "|" + m.N.ToString(CultureInfo.InvariantCulture)).ToArray();
 
     /// <summary>시나리오 하나를 재고 JSON을 돌려준다. 측정은 전부 WASM 안에서 Stopwatch로 한다(JS 호출 비용 제외).</summary>
     [JSExport]
-    public static string RunScenario(string name, int n, int warmupSamples, int samples, double minSampleMs, double minWarmupMs) =>
-        ScenarioRunner.ToJson(ScenarioRunner.Measure(NoruScenarios.Create(name), n, warmupSamples, samples, minSampleMs, minWarmupMs));
+    public static string RunScenario(string backend, string name, int n, int warmupSamples, int samples, double minSampleMs, double minWarmupMs) =>
+        ScenarioRunner.ToJson(ScenarioRunner.Measure(Catalog.Create(backend, name), n, warmupSamples, samples, minSampleMs, minWarmupMs));
 
     /// <summary>런타임 설정 확인용 정보. 빌드 변형 이름은 JS 쪽이 붙인다.</summary>
     [JSExport]
@@ -57,7 +57,7 @@ public static partial class BenchApi
     [JSExport] public static void RenderPackPinned() => Current.PackEach(Current.Pinned);
     /// <summary>고정 배열의 WASM 선형 메모리 주소(바이트). 배열 수명 동안 바뀌지 않는다.</summary>
     [JSExport] public static int RenderPinnedAddress() => Current.PinnedAddress;
-    /// <summary>packing 없이 Position 값 페이지를 페이지마다 JS에 주소로 넘겨 그대로 그린다(페이지 수만큼 JSImport 호출).</summary>
+    /// <summary>packing 없이 Position 열을 아키타입 청크마다 JS에 주소로 넘겨 그대로 그린다(청크 수만큼 JSImport 호출. 3단계 전에는 값 페이지 + 존재 마스크).</summary>
     [JSExport] public static int RenderDrawPages() => Current.DrawPages();
     [JSImport("paintPage", "main.js")] internal static partial void PaintPage(int positions, int present, int count);
     private static RenderSim Current => render ?? throw new InvalidOperationException("Call RenderReset first");
@@ -129,22 +129,23 @@ public sealed class RenderSim : IDisposable
         }
     }
 
-    // 내부 저장소를 직접 읽는 프로토타입(InternalsVisibleTo). 공개 API가 아니다.
+    // 내부 저장소를 직접 읽는 프로토타입(InternalsVisibleTo). 공개 API가 아니다. 아키타입 청크의 Position 열은 빽빽해서 존재 마스크가 없다(0을 넘긴다).
     public unsafe int DrawPages()
     {
-        var store = world.StoreOf<Position>();
-        if (store == null) return 0;
-        int end = world.SlotCount, calls = 0;
-        for (int page = 0, start = 0; start < end; page++, start += ComponentStore<Position>.PageSize)
+        var cache = world.CacheOf<Position>();
+        int calls = 0;
+        for (int m = 0; m < cache.Count; m++)
         {
-            var values = store.Pages[page];
-            if (values == null) continue;
-            int count = Math.Min(ComponentStore<Position>.PageSize, end - start);
-            // 안전성: fixed가 동기 JS 호출 동안 페이지와 존재 배열을 고정한다. JS는 그 호출 안에서만 주소를 읽는다.
-            fixed (Position* pos = values)
-            fixed (bool* present = &store.Present[start])
-                BenchApi.PaintPage((int)(nint)pos, (int)(nint)present, count);
-            calls++;
+            var archetype = cache.Matches[m];
+            int column = cache.Columns[m];
+            for (int c = 0; c < archetype.ChunkCount; c++)
+            {
+                var chunk = archetype.Chunks[c]!;
+                // 안전성: fixed가 동기 JS 호출 동안 열 배열을 고정한다. JS는 그 호출 안에서만 주소를 읽는다.
+                fixed (Position* pos = (Position[])chunk.Columns[column])
+                    BenchApi.PaintPage((int)(nint)pos, 0, chunk.Count);
+                calls++;
+            }
         }
         return calls;
     }

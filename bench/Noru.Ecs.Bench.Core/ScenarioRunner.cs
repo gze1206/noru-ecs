@@ -4,9 +4,25 @@ using System.Text;
 
 namespace Noru.Ecs.Bench;
 
+/// <summary>
+/// 시나리오 기반 클래스. 한 번의 <see cref="Run"/>이 측정 단위 하나다(이동 1프레임, churn 1초 분량 등).
+/// Setup과 Cleanup은 측정 밖이다. Run은 결과가 버려지지 않도록 체크섬을 돌려준다. Backend는 저장 백엔드 이름이다(3단계: legacy, archetype).
+/// </summary>
+public abstract class BenchScenario
+{
+    public abstract string Name { get; }
+    public abstract string Backend { get; }
+    public int N { get; private set; }
+
+    public void Setup(int n) { N = n; SetupCore(n); }
+    public abstract double Run();
+    public abstract void Cleanup();
+    protected abstract void SetupCore(int n);
+}
+
 /// <summary>한 시나리오의 측정 결과. 시간은 연산 1회(Run 1회) 기준 밀리초다.</summary>
 public sealed record ScenarioResult(
-    string Scenario, int N, int OpsPerSample, int Samples,
+    string Backend, string Scenario, int N, int OpsPerSample, int Samples,
     double MeanMs, double P50Ms, double P95Ms, double MinMs, double MaxMs, double StdDevMs,
     double AllocBytesPerOp, double Checksum);
 
@@ -17,7 +33,7 @@ public sealed record ScenarioResult(
 /// </summary>
 public static class ScenarioRunner
 {
-    public static ScenarioResult Measure(NoruScenario scenario, int n, int warmupSamples = 5, int samples = 30, double minSampleMs = 10, double minWarmupMs = 300)
+    public static ScenarioResult Measure(BenchScenario scenario, int n, int warmupSamples = 5, int samples = 30, double minSampleMs = 10, double minWarmupMs = 300)
     {
         scenario.Setup(n);
         try
@@ -45,40 +61,29 @@ public static class ScenarioRunner
                 times[s] = Stopwatch.GetElapsedTime(t0).TotalMilliseconds / ops;
             }
             long alloc = GC.GetAllocatedBytesForCurrentThread() - allocBefore;
-            return Summarize(scenario.Name, n, ops, times, alloc / (double)(ops * samples), checksum);
+            return Summarize(scenario.Backend, scenario.Name, n, ops, times, alloc / (double)(ops * samples), checksum);
         }
         finally { scenario.Cleanup(); }
     }
 
-    public static ScenarioResult Summarize(string name, int n, int ops, double[] times, double allocPerOp, double checksum)
+    public static ScenarioResult Summarize(string backend, string name, int n, int ops, double[] times, double allocPerOp, double checksum)
     {
         var sorted = (double[])times.Clone();
         Array.Sort(sorted);
         double mean = times.Average();
         double var = times.Sum(t => (t - mean) * (t - mean)) / Math.Max(1, times.Length - 1);
-        return new ScenarioResult(name, n, ops, times.Length, mean, Rank(sorted, .5), Rank(sorted, .95),
+        return new ScenarioResult(backend, name, n, ops, times.Length, mean, Rank(sorted, .5), Rank(sorted, .95),
             sorted[0], sorted[^1], Math.Sqrt(var), allocPerOp, checksum);
     }
 
     /// <summary>nearest-rank: 정렬 후 ceil(n*p)번째.</summary>
     public static double Rank(double[] sorted, double p) => sorted[Math.Max(0, (int)Math.Ceiling(sorted.Length * p) - 1)];
 
-    /// <summary>러너 기본 매트릭스: 일반 시나리오는 N=1k/10k/100k, sparse는 N=10k(용량 100k)만, 구간이 쪼개진 월드(move-*)는 10k/100k.</summary>
-    public static IEnumerable<(string Scenario, int N)> DefaultMatrix()
-    {
-        foreach (var s in NoruScenarios.All())
-        {
-            if (s.Name.StartsWith("move/sparse", StringComparison.Ordinal)) { yield return (s.Name, 10_000); continue; }
-            if (s.Name.StartsWith("move-", StringComparison.Ordinal)) { yield return (s.Name, 10_000); yield return (s.Name, 100_000); continue; }
-            foreach (int n in new[] { 1_000, 10_000, 100_000 }) yield return (s.Name, n);
-        }
-    }
-
     public static string ToJson(ScenarioResult r)
     {
         static string F(double v) => double.IsFinite(v) ? v.ToString("R", CultureInfo.InvariantCulture) : "null";
         var sb = new StringBuilder();
-        sb.Append("{\"scenario\":\"").Append(r.Scenario).Append("\",\"n\":").Append(r.N)
+        sb.Append("{\"backend\":\"").Append(r.Backend).Append("\",\"scenario\":\"").Append(r.Scenario).Append("\",\"n\":").Append(r.N)
           .Append(",\"opsPerSample\":").Append(r.OpsPerSample).Append(",\"samples\":").Append(r.Samples)
           .Append(",\"meanMs\":").Append(F(r.MeanMs)).Append(",\"p50Ms\":").Append(F(r.P50Ms))
           .Append(",\"p95Ms\":").Append(F(r.P95Ms)).Append(",\"minMs\":").Append(F(r.MinMs))

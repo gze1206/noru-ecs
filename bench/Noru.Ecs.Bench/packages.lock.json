@@ -202,11 +202,26 @@
       "noru.ecs": {
         "type": "Project"
       },
+      "noru.ecs.bench.core": {
+        "type": "Project"
+      },
       "noru.ecs.bench.scenarios": {
         "type": "Project",
         "dependencies": {
-          "Noru.Ecs": "[0.1.0-alpha.1, )"
+          "Noru.Ecs": "[0.1.0-alpha.1, )",
+          "Noru.Ecs.Bench.Core": "[1.0.0, )",
+          "Noru.Ecs.Bench.Scenarios.Legacy": "[1.0.0, )"
         }
+      },
+      "noru.ecs.bench.scenarios.legacy": {
+        "type": "Project",
+        "dependencies": {
+          "Noru.Ecs.Bench.Core": "[1.0.0, )",
+          "Noru.Ecs.Legacy": "[1.0.0, )"
+        }
+      },
+      "noru.ecs.legacy": {
+        "type": "Project"
       }
     }
   }

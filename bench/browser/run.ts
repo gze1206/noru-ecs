@@ -93,18 +93,21 @@ try {
           // 2) 같은 페이지에서 시나리오와 렌더 경로를 잰다.
           const runtimeInfo = await page.evaluate(() => (window as any).noruBench.runtimeInfo());
           let matrix: string[] = await page.evaluate(() => (window as any).noruBench.matrix());
+          // 매트릭스 항목은 "백엔드|이름|N"이다(3단계: legacy, archetype을 붙여 둠).
           if (quick) matrix = matrix.filter(m => m.endsWith('|1000'));
-          // BENCH_FILTER: 시나리오 이름 정규식(일부만 잴 때). BENCH_N: 쉼표로 나눈 N 목록.
-          if (process.env.BENCH_FILTER) { const re = new RegExp(process.env.BENCH_FILTER); matrix = matrix.filter(m => re.test(m.split('|')[0])); }
-          if (process.env.BENCH_N) { const ns = process.env.BENCH_N.split(','); matrix = matrix.filter(m => ns.includes(m.split('|')[1])); }
-          // 프로세스 첫 측정 보정(네이티브 러너와 같게): 한 번 돌리고 버린다.
-          await page.evaluate(() => (window as any).noruBench.runScenario('move/copyquery', 10000, { minWarmupMs: 1000 }));
+          // BENCH_FILTER: 시나리오 이름 정규식(일부만 잴 때). BENCH_N: 쉼표로 나눈 N 목록. BENCH_BACKEND: legacy 또는 archetype.
+          if (process.env.BENCH_FILTER) { const re = new RegExp(process.env.BENCH_FILTER); matrix = matrix.filter(m => re.test(m.split('|')[1])); }
+          if (process.env.BENCH_N) { const ns = process.env.BENCH_N.split(','); matrix = matrix.filter(m => ns.includes(m.split('|')[2])); }
+          if (process.env.BENCH_BACKEND) matrix = matrix.filter(m => m.split('|')[0] === process.env.BENCH_BACKEND);
+          // 프로세스 첫 측정 보정(네이티브 러너와 같게): 두 백엔드를 한 번씩 돌리고 버린다.
+          await page.evaluate(() => (window as any).noruBench.runScenario('legacy', 'move/copyquery', 10000, { minWarmupMs: 1000 }));
+          await page.evaluate(() => (window as any).noruBench.runScenario('archetype', 'move/copyquery', 10000, { minWarmupMs: 1000 }));
           const scenarios: any[] = [];
           for (const m of matrix) {
-            const [name, n] = m.split('|');
-            const r = await page.evaluate(([name, n]) => (window as any).noruBench.runScenario(name, Number(n)), [name, n]);
+            const [backend, name, n] = m.split('|');
+            const r = await page.evaluate(([backend, name, n]) => (window as any).noruBench.runScenario(backend, name, Number(n)), [backend, name, n]);
             scenarios.push(r);
-            console.log(`${name.padEnd(24)} ${String(n).padStart(7)} mean ${r.meanMs.toFixed(4)} p50 ${r.p50Ms.toFixed(4)} p95 ${r.p95Ms.toFixed(4)} alloc ${r.allocBytesPerOp.toFixed(0)}`);
+            console.log(`${backend.padEnd(9)} ${name.padEnd(28)} ${String(n).padStart(7)} mean ${r.meanMs.toFixed(4)} p50 ${r.p50Ms.toFixed(4)} p95 ${r.p95Ms.toFixed(4)} alloc ${r.allocBytesPerOp.toFixed(0)}`);
           }
           const renders: any[] = [];
           // [transfer, step]: 기존 두 경로 + 2단계 경로(직접 순회 Each, POH 고정 배열 힙 뷰, 값 페이지 직접 전달).

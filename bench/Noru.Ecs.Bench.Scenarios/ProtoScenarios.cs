@@ -1,4 +1,6 @@
-namespace Noru.Ecs.Bench;
+// 이전 백엔드(값 페이지 + 존재 배열) 전용 프로토타입이다. Noru.Ecs.Bench.Scenarios.Legacy에서만 컴파일한다(2단계 ChunkDiag 근거).
+using Noru.Ecs.Legacy;
+namespace Noru.Ecs.Bench.Legacy;
 
 /// <summary>
 /// 공개 API가 아닌 청크 순회 프로토타입(내부 저장소 직접 접근, InternalsVisibleTo). 직접 순회 API 형태를 고를 때

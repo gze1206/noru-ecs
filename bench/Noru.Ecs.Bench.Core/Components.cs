@@ -27,3 +27,13 @@ public struct Rng(uint seed)
         return p;
     }
 }
+
+// 3단계 혼합 월드(mixed8)용 추가 컴포넌트. 이동 query(위치·속도·진영)와 무관한 컴포넌트를 엔티티마다 무작위로 붙여
+// 아키타입 저장에서 일치 아키타입이 여러 개(최대 8개)가 되게 한다.
+public struct Extra1 { public int V; }
+public struct Extra2 { public int V; }
+
+// 메모리 측정(memstats)의 컴포넌트 조합용 타입 10개. 부분집합 k(10비트)마다 다른 아키타입이 된다.
+public struct M0 { public int V; } public struct M1 { public int V; } public struct M2 { public int V; } public struct M3 { public int V; }
+public struct M4 { public int V; } public struct M5 { public int V; } public struct M6 { public int V; } public struct M7 { public int V; }
+public struct M8 { public int V; } public struct M9 { public int V; }

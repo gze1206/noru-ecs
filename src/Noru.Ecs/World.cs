@@ -470,46 +470,45 @@ public sealed partial class World : IDisposable
 
     private static int BitWords(int slots) => (slots + 63) >> 6;
 
-    // 엔티티를 transition.Target으로 옮긴다. 도착 행에 공통 열을 복사하고, 출발 행은 swap-remove로 지운다.
+    // 엔티티를 transition.Target으로 옮긴다. 도착 행에 공통 열을 복사하고 출발 행은 swap-remove로 지운다(열마다 형식 호출 한 번).
     // 새로 생긴 열(추가)은 호출자가 채운다. location을 새 위치로 고치고 도착 청크를 돌려준다.
     private Chunk Move(int index, ref EntityLocation location, Transition transition)
     {
         var source = location.Chunk!;
         int sourceRow = location.Row;
-        var from = source.Archetype;
         var destination = transition.Target.Append(source.Entities[sourceRow], out int row);
-        var map = transition.Map;
-        var types = from.Types;
-        for (int k = 0; k < map.Length; k++)
-        {
-            int d = map[k];
-            if (d >= 0) types[k].Copy(source.Columns[k], sourceRow, destination.Columns[d], row);
-        }
-        RemoveRow(source, sourceRow);
+        TakeOutRow(source, sourceRow, destination, row, transition.Map);
         location.Chunk = destination;
         location.Row = row;
         return destination;
     }
 
-    // 아키타입의 마지막 행을 (chunk, row)로 옮기고 마지막 행을 지운다. 옮겨진 엔티티의 위치를 고친다.
-    // 참조를 담은 열은 비운 행을 기본값으로 지워 값이 남지 않게 한다(GC가 회수할 수 있게).
-    private void RemoveRow(Chunk chunk, int row)
+    private void RemoveRow(Chunk chunk, int row) => TakeOutRow(chunk, row, null, 0, null);
+
+    // (chunk, row)의 값을 destination 행으로 복사하고(map[k]가 도착 열, -1이면 버림), 아키타입의 마지막 행을 빈자리로 옮긴 뒤
+    // 마지막 행을 지운다. 옮겨진 엔티티의 위치를 고친다. 참조를 담은 열은 비운 행을 기본값으로 지워 값이 남지 않게 한다(GC가 회수할 수 있게).
+    private void TakeOutRow(Chunk chunk, int row, Chunk? destination, int destinationRow, int[]? map)
     {
         var archetype = chunk.Archetype;
         var last = archetype.Chunks[archetype.ChunkCount - 1]!;
         int lastRow = last.Count - 1;
+        bool swap = last != chunk || lastRow != row;
         var types = archetype.Types;
-        if (last != chunk || lastRow != row)
+        var columns = chunk.Columns;
+        var lastColumns = last.Columns;
+        for (int k = 0; k < types.Length; k++)
         {
-            for (int k = 0; k < types.Length; k++) types[k].Copy(last.Columns[k], lastRow, chunk.Columns[k], row);
+            int d = map == null ? -1 : map[k];
+            types[k].TakeOut(columns[k], row, d >= 0 ? destination!.Columns[d] : null, destinationRow, lastColumns[k], lastRow, swap);
+        }
+        if (swap)
+        {
             var moved = last.Entities[lastRow];
             chunk.Entities[row] = moved;
             ref var movedLocation = ref locations[moved.Index];
             movedLocation.Chunk = chunk;
             movedLocation.Row = row;
         }
-        for (int k = 0; k < types.Length; k++)
-            if (types[k].HasReferences) types[k].Clear(last.Columns[k], lastRow);
         last.Entities[lastRow] = default;
         last.Count--;
         archetype.Count--;

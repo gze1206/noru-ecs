@@ -1,27 +1,47 @@
+// 이 파일은 두 번 컴파일된다. Noru.Ecs.Bench.Scenarios(새 아키타입 백엔드, Noru.Ecs)와
+// Noru.Ecs.Bench.Scenarios.Legacy(LEGACY 정의, 이전 백엔드 Noru.Ecs.Legacy)다. 같은 시나리오 코드로 두 백엔드를 같은 프로세스에서 나란히 잰다.
+#if LEGACY
+using Noru.Ecs.Legacy;
+namespace Noru.Ecs.Bench.Legacy;
+#else
+using Noru.Ecs;
 namespace Noru.Ecs.Bench;
+#endif
 
-/// <summary>
-/// Noru.Ecs 시나리오. 한 번의 <see cref="Run"/>이 측정 단위 하나다(이동 1프레임, churn 1초 분량 등).
-/// Setup과 Cleanup은 측정 밖이다. Run은 결과가 버려지지 않도록 체크섬을 돌려준다.
-/// </summary>
-public abstract class NoruScenario
+/// <summary>Noru.Ecs 시나리오. 한 번의 Run이 측정 단위 하나다(이동 1프레임, churn 1초 분량 등).</summary>
+public abstract class NoruScenario : BenchScenario
 {
     public const float Dt = 1f / 60f;
     protected World World = null!;
     protected Entity[] Scratch = [];
 
-    public abstract string Name { get; }
-    public int N { get; private set; }
+#if LEGACY
+    public override string Backend => "legacy";
+#else
+    public override string Backend => "archetype";
+#endif
+    public override void Cleanup() => World?.Dispose();
 
-    public void Setup(int n) { N = n; SetupCore(n); }
-    public abstract double Run();
-    public virtual void Cleanup() => World?.Dispose();
-    protected abstract void SetupCore(int n);
+#if !LEGACY
+    /// <summary>벤치 전용(청크 크기 측정 chunksweep): 0이면 라이브러리 기본값. FirstChunkRows가 음수면 기본값이다.</summary>
+    public static int ChunkBytes;
+    public static int FirstChunkRows = -1;
+#endif
+
+    protected static World NewWorld(int capacity, int maxCapacity) =>
+#if LEGACY
+        new World(capacity, maxCapacity: maxCapacity);
+#else
+        ChunkBytes > 0 || FirstChunkRows >= 0
+            ? new World(capacity, uint.MaxValue, maxCapacity, ChunkBytes > 0 ? ChunkBytes : World.DefaultChunkBytes,
+                FirstChunkRows >= 0 ? FirstChunkRows : World.DefaultFirstChunkRows)
+            : new World(capacity, maxCapacity: maxCapacity);
+#endif
 
     /// <summary>모든 엔티티에 위치·속도·진영(+선택적으로 Health)을 준 월드를 만든다.</summary>
     protected Entity[] Populate(int capacity, int n, bool withHealth, uint seed = 42)
     {
-        World = new World(capacity, maxCapacity: Math.Max(capacity, 1_000_000));
+        World = NewWorld(capacity, Math.Max(capacity, 1_000_000));
         var rng = new Rng(seed);
         var list = new Entity[n];
         for (int i = 0; i < n; i++) list[i] = Spawn(ref rng, withHealth);
@@ -163,6 +183,17 @@ public sealed class MoveShaped(string shape, MoveForm form) : NoruScenario
                 for (int i = 0; i < all.Length; i++) if (i % (runLength + 1) == runLength) World.Remove<Faction>(all[i]);
                 break;
             case "holes10": foreach (var e in all) if (rng.Next(100) < 10) World.Destroy(e); break;
+            case "mixed8":
+                // 모든 엔티티가 이동 query와 일치하고, 무관한 컴포넌트 셋(Health, Extra1, Extra2)을 무작위로 가진다(조합 8가지).
+                // 이전 백엔드에서는 구간이 길게 유지되고, 아키타입 백엔드에서는 일치 아키타입이 8개로 나뉜다(아키타입 쪽에 불리한 모양).
+                foreach (var e in all)
+                {
+                    int bits = rng.Next(8);
+                    if ((bits & 1) != 0) World.Set(e, new Health { Value = 1 });
+                    if ((bits & 2) != 0) World.Set(e, new Extra1 { V = 1 });
+                    if ((bits & 4) != 0) World.Set(e, new Extra2 { V = 1 });
+                }
+                break;
             case "churned":
                 var order = new Rng(11).Permutation(n);
                 var spawn = new Rng(13);
@@ -342,24 +373,170 @@ public sealed class QueryIterate(int arity, bool copy) : NoruScenario
     }
 }
 
+/// <summary>
+/// 임의 접근 비용(3단계: 아키타입 백엔드의 간접 참조 추가 비용). 핸들 배열은 Setup에서 한 번 모으므로 Run에는 스캔이 없다.
+/// get3 = Get 세 번, tryget3 = TryGet 세 번, set1 = 이미 있는 컴포넌트 덮어쓰기, has1 = Has, isalive = IsAlive.
+/// slot = 슬롯 오름차순, shuffled = 무작위 순서. access-frag50은 진영을 절반 뺀 월드에서 위치·속도만 읽는다.
+/// </summary>
+public sealed class Access(string op, bool shuffled, bool mixed = false) : NoruScenario
+{
+    private Entity[] handles = [];
+    public override string Name => $"access{(mixed ? "-frag50" : "")}/{op}-{(shuffled ? "shuffled" : "slot")}";
+    protected override void SetupCore(int n)
+    {
+        var all = Populate(n, n, false);
+        if (mixed) { var rng = new Rng(99); foreach (var e in all) if (rng.Next(100) < 50) World.Remove<Faction>(e); }
+        handles = World.QueryEntities();
+        if (shuffled) { var perm = new Rng(5).Permutation(handles.Length); var src = handles; handles = perm.Select(i => src[i]).ToArray(); }
+    }
+    public override double Run()
+    {
+        var w = World;
+        double sum = 0;
+        switch (op)
+        {
+            case "get3" when mixed:
+                foreach (var e in handles) { ref var p = ref w.Get<Position>(e); sum += p.X + w.Get<Velocity>(e).X; }
+                break;
+            case "get3":
+                foreach (var e in handles) { ref var p = ref w.Get<Position>(e); sum += p.X + w.Get<Velocity>(e).X + w.Get<Faction>(e).Id; }
+                break;
+            case "tryget3":
+                foreach (var e in handles)
+                {
+                    w.TryGet<Position>(e, out var p); w.TryGet<Velocity>(e, out var v); w.TryGet<Faction>(e, out var f);
+                    sum += p.X + v.X + f.Id;
+                }
+                break;
+            case "set1":
+                foreach (var e in handles) w.Set(e, new Velocity { X = 0.1f, Y = 0.2f });
+                sum = handles.Length;
+                break;
+            case "has1":
+                foreach (var e in handles) if (w.Has<Faction>(e)) sum++;
+                break;
+            default:
+                foreach (var e in handles) if (w.IsAlive(e)) sum++;
+                break;
+        }
+        return sum;
+    }
+}
+
+/// <summary>
+/// 생성과 파괴. 한 번의 Run이 엔티티 N개를 만들고(위치·속도·진영) 모두 파괴한다. 월드·슬롯·청크는 Run 사이에 다시 쓴다.
+/// createset = Create 뒤 Set 세 번(이전 방식. 아키타입 백엔드에서는 Set마다 아키타입 이동), spawn = 선언형 생성 Spawn(아키타입 백엔드만),
+/// spawnset = Spawn(기본값 셋) 뒤 Set 세 번 덮어쓰기(아키타입 핸들로 만든 뒤 값을 채우는 방식과 같은 비용 모양, 아키타입 백엔드만).
+/// </summary>
+public sealed class CreateDestroy(string mode) : NoruScenario
+{
+    private Entity[] live = [];
+    public override string Name => $"lifecycle/{mode}";
+    protected override void SetupCore(int n)
+    {
+        World = NewWorld(n, Math.Max(n, 1_000_000));
+        live = new Entity[n];
+        Run();   // 슬롯·청크를 한 번 만들어 둔다(정상 상태를 잰다)
+    }
+    public override double Run()
+    {
+        var w = World;
+        var rng = new Rng(3);
+        var spawned = live;
+        for (int i = 0; i < spawned.Length; i++)
+        {
+            var p = new Position { X = rng.NextFloat(), Y = 1 };
+            var v = new Velocity { X = 0.1f, Y = 0.2f };
+            var f = new Faction { Id = i & 3 };
+            switch (mode)
+            {
+#if !LEGACY
+                case "spawn": spawned[i] = w.Spawn(p, v, f); break;
+                case "spawnset":
+                    var made = w.Spawn(default(Position), default(Velocity), default(Faction));
+                    w.Set(made, p); w.Set(made, v); w.Set(made, f);
+                    spawned[i] = made;
+                    break;
+#endif
+                default:
+                    var e = w.Create();
+                    w.Set(e, p); w.Set(e, v); w.Set(e, f);
+                    spawned[i] = e;
+                    break;
+            }
+        }
+        double sum = 0;
+        foreach (var e in spawned) { sum += e.Generation; w.Destroy(e); }
+        return sum;
+    }
+}
+
+#if !LEGACY
+/// <summary>churn/10pct와 같되 새 엔티티를 Spawn으로 만든다(아키타입 백엔드만).</summary>
+public sealed class ChurnSpawn : NoruScenario
+{
+    private Entity[] live = [];
+    private int[] order = [];
+    private int cursor;
+    private Rng rng;
+    public override string Name => "churn/10pct-spawn";
+    protected override void SetupCore(int n)
+    {
+        live = Populate(n, n, false);
+        order = new Rng(11).Permutation(n);
+        rng = new Rng(13);
+        cursor = 0;
+    }
+    public override double Run()
+    {
+        int k = Math.Max(1, N / 10);
+        double sum = 0;
+        for (int i = 0; i < k; i++)
+        {
+            int at = order[cursor];
+            cursor = cursor + 1 == order.Length ? 0 : cursor + 1;
+            if (!World.Destroy(live[at])) throw new InvalidOperationException("stale handle in churn");
+            var e = World.Spawn(
+                new Position { X = rng.NextFloat() * 2 - 1, Y = rng.NextFloat() * 2 - 1 },
+                new Velocity { X = rng.NextFloat() * .4f - .2f, Y = rng.NextFloat() * .4f - .2f },
+                new Faction { Id = rng.Next(4) });
+            live[at] = e;
+            sum += e.Generation;
+        }
+        return sum;
+    }
+}
+#endif
+
 public static class NoruScenarios
 {
     /// <summary>구간이 쪼개진 월드 모양(MoveShaped). 러너 매트릭스와 BenchmarkDotNet AccessForms가 같은 목록을 쓴다.</summary>
-    public static readonly string[] Shapes = { "frag10", "frag50", "frag90", "holes10", "churned", "run1", "run2", "run4", "run8", "run16", "run32", "run64" };
+    public static readonly string[] Shapes = { "frag10", "frag50", "frag90", "holes10", "churned", "mixed8", "run1", "run2", "run4", "run8", "run16", "run32", "run64" };
 
-    /// <summary>WASM/AOT 러너가 도는 시나리오 목록. BenchmarkDotNet 쪽은 같은 클래스를 직접 쓴다.</summary>
+    /// <summary>이 백엔드의 시나리오 목록. 이름이 같으면 두 백엔드에서 같은 일을 한다.</summary>
     public static IEnumerable<NoruScenario> All()
     {
         yield return new MoveCopyQuery();
         yield return new MoveQuery();
         foreach (var form in new[] { MoveForm.Each, MoveForm.Chunks, MoveForm.Visitor }) yield return new MoveEach(form);
-        yield return new MoveProto(runs: false);
         foreach (var shape in Shapes)
             foreach (var form in new[] { MoveForm.CopyQuery, MoveForm.Each, MoveForm.Chunks, MoveForm.Visitor }) yield return new MoveShaped(shape, form);
         yield return new MoveSparse();
         yield return new MoveSparse(each: true);
         yield return new Churn();
+#if !LEGACY
+        yield return new ChurnSpawn();
+#endif
         yield return new AddRemove();
+        yield return new CreateDestroy("createset");
+#if !LEGACY
+        yield return new CreateDestroy("spawn");
+        yield return new CreateDestroy("spawnset");
+#endif
+        foreach (var op in new[] { "get3", "tryget3", "set1", "has1", "isalive" })
+            foreach (bool shuffled in new[] { false, true }) yield return new Access(op, shuffled);
+        yield return new Access("get3", shuffled: false, mixed: true);
+        yield return new Access("get3", shuffled: true, mixed: true);
         foreach (int arity in new[] { 1, 2, 4 })
         {
             yield return new QueryIterate(arity, copy: false);

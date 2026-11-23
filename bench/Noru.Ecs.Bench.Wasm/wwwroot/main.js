@@ -4,13 +4,14 @@ import { dotnet } from './_framework/dotnet.js';
 const runtime = await dotnet.create();
 const { getAssemblyExports, getConfig, runMain, setModuleImports } = runtime;
 const canvas = document.querySelector('canvas'), ctx = canvas.getContext('2d');
-// RenderDrawPages가 Position 값 페이지마다 부른다. positions/present는 WASM 선형 메모리 바이트 주소이고 이 동기 호출 동안만 유효하다(C# fixed).
+// RenderDrawPages가 Position 열(3단계: 아키타입 청크)마다 부른다. positions/present는 WASM 선형 메모리 바이트 주소이고 이 동기 호출 동안만 유효하다(C# fixed).
+// present가 0이면 존재 마스크 없이 count개가 모두 유효하다(아키타입 청크).
 // 힙 뷰는 메모리가 자라면 새 버퍼를 가리켜야 하므로 호출마다 다시 얻는다.
 setModuleImports('main.js', {
   paintPage(positions, present, count) {
     const f = runtime.localHeapViewF32(), u = runtime.localHeapViewU8();
     const base = positions >> 2;
-    for (let i = 0; i < count; i++) if (u[present + i]) ctx.fillRect((f[base + 2 * i] + 1) * 400, (f[base + 2 * i + 1] + 1) * 250, 2, 2);
+    for (let i = 0; i < count; i++) if (present === 0 || u[present + i]) ctx.fillRect((f[base + 2 * i] + 1) * 400, (f[base + 2 * i + 1] + 1) * 250, 2, 2);
   },
 });
 const tCreated = performance.now();
@@ -42,7 +43,7 @@ window.noruBench = {
   startup: { scriptMs: tScript, runtimeCreatedMs: tCreated, readyMs: tReady },
   runtimeInfo: () => JSON.parse(api.RuntimeInfo()),
   matrix: () => api.Matrix(),
-  runScenario: (name, n, opts = {}) => JSON.parse(api.RunScenario(name, n,
+  runScenario: (backend, name, n, opts = {}) => JSON.parse(api.RunScenario(backend, name, n,
     opts.warmupSamples ?? 5, opts.samples ?? 30, opts.minSampleMs ?? 10, opts.minWarmupMs ?? 300)),
   /**
    * 렌더 경로: 프레임마다 Step(시뮬레이션) → Pack(관리 쪽 위치 배열 채우기) → 배열 꺼내기(연동) → Canvas2D(렌더링). rAF에 맞춰 돈다.

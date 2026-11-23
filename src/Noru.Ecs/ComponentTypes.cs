@@ -28,30 +28,36 @@ internal abstract class ColumnType
 {
     internal readonly int Id;
     internal readonly int Size;
-    internal readonly bool HasReferences;
 
-    protected ColumnType(int id, int size, bool hasReferences)
+    protected ColumnType(int id, int size)
     {
         Id = id;
         Size = size;
-        HasReferences = hasReferences;
     }
 
     internal abstract Array NewColumn(int length);
-    internal abstract void Copy(Array source, int sourceRow, Array destination, int destinationRow);
-    internal abstract void Clear(Array column, int row);
+
+    /// <summary>
+    /// 행 하나를 꺼낸다: destination이 있으면 (column, row) 값을 그리로 복사하고, swap이면 (last, lastRow) 값을 (column, row)로 옮긴 뒤,
+    /// 참조를 담은 형식이면 (last, lastRow)를 기본값으로 지운다. 아키타입 이동과 파괴가 열마다 한 번 부른다.
+    /// </summary>
+    internal abstract void TakeOut(Array column, int row, Array? destination, int destinationRow, Array last, int lastRow, bool swap);
 }
 
 internal sealed class ColumnType<T> : ColumnType where T : struct
 {
-    internal ColumnType(int id) : base(id, EstimateSize(), RuntimeHelpers.IsReferenceOrContainsReferences<T>()) { }
+    internal ColumnType(int id) : base(id, EstimateSize()) { }
 
     internal override Array NewColumn(int length) => new T[length];
 
-    internal override void Copy(Array source, int sourceRow, Array destination, int destinationRow) =>
-        ((T[])destination)[destinationRow] = ((T[])source)[sourceRow];
-
-    internal override void Clear(Array column, int row) => ((T[])column)[row] = default;
+    internal override void TakeOut(Array column, int row, Array? destination, int destinationRow, Array last, int lastRow, bool swap)
+    {
+        var values = (T[])column;
+        if (destination != null) ((T[])destination)[destinationRow] = values[row];
+        var lastValues = (T[])last;
+        if (swap) values[row] = lastValues[lastRow];
+        if (RuntimeHelpers.IsReferenceOrContainsReferences<T>()) lastValues[lastRow] = default;   // JIT 시점 상수
+    }
 
     private static int EstimateSize()
     {
