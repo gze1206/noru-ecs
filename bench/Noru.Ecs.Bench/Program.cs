@@ -12,20 +12,18 @@ using Noru.Ecs.Bench;
 // 사용법:
 //   dotnet run -c Release --project bench/Noru.Ecs.Bench -- --filter *            (BenchmarkDotNet 전체)
 //   dotnet run -c Release --project bench/Noru.Ecs.Bench -- --filter *Move*       (일부)
-//   dotnet run -c Release --project bench/Noru.Ecs.Bench -- runner [out.json]     (WASM/AOT와 같은 단순 러너, 두 백엔드 나란히)
+//   dotnet run -c Release --project bench/Noru.Ecs.Bench -- runner [out.json]     (WASM/AOT와 같은 단순 러너)
 //   ... -- chunksweep [out.json]   (청크 크기 측정)   ... -- memstats [out.json]   (메모리)   ... -- chunkstats   (구간 길이 분포)
 if (args.Length > 0 && args[0] == "chunkstats")
 {
-    // 모양별 구간 길이 분포(평균·중앙값·최소·최대, 구간 수)를 두 백엔드로. 측정이 아니라 월드 구성 확인용이다.
+    // 모양별 구간 길이 분포(평균·중앙값·최소·최대, 구간 수). 측정이 아니라 월드 구성 확인용이다.
     Console.WriteLine("backend,shape,n,matched,chunks,mean,median,min,max");
     foreach (int n in new[] { 10_000, 100_000 })
         foreach (var shape in new[] { "dense" }.Concat(NoruScenarios.Shapes))
-            foreach (var backend in new[] { Catalog.Legacy, Catalog.Archetype })
             {
+                var backend = Catalog.Archetype;
                 string s = shape == "dense" ? "run100000000" : shape;
-                List<int> lengths;
-                if (backend == Catalog.Legacy) { var m = new Noru.Ecs.Bench.Legacy.MoveShaped(s, Noru.Ecs.Bench.Legacy.MoveForm.Chunks); m.Setup(n); lengths = m.ChunkLengths(); m.Cleanup(); }
-                else { var m = new MoveShaped(s, MoveForm.Chunks); m.Setup(n); lengths = m.ChunkLengths(); m.Cleanup(); }
+                var m = new MoveShaped(s, MoveForm.Chunks); m.Setup(n); var lengths = m.ChunkLengths(); m.Cleanup();
                 lengths.Sort();
                 double mean = lengths.Count == 0 ? 0 : lengths.Average();
                 double median = lengths.Count == 0 ? 0 : (lengths[(lengths.Count - 1) / 2] + lengths[lengths.Count / 2]) / 2.0;

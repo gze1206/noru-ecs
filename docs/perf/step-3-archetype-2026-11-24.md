@@ -1,6 +1,8 @@
 # Noru.Ecs 3단계: 아키타입 청크 저장 (2026-11-24)
 
-**결정이 필요한가: 예.** 측정 게이트 가운데 두 가지를 다 채우지 못했다. 받아들일지 소유자 판단이 필요하다.
+**상태(같은 날 갱신): 수용됨.** 코디네이터가 아래 미달 두 건을 우리 사용처(웹 WASM, 엔티티 수천~1만 개, 컴포넌트 구성이 대체로 고정)에서 허용 범위로 보고 결과를 받아들였다. 소유자에게 알렸다. 그에 따라 비교용 이전 백엔드 사본을 벤치에서 지웠고, README에 사용 지침을 더했다. 이 문서의 "이전" 수치는 모두 커밋 `29c200c`(2단계 끝)의 저장소 기준이다. 원본 결과 파일 위치(`artifacts/bench/step3/`)는 그대로다.
+
+**결정이 필요한가(보고 시점): 예.** 측정 게이트 가운데 두 가지를 다 채우지 못했다. 받아들일지 소유자 판단이 필요했다.
 
 1. **A1(`Each` 열거자)이 네이티브 JIT N=10,000의 조밀한 모양에서 이전보다 2~13% 느리다.** BenchmarkDotNet 기준 dense 1.06, churned 1.13, run32 1.06, run64 1.11, mixed8 1.02다. 같은 JIT에서도 N=100,000과 파편화 모양은 빠르다(0.30~0.85). NativeAOT와 WASM AOT에서는 모든 모양에서 빠르거나 같다.
 2. **구조 변경 비용이 커졌다.** 컴포넌트 추가·제거 10%는 JIT 7~14배, NativeAOT 6~9배, WASM 4.5~8배다. `Create`+`Set` 생성은 2~5배다. 무작위 순서 `Get`/`TryGet` N=100,000은 1.1~2.6배다. 같은 연산에서 새 `Spawn`은 이전 `Create`+`Set`의 1.4~1.5배(JIT), 0.96~1.15배(NativeAOT), 0.8배(WASM)다.
@@ -30,9 +32,9 @@
 - 기계는 1·2단계와 같다. AMD Ryzen 7 3700X, 32GB, Windows 11 Pro 10.0.26200, .NET SDK 11.0.100(런타임 11.0.0), BenchmarkDotNet 0.15.8(InProcessEmit), Edge 158 headless(Playwright), wasm-tools 11.0.100.
 - **이전·이후를 같은 프로세스에서 나란히 쟀다.**
   - 이전 백엔드(2단계 끝 커밋 `29c200c`의 `src`)를 `bench/Noru.Ecs.Legacy`(네임스페이스 `Noru.Ecs.Legacy`)로 복사했다.
-  - 시나리오 소스는 하나로 두고 `LEGACY` 정의로 두 번 컴파일한다(`Noru.Ecs.Bench.Scenarios.Legacy`).
-  - 단순 러너는 (시나리오, N)마다 legacy와 archetype을 바로 이어서 잰다. BenchmarkDotNet은 `Backend` 매개변수, 또는 `Legacy_*`/`Noru_*` 메서드 쌍으로 같은 실행 안에서 잰다.
-  - 이전 백엔드 사본은 게이트 판단을 위해 브랜치에 남겼다(벤치 전용, 패키지에 들어가지 않음). 3단계를 받아들이면 지워도 된다.
+  - 시나리오 소스는 하나로 두고 `LEGACY` 정의로 두 번 컴파일했다(`Noru.Ecs.Bench.Scenarios.Legacy`).
+  - 단순 러너는 (시나리오, N)마다 legacy와 archetype을 바로 이어서 쟀다. BenchmarkDotNet은 `Backend` 매개변수, 또는 `Legacy_*`/`Noru_*` 메서드 쌍으로 같은 실행 안에서 쟀다.
+  - **결과 수용 뒤 이 사본과 배선을 지웠다**(벤치 전용이었고 패키지에는 들어가지 않았다). 지우기 전 상태는 커밋 `f3a7972`에 남아 있어 그 커밋을 꺼내면 같은 비교를 다시 돌릴 수 있다. 지금 벤치는 새 백엔드만 잰다. 결과 JSON의 `backend` 필드는 형식 유지용으로 남겼다(`archetype`뿐).
 - **잡음 통제는 일부만 했다.** 측정 중 Battle.net과 TGitCache가 돌았다. 사용자 프로세스는 종료하지 않았다. 마지막 측정(BenchmarkDotNet → NativeAOT·JIT 러너 → WASM)은 그 사이 다른 작업을 하지 않고 차례로 돌렸다.
   - 같은 코드가 실행마다 크게 갈린 경우가 있다. 예: churn N=100,000 legacy는 BenchmarkDotNet 1.05ms, 단순 러너 2.84ms였다.
   - 1.1배 안팎 차이는 실행 사이 잡음과 구별되지 않는다. BenchmarkDotNet 수치(오차 범위 포함)를 우선한다.
@@ -380,7 +382,8 @@ NativeAOT와 WASM은 단순 러너 값이다(`compare-all.md`의 `access*`).
 
 ## 남은 한계와 측정하지 못한 것
 
-- **A1 JIT N=10k 회귀 원인**은 확인하지 못했다(위).
+- **A1 JIT N=10k 회귀 원인(미확인).** 데스크톱 JIT의 조밀한 월드, N=10,000에서만 A1이 이전보다 2~13% 느리다. 행마다 하는 일(구조 버전 비교, 행 증가, 열 세 개 경계 검사)은 이전 열거자와 같은 수준이다. 데이터가 캐시에 들어가는 크기라 엔티티당 0.2~0.4ns의 루프 코드 차이가 드러난 것으로 보인다. 같은 코드가 NativeAOT(PGO 없음)에서는 28~34% 빠르다. 동적 PGO의 코드 배치 차이일 가능성이 있지만 검증하지 않았다. 같은 환경에서 A4가 2배 이상 빨라서 README에서 핫패스는 A4를 권장한다. 추가 조사는 하지 않았다.
+- **할당은 `Query`뿐이다(계약).** 배열을 돌려주는 `Query*`/`QueryWithout*`/`QueryEntities`는 결과 배열을 매번 할당한다. N=100,000 이동 1프레임에서 2.40MB다(이전 8.69MB). 그 밖의 순회·조회·`Spawn`·구조 변경 반복은 정상 상태에서 할당이 없다. 매 프레임 루프는 `Each`/`Chunks`나 버퍼를 재사용하는 `CopyQuery`를 쓴다. 할당 없는 `Query` 변형은 만들지 않았다.
 - **NativeAOT·WASM 메모리, 청크 크기 스윕**은 측정하지 못했다(위).
 - **WASM 렌더 프레임**(`BENCH_SKIP_RENDER=1`로 건너뜀). 2단계에서 렌더 프레임은 대부분 Canvas2D 제출이었다. 이번 변경과의 관계가 작다고 보고 재지 않았다.
 - **WASM 인터프리터(기준선 변형)**는 다시 재지 않았다. `all`(AOT) 변형만 쟀다.
@@ -408,7 +411,8 @@ NativeAOT와 WASM은 단순 러너 값이다(`compare-all.md`의 `access*`).
 | `8fa97cd` | 이동을 열마다 형식 호출 한 번으로 합침, 벤치를 두 백엔드 나란히 재도록 재구성 |
 | `44daace` | 첫 청크 행 수 8 |
 | `11ec83d` | 핸들 조회의 종속 읽기 줄임(청크에 열 위치 표, 슬롯 칸에 세대) |
-| (이 커밋) | 보고서, README, ref 수명 결정 기록 |
+| `f3a7972` | 보고서, README, ref 수명 결정 기록 |
+| (수용 뒤 정리 커밋) | 이전 백엔드 사본과 벤치 배선 제거, README 사용 지침, 이 보고서의 상태·알려진 한계 갱신 |
 
 변경 파일은 다음과 같다.
 
@@ -419,15 +423,16 @@ NativeAOT와 WASM은 단순 러너 값이다(`compare-all.md`의 `access*`).
 - **테스트**: `tests/ContractTests/ArchetypeTests.cs`(새로 만듦), `EachTests.cs`, `Fuzz.cs`, `Program.cs`
 - **문서**: `docs/public-api.txt`, `README.md`, `docs/decisions/2026-11-24-ref-lifetime-narrowing.md`, 이 보고서
 - **벤치**
-  - 이전 백엔드 사본: `bench/Noru.Ecs.Legacy/*`
+  - 이전 백엔드 사본(측정 뒤 지움): `bench/Noru.Ecs.Legacy/*`, `bench/Noru.Ecs.Bench.Scenarios.Legacy/*`, 이전 백엔드 전용 `ProtoScenarios.cs`, `ChunkDiag.cs`
   - 공용 부분 분리: `bench/Noru.Ecs.Bench.Core/*`
-  - 이전 백엔드용 시나리오: `bench/Noru.Ecs.Bench.Scenarios.Legacy/*`
-  - 시나리오 고침: `bench/Noru.Ecs.Bench.Scenarios/{NoruScenarios,RunnerMain,Tools,VisitorProto,ProtoScenarios}.cs`
-  - BenchmarkDotNet 호스트: `bench/Noru.Ecs.Bench/{Benchmarks,AccessForms,ChunkDiag,Program}.cs`
+  - 시나리오 고침: `bench/Noru.Ecs.Bench.Scenarios/{NoruScenarios,RunnerMain,Tools,VisitorProto}.cs`
+  - BenchmarkDotNet 호스트: `bench/Noru.Ecs.Bench/{Benchmarks,AccessForms,Program}.cs`
   - AOT·WASM 호스트: `bench/Noru.Ecs.Bench.Aot/Program.cs`, `bench/Noru.Ecs.Bench.Wasm/{Program.cs,wwwroot/main.js}`, `bench/browser/run.ts`
   - 비교 스크립트: `bench/scripts/step3-compare.py`
 
 ## 다시 재는 법
+
+지금 벤치는 새 백엔드만 잰다. 이전 백엔드와 나란히 다시 재려면 커밋 `f3a7972`를 별도 작업 트리로 꺼내 같은 명령을 돌린다.
 
 ```sh
 # BenchmarkDotNet (네이티브 JIT)

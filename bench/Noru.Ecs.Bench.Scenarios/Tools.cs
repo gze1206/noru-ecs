@@ -5,7 +5,7 @@ namespace Noru.Ecs.Bench;
 
 /// <summary>
 /// 3단계 측정 도구. chunksweep = 청크 크기·첫 청크 행 수를 바꿔 같은 시나리오를 같은 프로세스에서 잰다(청크 크기 결정 근거).
-/// memstats = 엔티티 수와 아키타입 수에 따른 메모리(GC.GetTotalMemory(true) 차이, 이전·새 백엔드 나란히).
+/// memstats = 엔티티 수와 아키타입 수에 따른 메모리(GC.GetTotalMemory(true) 차이). 이전 백엔드 값은 보고서에 남겼다(커밋 29c200c 기준).
 /// </summary>
 public static class Tools
 {
@@ -61,14 +61,12 @@ public static class Tools
         var lines = new List<string>();
         foreach (int n in new[] { 1_000, 10_000, 100_000 })
         {
-            lines.Add(Measure("dense", Catalog.Legacy, "createset", n, 1, () => DenseLegacy(n)));
             lines.Add(Measure("dense", Catalog.Archetype, "createset", n, 1, () => DenseArchetype(n, spawn: false)));
             lines.Add(Measure("dense", Catalog.Archetype, "spawn", n, 1, () => DenseArchetype(n, spawn: true)));
         }
         foreach (int kinds in new[] { 1, 16, 128, 1024 })
             foreach (int perKind in new[] { 1, 10, 100 })
             {
-                lines.Add(Measure("combos", Catalog.Legacy, "createset", kinds * perKind, kinds, () => CombosLegacy(kinds, perKind)));
                 lines.Add(Measure("combos", Catalog.Archetype, "createset", kinds * perKind, kinds, () => CombosArchetype(kinds, perKind, firstRows: -1)));
                 lines.Add(Measure("combos", Catalog.Archetype, "createset-fullchunk", kinds * perKind, kinds, () => CombosArchetype(kinds, perKind, firstRows: 0)));
                 lines.Add(Measure("combos", Catalog.Archetype, "createset-first8", kinds * perKind, kinds, () => CombosArchetype(kinds, perKind, firstRows: 8)));
@@ -111,17 +109,6 @@ public static class Tools
         return $",\"archetypes\":{archetypes},\"activeChunks\":{active},\"spareChunks\":{spare},\"allocatedRows\":{rows},\"usedRows\":{used}";
     }
 
-    private static IDisposable DenseLegacy(int n)
-    {
-        var w = new Noru.Ecs.Legacy.World(n);
-        for (int i = 0; i < n; i++)
-        {
-            var e = w.Create();
-            w.Set(e, new Position { X = i }); w.Set(e, new Velocity { X = i }); w.Set(e, new Faction { Id = i & 3 });
-        }
-        return w;
-    }
-
     private static IDisposable DenseArchetype(int n, bool spawn)
     {
         var w = new World(n);
@@ -135,14 +122,6 @@ public static class Tools
     }
 
     // 조합 k(1..kinds, 10비트 부분집합)마다 perKind개. 엔티티는 조합 순서대로 섞어 만든다(슬롯 공간에서 조합이 섞임).
-    private static IDisposable CombosLegacy(int kinds, int perKind)
-    {
-        var w = new Noru.Ecs.Legacy.World(kinds * perKind);
-        for (int j = 0; j < perKind; j++)
-            for (int k = 1; k <= kinds; k++) SetBits(w, w.Create(), k);
-        return w;
-    }
-
     private static IDisposable CombosArchetype(int kinds, int perKind, int firstRows)
     {
         var w = firstRows < 0 ? new World(kinds * perKind)
@@ -150,14 +129,6 @@ public static class Tools
         for (int j = 0; j < perKind; j++)
             for (int k = 1; k <= kinds; k++) SetBits(w, w.Create(), k);
         return w;
-    }
-
-    private static void SetBits(Noru.Ecs.Legacy.World w, Noru.Ecs.Legacy.Entity e, int k)
-    {
-        if ((k & 1) != 0) w.Set(e, new M0()); if ((k & 2) != 0) w.Set(e, new M1()); if ((k & 4) != 0) w.Set(e, new M2());
-        if ((k & 8) != 0) w.Set(e, new M3()); if ((k & 16) != 0) w.Set(e, new M4()); if ((k & 32) != 0) w.Set(e, new M5());
-        if ((k & 64) != 0) w.Set(e, new M6()); if ((k & 128) != 0) w.Set(e, new M7()); if ((k & 256) != 0) w.Set(e, new M8());
-        if ((k & 512) != 0) w.Set(e, new M9());
     }
 
     private static void SetBits(World w, Entity e, int k)

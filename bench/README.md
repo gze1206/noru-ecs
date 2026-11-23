@@ -5,7 +5,8 @@
 
 | 경로 | 내용 |
 |---|---|
-| `Noru.Ecs.Bench.Scenarios/` | 공용 시나리오(이동, churn, 추가·제거, 1/2/4 query, sparse)와 단순 러너. 아래 세 하네스가 같은 코드를 쓴다 |
+| `Noru.Ecs.Bench.Core/` | 시나리오 기반 클래스, 단순 러너 측정·JSON, 공용 컴포넌트 |
+| `Noru.Ecs.Bench.Scenarios/` | 공용 시나리오(이동, churn, 추가·제거, 생성·파괴, 임의 접근, 1/2/4 query, sparse)와 단순 러너, 측정 도구(`chunksweep`, `memstats`). 아래 세 하네스가 같은 코드를 쓴다 |
 | `Noru.Ecs.Bench/` | BenchmarkDotNet 0.15.8. Arch 2.1.0, Friflo 3.6.0 참고 값(`*_Ref`) 포함 |
 | `Noru.Ecs.Bench.Wasm/` | 브라우저 WASM 호스트(`Microsoft.NET.Sdk.WebAssembly`). JSExport로 시나리오 러너와 렌더 경로를 연다 |
 | `Noru.Ecs.Bench.Aot/` | 데스크톱 NativeAOT 콘솔. 같은 러너 |
@@ -30,7 +31,7 @@ mise -C bench run bench:wasm:publish -- -Variants baseline,aot   # 일부 변형
 
 브라우저 드라이버만 따로: `cd bench/browser; bun install --frozen-lockfile; bun run run.ts [baseline aot ...]`.
 환경 변수 `BENCH_QUICK=1`(N=1,000만), `BENCH_OUT=<폴더>`(결과 폴더), `BENCH_LOAD_ONLY=1`(로딩만), `BENCH_FILTER=<정규식>`(시나리오 이름), `BENCH_N=10000,100000`, `BENCH_SKIP_RENDER=1`, `BENCH_RENDER_BASE=1`(1단계의 두 렌더 경로만).
-단순 러너도 `BENCH_FILTER`를 읽는다. `dotnet run -c Release --project bench/Noru.Ecs.Bench -- chunkstats`는 월드 모양별 구간 길이 분포를 출력한다.
+단순 러너도 `BENCH_FILTER`를 읽는다. `dotnet run -c Release --project bench/Noru.Ecs.Bench -- chunkstats`는 월드 모양별 구간 길이 분포를, `-- chunksweep [out.json]`은 청크 크기별 측정을, `-- memstats [out.json]`은 메모리를 낸다. `python bench/scripts/step3-compare.py <json...>`는 러너 JSON을 플랫폼별로 나란히 표로 만든다.
 스크립트는 `bench/mise.toml`의 dotnet(11.0.100)을 `mise which`로 찾는다. mise task 안의 PATH에서 시스템 dotnet이 먼저 잡히기 때문이다.
 
 결과는 모두 무시되는 `artifacts/bench/` 아래에 쌓인다.
@@ -48,10 +49,14 @@ mise -C bench run bench:wasm:publish -- -Variants baseline,aot   # 일부 변형
 | `addremove/10pct` | 생존 10%에 Health 추가 후 제거 |
 | `query{1,2,4}/{query,copyquery}` | 컴포넌트 1/2/4개 query 후 각 결과의 `Position.X` 읽기 |
 | `move/{each,chunks}`, `query{1,2,4}/each`, `move/sparse-cap100000/each` | 2단계 직접 순회(`World.Each` 열거자, `Each().Chunks()` 구간) |
-| `move/proto-visitor`, `move/proto-chunk` | 공개 API가 아닌 프로토타입(struct 방문자, 페이지 Span + 존재 마스크). 내부 저장소를 `InternalsVisibleTo`로 읽는다 |
-| `move-<모양>/{copyquery,each,chunks,proto-visitor}` | 구간이 쪼개진 월드: `frag10/50/90`(진영 무작위 결손), `runL`(구간 길이 L 고정), `holes10`(무작위 10% 파괴), `churned`(churn 10회 직후). N=10k/100k |
+| `move/proto-visitor` | 공개 API가 아닌 struct 방문자 프로토타입(A2). 내부 저장소를 `InternalsVisibleTo`로 읽는다 |
+| `move-<모양>/{copyquery,each,chunks,proto-visitor}` | 구간이 쪼개진 월드: `frag10/50/90`(진영 무작위 결손), `runL`(구간 길이 L 고정), `holes10`(무작위 10% 파괴), `churned`(churn 10회 직후), `mixed8`(무관한 컴포넌트 조합으로 일치 아키타입 8개). N=10k/100k |
+| `churn/10pct-spawn`, `lifecycle/{createset,spawn,spawnset}` | 3단계 생성 경로 비교(`Create`+`Set`, `Spawn`, `Spawn(기본값)`+`Set`). lifecycle은 N개 생성 후 모두 파괴 |
+| `access/{get3,tryget3,set1,has1,isalive}-{slot,shuffled}`, `access-frag50/get3-*` | 핸들 임의 접근(슬롯 순서 또는 무작위 순서) |
 
-BenchmarkDotNet에는 `AccessForms`(형태×월드 모양 비교), `ChunkDiag`(구간 루프 누적 변수 진단), `PohProbe`(POH 페이지 할당·순회)가 있다.
+3단계에서는 이전 백엔드(커밋 `29c200c`의 타입별 저장소)를 벤치 전용 사본으로 두고 같은 시나리오를 나란히 쟀다. 결과를 받아들인 뒤 그 사본을 지웠다. 이전 수치와 비교는 [`docs/perf/step-3-archetype-2026-11-24.md`](../docs/perf/step-3-archetype-2026-11-24.md)에 있다. 결과 JSON의 `backend` 필드는 형식 유지용으로 남았다(지금은 `archetype`뿐).
+
+BenchmarkDotNet에는 `AccessForms`(형태×월드 모양 비교), `PohProbe`(POH 페이지 할당·순회)가 있다.
 브라우저 렌더 경로에는 1단계의 `copy`/`view`에 더해 `Each` 시뮬레이션, `pinned`(POH 고정 배열 + JS 힙 뷰, 복사 없음), `pages`(값 페이지를 페이지마다 주소로 넘겨 그대로 그림, 프로토타입)가 있다.
 
 ## 주의

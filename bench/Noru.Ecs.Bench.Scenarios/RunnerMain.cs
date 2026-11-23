@@ -4,17 +4,15 @@ using System.Text.RegularExpressions;
 namespace Noru.Ecs.Bench;
 
 /// <summary>
-/// 두 백엔드(legacy = 이전 타입별 저장소, archetype = 3단계 아키타입 청크)의 시나리오 목록. 이름이 같은 시나리오는 같은 일을 한다.
-/// 매트릭스는 같은 (시나리오, N)을 legacy, archetype 순서로 붙여 두어 같은 프로세스에서 시간상 가깝게 잰다(잡음 줄이기).
+/// 시나리오 목록. 백엔드 이름은 결과 JSON 형식을 유지하려고 남겼다(지금은 archetype 하나).
+/// 3단계에서는 legacy(커밋 29c200c의 타입별 저장소)를 나란히 쟀고, 결과 수용 뒤 그 사본을 지웠다.
 /// </summary>
 public static class Catalog
 {
-    public const string Legacy = "legacy";
     public const string Archetype = "archetype";
 
     public static IEnumerable<BenchScenario> All(string backend) => backend switch
     {
-        Legacy => Noru.Ecs.Bench.Legacy.NoruScenarios.All(),
         Archetype => NoruScenarios.All(),
         _ => throw new ArgumentException("unknown backend " + backend),
     };
@@ -27,7 +25,6 @@ public static class Catalog
     /// <summary>러너 기본 매트릭스: sparse는 N=10k(용량 100k)만, 모양 월드(move-*)·임의 접근은 10k/100k, 그 밖은 1k/10k/100k.</summary>
     public static IEnumerable<(string Backend, string Scenario, int N)> DefaultMatrix()
     {
-        var legacyNames = new HashSet<string>(All(Legacy).Select(s => s.Name));
         foreach (var s in All(Archetype))
         {
             int[] sizes = s.Name.StartsWith("move/sparse", StringComparison.Ordinal) ? new[] { 10_000 }
@@ -35,14 +32,13 @@ public static class Catalog
                 : new[] { 1_000, 10_000, 100_000 };
             foreach (int n in sizes)
             {
-                if (legacyNames.Contains(s.Name)) yield return (Legacy, s.Name, n);
                 yield return (Archetype, s.Name, n);
             }
         }
     }
 
     /// <summary>
-    /// 환경 변수로 매트릭스를 줄인다. BENCH_FILTER(시나리오 이름 정규식), BENCH_BACKEND(legacy|archetype), BENCH_N(쉼표로 나눈 N 목록).
+    /// 환경 변수로 매트릭스를 줄인다. BENCH_FILTER(시나리오 이름 정규식), BENCH_BACKEND(archetype), BENCH_N(쉼표로 나눈 N 목록).
     /// </summary>
     public static IEnumerable<(string Backend, string Scenario, int N)> FilteredMatrix(string? filter, string? backend, string? sizes)
     {
@@ -65,8 +61,7 @@ public static class RunnerMain
     {
         Console.WriteLine($"# runner mode={mode} runtime={RuntimeInformation.FrameworkDescription} os={RuntimeInformation.OSDescription} arch={RuntimeInformation.ProcessArchitecture}");
         var lines = new List<string>();
-        // 프로세스 첫 측정이 CPU 클럭 상승·JIT 초기화에 걸리지 않도록 두 백엔드를 한 번씩 돌리고 버린다.
-        ScenarioRunner.Measure(Catalog.Create(Catalog.Legacy, "move/copyquery"), 10_000, minWarmupMs: 1000);
+        // 프로세스 첫 측정이 CPU 클럭 상승·JIT 초기화에 걸리지 않도록 한 번 돌리고 버린다.
         ScenarioRunner.Measure(Catalog.Create(Catalog.Archetype, "move/copyquery"), 10_000, minWarmupMs: 1000);
         var matrix = Catalog.FilteredMatrix(Environment.GetEnvironmentVariable("BENCH_FILTER"),
             Environment.GetEnvironmentVariable("BENCH_BACKEND"), Environment.GetEnvironmentVariable("BENCH_N"));

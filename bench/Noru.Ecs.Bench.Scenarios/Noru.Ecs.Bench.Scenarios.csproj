@@ -1,7 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    벤치 시나리오(새 아키타입 백엔드). BenchmarkDotNet 하네스, 브라우저 WASM 하네스, NativeAOT 콘솔이 같은 코드를 쓴다.
-    3단계: 같은 시나리오 파일을 이전 백엔드로 컴파일한 Noru.Ecs.Bench.Scenarios.Legacy를 함께 참조해 Catalog가 두 백엔드를 나란히 준다.
+    벤치 시나리오. BenchmarkDotNet 하네스, 브라우저 WASM 하네스, NativeAOT 콘솔이 같은 코드를 쓴다.
   -->
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
@@ -12,9 +11,7 @@
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Remove="ProtoScenarios.cs" />
     <ProjectReference Include="../Noru.Ecs.Bench.Core/Noru.Ecs.Bench.Core.csproj" />
-    <ProjectReference Include="../Noru.Ecs.Bench.Scenarios.Legacy/Noru.Ecs.Bench.Scenarios.Legacy.csproj" />
     <ProjectReference Include="../../src/Noru.Ecs/Noru.Ecs.csproj" />
   </ItemGroup>
 </Project>

@@ -6,7 +6,7 @@ namespace Noru.Ecs.Bench;
 
 /// <summary>
 /// 시나리오 기반 클래스. 한 번의 <see cref="Run"/>이 측정 단위 하나다(이동 1프레임, churn 1초 분량 등).
-/// Setup과 Cleanup은 측정 밖이다. Run은 결과가 버려지지 않도록 체크섬을 돌려준다. Backend는 저장 백엔드 이름이다(3단계: legacy, archetype).
+/// Setup과 Cleanup은 측정 밖이다. Run은 결과가 버려지지 않도록 체크섬을 돌려준다. Backend는 저장 백엔드 이름이다(지금은 archetype 하나. 3단계 비교 때는 legacy가 함께 있었다).
 /// </summary>
 public abstract class BenchScenario
 {

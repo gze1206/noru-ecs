@@ -93,14 +93,13 @@ try {
           // 2) 같은 페이지에서 시나리오와 렌더 경로를 잰다.
           const runtimeInfo = await page.evaluate(() => (window as any).noruBench.runtimeInfo());
           let matrix: string[] = await page.evaluate(() => (window as any).noruBench.matrix());
-          // 매트릭스 항목은 "백엔드|이름|N"이다(3단계: legacy, archetype을 붙여 둠).
+          // 매트릭스 항목은 "백엔드|이름|N"이다(백엔드는 지금 archetype 하나. 3단계 비교 때는 legacy가 함께 있었다).
           if (quick) matrix = matrix.filter(m => m.endsWith('|1000'));
-          // BENCH_FILTER: 시나리오 이름 정규식(일부만 잴 때). BENCH_N: 쉼표로 나눈 N 목록. BENCH_BACKEND: legacy 또는 archetype.
+          // BENCH_FILTER: 시나리오 이름 정규식(일부만 잴 때). BENCH_N: 쉼표로 나눈 N 목록. BENCH_BACKEND: archetype.
           if (process.env.BENCH_FILTER) { const re = new RegExp(process.env.BENCH_FILTER); matrix = matrix.filter(m => re.test(m.split('|')[1])); }
           if (process.env.BENCH_N) { const ns = process.env.BENCH_N.split(','); matrix = matrix.filter(m => ns.includes(m.split('|')[2])); }
           if (process.env.BENCH_BACKEND) matrix = matrix.filter(m => m.split('|')[0] === process.env.BENCH_BACKEND);
-          // 프로세스 첫 측정 보정(네이티브 러너와 같게): 두 백엔드를 한 번씩 돌리고 버린다.
-          await page.evaluate(() => (window as any).noruBench.runScenario('legacy', 'move/copyquery', 10000, { minWarmupMs: 1000 }));
+          // 프로세스 첫 측정 보정(네이티브 러너와 같게): 한 번 돌리고 버린다.
           await page.evaluate(() => (window as any).noruBench.runScenario('archetype', 'move/copyquery', 10000, { minWarmupMs: 1000 }));
           const scenarios: any[] = [];
           for (const m of matrix) {

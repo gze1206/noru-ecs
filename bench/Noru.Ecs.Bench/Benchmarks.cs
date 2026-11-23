@@ -4,8 +4,9 @@ using RHealth = Noru.Ecs.Bench.Reference.Health;
 
 namespace Noru.Ecs.Bench;
 
-// 메서드 이름: Legacy_*는 이전 백엔드(타입별 저장소, 2단계 끝), Noru_*는 새 아키타입 백엔드, Arch_*/Friflo_*는 참고 값(수명 계약이 다름).
-// 3단계부터 두 백엔드를 같은 프로세스·같은 클래스에서 나란히 잰다(Catalog의 같은 이름 시나리오).
+// 메서드 이름: Noru_*는 Noru.Ecs, Arch_*/Friflo_*는 참고 값(수명 계약이 다름).
+// 3단계에서는 이전 백엔드(커밋 29c200c의 타입별 저장소)를 Legacy_* 메서드로 같은 클래스에서 나란히 쟀다. 결과 수용 뒤 그 사본과 메서드를 지웠다.
+// 그 수치는 docs/perf/step-3-archetype-2026-11-24.md에 있다.
 
 internal static class Make
 {
@@ -15,7 +16,6 @@ internal static class Make
         s.Setup(n);
         return s;
     }
-    public static BenchScenario L(string name, int n) => Scenario(Catalog.Legacy, name, n);
     public static BenchScenario A(string name, int n) => Scenario(Catalog.Archetype, name, n);
 }
 
@@ -23,14 +23,13 @@ internal static class Make
 public class Move
 {
     [Params(1_000, 10_000, 100_000)] public int N;
-    private BenchScenario lCopy = null!, lEach = null!, lChunks = null!, copy = null!, query = null!, each = null!, chunks = null!;
+    private BenchScenario copy = null!, query = null!, each = null!, chunks = null!;
     private ArchWorld arch = null!;
     private FrifloWorld friflo = null!;
 
     [GlobalSetup]
     public void Setup()
     {
-        lCopy = Make.L("move/copyquery", N); lEach = Make.L("move/each", N); lChunks = Make.L("move/chunks", N);
         copy = Make.A("move/copyquery", N); query = Make.A("move/query", N); each = Make.A("move/each", N); chunks = Make.A("move/chunks", N);
         arch = new ArchWorld(); arch.Populate(N, false);
         friflo = new FrifloWorld(); friflo.Populate(N, false);
@@ -39,16 +38,13 @@ public class Move
     [GlobalCleanup]
     public void Cleanup()
     {
-        foreach (var s in new[] { lCopy, lEach, lChunks, copy, query, each, chunks }) s.Cleanup();
+        foreach (var s in new[] { copy, query, each, chunks }) s.Cleanup();
         arch.Dispose(); friflo.Dispose();
     }
 
-    [Benchmark(Baseline = true)] public double Legacy_CopyQuery() => lCopy.Run();
-    [Benchmark] public double Noru_CopyQuery() => copy.Run();
+    [Benchmark(Baseline = true)] public double Noru_CopyQuery() => copy.Run();
     [Benchmark] public double Noru_Query() => query.Run();
-    [Benchmark] public double Legacy_Each() => lEach.Run();
     [Benchmark] public double Noru_Each() => each.Run();
-    [Benchmark] public double Legacy_Chunks() => lChunks.Run();
     [Benchmark] public double Noru_Chunks() => chunks.Run();
     [Benchmark] public double Arch_InlineQuery_Ref() => arch.MoveStep();
     [Benchmark] public double Friflo_Chunks_Ref() => friflo.MoveStep();
@@ -57,14 +53,13 @@ public class Move
 /// <summary>용량 대비 생존 비율이 낮은 월드(용량 100,000, 생존 10,000)와 같은 수의 조밀한 월드 비교.</summary>
 public class Sparse
 {
-    private BenchScenario lSparse = null!, lSparseEach = null!, sparse = null!, sparseEach = null!, dense = null!;
+    private BenchScenario sparse = null!, sparseEach = null!, dense = null!;
     private ArchWorld arch = null!;
     private FrifloWorld friflo = null!;
 
     [GlobalSetup]
     public void Setup()
     {
-        lSparse = Make.L("move/sparse-cap100000", 10_000); lSparseEach = Make.L("move/sparse-cap100000/each", 10_000);
         sparse = Make.A("move/sparse-cap100000", 10_000); sparseEach = Make.A("move/sparse-cap100000/each", 10_000);
         dense = Make.A("move/copyquery", 10_000);
         // 참고 엔진도 100,000을 만들고 90,000을 지운 뒤 잰다.
@@ -84,13 +79,11 @@ public class Sparse
     [GlobalCleanup]
     public void Cleanup()
     {
-        foreach (var s in new[] { lSparse, lSparseEach, sparse, sparseEach, dense }) s.Cleanup();
+        foreach (var s in new[] { sparse, sparseEach, dense }) s.Cleanup();
         arch.Dispose(); friflo.Dispose();
     }
 
-    [Benchmark(Baseline = true)] public double Legacy_Sparse10kOf100k() => lSparse.Run();
-    [Benchmark] public double Noru_Sparse10kOf100k() => sparse.Run();
-    [Benchmark] public double Legacy_Sparse10kOf100k_Each() => lSparseEach.Run();
+    [Benchmark(Baseline = true)] public double Noru_Sparse10kOf100k() => sparse.Run();
     [Benchmark] public double Noru_Sparse10kOf100k_Each() => sparseEach.Run();
     [Benchmark] public double Noru_Dense10k() => dense.Run();
     [Benchmark] public double Arch_Sparse10kOf100k_Ref() => arch.MoveStep();
@@ -101,7 +94,7 @@ public class Sparse
 public class Churn10
 {
     [Params(1_000, 10_000, 100_000)] public int N;
-    private BenchScenario legacy = null!, noru = null!, noruSpawn = null!;
+    private BenchScenario noru = null!, noruSpawn = null!;
     private ArchWorld arch = null!;
     private FrifloWorld friflo = null!;
     private int[] order = [];
@@ -111,17 +104,16 @@ public class Churn10
     [GlobalSetup]
     public void Setup()
     {
-        legacy = Make.L("churn/10pct", N); noru = Make.A("churn/10pct", N); noruSpawn = Make.A("churn/10pct-spawn", N);
+        noru = Make.A("churn/10pct", N); noruSpawn = Make.A("churn/10pct-spawn", N);
         arch = new ArchWorld(); arch.Populate(N, false);
         friflo = new FrifloWorld(); friflo.Populate(N, false);
         order = new Rng(11).Permutation(N);
         archRng = new Rng(13); frifloRng = new Rng(13);
     }
 
-    [GlobalCleanup] public void Cleanup() { legacy.Cleanup(); noru.Cleanup(); noruSpawn.Cleanup(); arch.Dispose(); friflo.Dispose(); }
+    [GlobalCleanup] public void Cleanup() { noru.Cleanup(); noruSpawn.Cleanup(); arch.Dispose(); friflo.Dispose(); }
 
-    [Benchmark(Baseline = true)] public double Legacy_CreateSet() => legacy.Run();
-    [Benchmark] public double Noru_CreateSet() => noru.Run();
+    [Benchmark(Baseline = true)] public double Noru_CreateSet() => noru.Run();
     [Benchmark] public double Noru_Spawn() => noruSpawn.Run();
 
     [Benchmark]
@@ -155,19 +147,18 @@ public class Churn10
 public class Lifecycle
 {
     [Params(1_000, 10_000, 100_000)] public int N;
-    private BenchScenario legacy = null!, createSet = null!, spawn = null!, spawnSet = null!;
+    private BenchScenario createSet = null!, spawn = null!, spawnSet = null!;
 
     [GlobalSetup]
     public void Setup()
     {
-        legacy = Make.L("lifecycle/createset", N); createSet = Make.A("lifecycle/createset", N);
+        createSet = Make.A("lifecycle/createset", N);
         spawn = Make.A("lifecycle/spawn", N); spawnSet = Make.A("lifecycle/spawnset", N);
     }
 
-    [GlobalCleanup] public void Cleanup() { legacy.Cleanup(); createSet.Cleanup(); spawn.Cleanup(); spawnSet.Cleanup(); }
+    [GlobalCleanup] public void Cleanup() { createSet.Cleanup(); spawn.Cleanup(); spawnSet.Cleanup(); }
 
-    [Benchmark(Baseline = true)] public double Legacy_CreateSet() => legacy.Run();
-    [Benchmark] public double Noru_CreateSet() => createSet.Run();
+    [Benchmark(Baseline = true)] public double Noru_CreateSet() => createSet.Run();
     [Benchmark] public double Noru_Spawn() => spawn.Run();
     [Benchmark] public double Noru_SpawnDefaultThenSet() => spawnSet.Run();
 }
@@ -176,7 +167,7 @@ public class Lifecycle
 public class AddRemove10
 {
     [Params(1_000, 10_000, 100_000)] public int N;
-    private BenchScenario legacy = null!, noru = null!;
+    private BenchScenario noru = null!;
     private ArchWorld arch = null!;
     private FrifloWorld friflo = null!;
     private int[] order = [];
@@ -185,16 +176,15 @@ public class AddRemove10
     [GlobalSetup]
     public void Setup()
     {
-        legacy = Make.L("addremove/10pct", N); noru = Make.A("addremove/10pct", N);
+        noru = Make.A("addremove/10pct", N);
         arch = new ArchWorld(); arch.Populate(N, false);
         friflo = new FrifloWorld(); friflo.Populate(N, false);
         order = new Rng(17).Permutation(N);
     }
 
-    [GlobalCleanup] public void Cleanup() { legacy.Cleanup(); noru.Cleanup(); arch.Dispose(); friflo.Dispose(); }
+    [GlobalCleanup] public void Cleanup() { noru.Cleanup(); arch.Dispose(); friflo.Dispose(); }
 
-    [Benchmark(Baseline = true)] public double Legacy() => legacy.Run();
-    [Benchmark] public double Noru() => noru.Run();
+    [Benchmark(Baseline = true)] public double Noru() => noru.Run();
 
     [Benchmark]
     public double Arch_Ref()
@@ -222,14 +212,13 @@ public class QueryIter
 {
     [Params(1_000, 10_000, 100_000)] public int N;
     [Params(1, 2, 4)] public int Arity;
-    private BenchScenario lCopy = null!, lEach = null!, copy = null!, query = null!, each = null!;
+    private BenchScenario copy = null!, query = null!, each = null!;
     private ArchWorld arch = null!;
     private FrifloWorld friflo = null!;
 
     [GlobalSetup]
     public void Setup()
     {
-        lCopy = Make.L($"query{Arity}/copyquery", N); lEach = Make.L($"query{Arity}/each", N);
         copy = Make.A($"query{Arity}/copyquery", N); query = Make.A($"query{Arity}/query", N); each = Make.A($"query{Arity}/each", N);
         arch = new ArchWorld(); arch.Populate(N, true);
         friflo = new FrifloWorld(); friflo.Populate(N, true);
@@ -238,21 +227,19 @@ public class QueryIter
     [GlobalCleanup]
     public void Cleanup()
     {
-        foreach (var s in new[] { lCopy, lEach, copy, query, each }) s.Cleanup();
+        foreach (var s in new[] { copy, query, each }) s.Cleanup();
         arch.Dispose(); friflo.Dispose();
     }
 
-    [Benchmark(Baseline = true)] public double Legacy_CopyQuery() => lCopy.Run();
-    [Benchmark] public double Noru_CopyQuery() => copy.Run();
+    [Benchmark(Baseline = true)] public double Noru_CopyQuery() => copy.Run();
     [Benchmark] public double Noru_Query() => query.Run();
-    [Benchmark] public double Legacy_Each() => lEach.Run();
     [Benchmark] public double Noru_Each() => each.Run();
     [Benchmark] public double Arch_InlineQuery_Ref() => arch.QuerySum(Arity);
     [Benchmark] public double Friflo_Chunks_Ref() => friflo.QuerySum(Arity);
 }
 
 /// <summary>
-/// 임의 접근 비용(아키타입 백엔드의 간접 참조 추가 비용). 핸들 배열은 Setup에서 한 번 모은다(스캔 없음).
+/// 임의 접근 비용(슬롯 → 청크·행 간접 참조). 핸들 배열은 Setup에서 한 번 모은다(스캔 없음).
 /// Op: get3(Get 세 번), tryget3, set1(덮어쓰기), has1, isalive. Order: slot(슬롯 오름차순) 또는 shuffled(무작위).
 /// </summary>
 public class AccessCost
@@ -260,50 +247,38 @@ public class AccessCost
     [Params(10_000, 100_000)] public int N;
     [Params("get3", "tryget3", "set1", "has1", "isalive")] public string Op = "get3";
     [Params("slot", "shuffled")] public string Order = "slot";
-    private BenchScenario legacy = null!, noru = null!;
+    private BenchScenario noru = null!;
 
     [GlobalSetup]
-    public void Setup()
-    {
-        legacy = Make.L($"access/{Op}-{Order}", N);
-        noru = Make.A($"access/{Op}-{Order}", N);
-    }
+    public void Setup() => noru = Make.A($"access/{Op}-{Order}", N);
 
-    [GlobalCleanup] public void Cleanup() { legacy.Cleanup(); noru.Cleanup(); }
+    [GlobalCleanup] public void Cleanup() => noru.Cleanup();
 
-    [Benchmark(Baseline = true)] public double Legacy() => legacy.Run();
     [Benchmark] public double Noru() => noru.Run();
 }
 
-/// <summary>query 스캔만(핸들 복사). 이전 선형 스캔과 새 비트 집합 슬롯순 수집 비교.</summary>
+/// <summary>query 스캔만(핸들 복사, 비트 집합 슬롯순 수집).</summary>
 public class ScanOnly
 {
     [Params(10_000, 100_000)] public int N;
-    private Noru.Ecs.Legacy.World legacy = null!;
     private World noru = null!;
     private Entity[] scratch = [];
-    private Noru.Ecs.Legacy.Entity[] legacyScratch = [];
 
     [GlobalSetup]
     public void Setup()
     {
-        legacy = new Noru.Ecs.Legacy.World(N);
         noru = new World(N);
         var rng = new Rng(42);
         for (int i = 0; i < N; i++)
         {
             var p = new Position { X = rng.NextFloat() }; var v = new Velocity { X = rng.NextFloat() }; var f = new Faction { Id = rng.Next(4) };
-            var l = legacy.Create(); legacy.Set(l, p); legacy.Set(l, v); legacy.Set(l, f);
             noru.Spawn(p, v, f);
         }
         scratch = new Entity[N];
-        legacyScratch = new Noru.Ecs.Legacy.Entity[N];
     }
 
-    [GlobalCleanup] public void Cleanup() { legacy.Dispose(); noru.Dispose(); }
+    [GlobalCleanup] public void Cleanup() => noru.Dispose();
 
-    [Benchmark(Baseline = true)] public int Legacy_CopyQuery3() => legacy.CopyQuery<Position, Velocity, Faction>(legacyScratch);
     [Benchmark] public int Noru_CopyQuery3() => noru.CopyQuery<Position, Velocity, Faction>(scratch);
-    [Benchmark] public int Legacy_CopyEntities() => legacy.CopyEntities(legacyScratch);
     [Benchmark] public int Noru_CopyEntities() => noru.CopyEntities(scratch);
 }

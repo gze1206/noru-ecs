@@ -98,6 +98,14 @@ readonly record struct Expired(Entity Entity);
 - Flush 뒤 새 엔티티 핸들이 필요하면 `Resolve(spark)`(`Entity?`)를 다음 Flush/Clear 전에 읽는다. 스케줄러 버퍼는 시스템 끝마다 Flush되므로 다음 시스템에서 `ctx.Commands.Resolve`로 읽는다. 그보다 오래 필요하면 직접 만든 버퍼를 쓴다.
 - 스케줄러 없이 직접 루프를 돌려도 된다. 그때는 `world.CreateCommandBuffer()`로 버퍼를 만들고 원하는 지점에서 `Flush`한다.
 
+**사용 지침(아키타입 저장 기준).**
+- **생성:** 엔티티는 `Spawn` 계열(`world.Spawn(...)`, `commands.Spawn(...)`)로 만든다. `Create()` 뒤 `Set`을 반복하면 `Set`마다 아키타입 이동(행 복사)이 일어나므로 권장하지 않는다.
+- **핫패스 순회:** 매 프레임 도는 루프는 A4 `Each(...).Chunks()`를 권장한다. 데스크톱 JIT에서 조밀한 월드는 A1 열거자(`foreach (var row in w.Each(...))`)보다 A4가 빠르다(N=10,000 조밀 월드에서 2배 이상).
+- **켜고 끄는 상태:** 자주 켜고 끄는 상태는 컴포넌트 추가·제거 대신 값 안의 플래그(`bool`, 비트)로 둔다. 추가·제거는 매번 아키타입 이동이다. enableable component는 이번 범위에서 제외했다.
+- **구조 변경 뒤 `ref`:** 구조 변경(새 컴포넌트를 추가하는 `Set`, `Remove`, `Destroy`, 그것을 담은 `Flush`) 뒤에는 `Get`으로 `ref`를 다시 얻는다. 아래 경고를 참고한다.
+
+근거 수치는 `docs/perf/step-3-archetype-2026-11-24.md`에 있다.
+
 **by-ref 수명 경고(3단계에서 좁힘):** `Get<T>`가 돌려준 `ref`(그리고 `Each`의 `row.ItemK`, `chunk.ItemK` Span)는 엔티티가 지금 있는 아키타입 청크의 행을 직접 가리킨다.
 - **끊기지 않는 것:** 엔티티 생성(`Create`, `Spawn`, `Flush` 중 생성), 용량 성장, 이미 있는 컴포넌트의 `Set`(덮어쓰기), `ref`/`Span` 쓰기, 이벤트·리소스. 청크는 만든 뒤 옮기거나 다시 할당하지 않는다.
 - **끊길 수 있는 것: 어느 엔티티든** 새 컴포넌트를 추가하는 `Set`, `Remove`, `Destroy`, 그 변경을 담은 `Flush`, `World.Dispose`. 그 엔티티가 다른 아키타입으로 옮겨 가거나, 같은 아키타입의 다른 엔티티가 빠지면서 마지막 행이 빈자리로 옮겨 오기 때문이다(2단계까지는 그 엔티티 자신의 `Remove`/`Destroy`만 끊었다).

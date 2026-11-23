@@ -1,12 +1,7 @@
-// 이 파일은 두 번 컴파일된다. Noru.Ecs.Bench.Scenarios(새 아키타입 백엔드, Noru.Ecs)와
-// Noru.Ecs.Bench.Scenarios.Legacy(LEGACY 정의, 이전 백엔드 Noru.Ecs.Legacy)다. 같은 시나리오 코드로 두 백엔드를 같은 프로세스에서 나란히 잰다.
-#if LEGACY
-using Noru.Ecs.Legacy;
-namespace Noru.Ecs.Bench.Legacy;
-#else
+// Noru.Ecs 벤치 시나리오. 3단계 비교 때는 이 파일을 이전 백엔드(커밋 29c200c의 타입별 저장소)로도 컴파일해 나란히 쟀고,
+// 결과 수용 뒤 그 사본을 지웠다(보고서 docs/perf/step-3-archetype-2026-11-24.md).
 using Noru.Ecs;
 namespace Noru.Ecs.Bench;
-#endif
 
 /// <summary>Noru.Ecs 시나리오. 한 번의 Run이 측정 단위 하나다(이동 1프레임, churn 1초 분량 등).</summary>
 public abstract class NoruScenario : BenchScenario
@@ -15,28 +10,18 @@ public abstract class NoruScenario : BenchScenario
     protected World World = null!;
     protected Entity[] Scratch = [];
 
-#if LEGACY
-    public override string Backend => "legacy";
-#else
     public override string Backend => "archetype";
-#endif
     public override void Cleanup() => World?.Dispose();
 
-#if !LEGACY
     /// <summary>벤치 전용(청크 크기 측정 chunksweep): 0이면 라이브러리 기본값. FirstChunkRows가 음수면 기본값이다.</summary>
     public static int ChunkBytes;
     public static int FirstChunkRows = -1;
-#endif
 
     protected static World NewWorld(int capacity, int maxCapacity) =>
-#if LEGACY
-        new World(capacity, maxCapacity: maxCapacity);
-#else
         ChunkBytes > 0 || FirstChunkRows >= 0
             ? new World(capacity, uint.MaxValue, maxCapacity, ChunkBytes > 0 ? ChunkBytes : World.DefaultChunkBytes,
                 FirstChunkRows >= 0 ? FirstChunkRows : World.DefaultFirstChunkRows)
             : new World(capacity, maxCapacity: maxCapacity);
-#endif
 
     /// <summary>모든 엔티티에 위치·속도·진영(+선택적으로 Health)을 준 월드를 만든다.</summary>
     protected Entity[] Populate(int capacity, int n, bool withHealth, uint seed = 42)
@@ -185,7 +170,7 @@ public sealed class MoveShaped(string shape, MoveForm form) : NoruScenario
             case "holes10": foreach (var e in all) if (rng.Next(100) < 10) World.Destroy(e); break;
             case "mixed8":
                 // 모든 엔티티가 이동 query와 일치하고, 무관한 컴포넌트 셋(Health, Extra1, Extra2)을 무작위로 가진다(조합 8가지).
-                // 이전 백엔드에서는 구간이 길게 유지되고, 아키타입 백엔드에서는 일치 아키타입이 8개로 나뉜다(아키타입 쪽에 불리한 모양).
+                // 일치 아키타입이 8개로 나뉜다(아키타입 저장에 불리한 모양. 이전 타입별 저장소에서는 구간이 길게 유지됐다).
                 foreach (var e in all)
                 {
                     int bits = rng.Next(8);
@@ -450,14 +435,12 @@ public sealed class CreateDestroy(string mode) : NoruScenario
             var f = new Faction { Id = i & 3 };
             switch (mode)
             {
-#if !LEGACY
                 case "spawn": spawned[i] = w.Spawn(p, v, f); break;
                 case "spawnset":
                     var made = w.Spawn(default(Position), default(Velocity), default(Faction));
                     w.Set(made, p); w.Set(made, v); w.Set(made, f);
                     spawned[i] = made;
                     break;
-#endif
                 default:
                     var e = w.Create();
                     w.Set(e, p); w.Set(e, v); w.Set(e, f);
@@ -471,7 +454,6 @@ public sealed class CreateDestroy(string mode) : NoruScenario
     }
 }
 
-#if !LEGACY
 /// <summary>churn/10pct와 같되 새 엔티티를 Spawn으로 만든다(아키타입 백엔드만).</summary>
 public sealed class ChurnSpawn : NoruScenario
 {
@@ -506,14 +488,13 @@ public sealed class ChurnSpawn : NoruScenario
         return sum;
     }
 }
-#endif
 
 public static class NoruScenarios
 {
     /// <summary>구간이 쪼개진 월드 모양(MoveShaped). 러너 매트릭스와 BenchmarkDotNet AccessForms가 같은 목록을 쓴다.</summary>
     public static readonly string[] Shapes = { "frag10", "frag50", "frag90", "holes10", "churned", "mixed8", "run1", "run2", "run4", "run8", "run16", "run32", "run64" };
 
-    /// <summary>이 백엔드의 시나리오 목록. 이름이 같으면 두 백엔드에서 같은 일을 한다.</summary>
+    /// <summary>시나리오 목록.</summary>
     public static IEnumerable<NoruScenario> All()
     {
         yield return new MoveCopyQuery();
@@ -524,15 +505,11 @@ public static class NoruScenarios
         yield return new MoveSparse();
         yield return new MoveSparse(each: true);
         yield return new Churn();
-#if !LEGACY
         yield return new ChurnSpawn();
-#endif
         yield return new AddRemove();
         yield return new CreateDestroy("createset");
-#if !LEGACY
         yield return new CreateDestroy("spawn");
         yield return new CreateDestroy("spawnset");
-#endif
         foreach (var op in new[] { "get3", "tryget3", "set1", "has1", "isalive" })
             foreach (bool shuffled in new[] { false, true }) yield return new Access(op, shuffled);
         yield return new Access("get3", shuffled: false, mixed: true);

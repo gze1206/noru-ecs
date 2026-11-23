@@ -15,7 +15,7 @@ public static partial class BenchApi
 {
     private static RenderSim? render;
 
-    /// <summary>러너 기본 매트릭스를 "백엔드|이름|N" 문자열 배열로 준다(3단계: 같은 시나리오를 legacy, archetype 순서로 붙여 둔다).</summary>
+    /// <summary>러너 기본 매트릭스를 "백엔드|이름|N" 문자열 배열로 준다.</summary>
     [JSExport]
     public static string[] Matrix() => Catalog.DefaultMatrix().Select(m => m.Backend + "|" + m.Scenario + "|" + m.N.ToString(CultureInfo.InvariantCulture)).ToArray();
 
