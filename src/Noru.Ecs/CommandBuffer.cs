@@ -7,7 +7,7 @@ namespace Noru.Ecs;
 public readonly record struct PendingEntity(Guid BufferId, ulong Epoch, int Index);
 
 /// <summary>월드 귀속 FIFO 명령 버퍼. 단일 스레드 전용이며 콜백은 지원하지 않는다.</summary>
-public sealed class CommandBuffer : IDisposable
+public sealed partial class CommandBuffer : IDisposable
 {
     private readonly Guid id = Guid.NewGuid();
     private readonly World world;

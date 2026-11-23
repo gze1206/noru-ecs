@@ -277,11 +277,17 @@ var tests = new (string, Action)[] {
         Check(w.TryGet<int>(e,out var x)&&x==42);
         w.Get<int>(e)++;
         Check(w.TryGet<int>(e,out x)&&x==43);
-        // 값 페이지는 옮기지 않으므로 다른 엔티티·타입 추가가 기존 ref를 끊지 않는다(성장은 capacity-growth에서 확인).
+        // 구조 변경이 아닌 동작(엔티티 생성·선언형 생성, 이미 있는 타입 덮어쓰기)은 기존 ref를 끊지 않는다(성장은 capacity-growth에서 확인).
         var late=w.Create();
-        w.Set(late,7); w.Set(late,1f); w.Set(e,2.0);
+        w.Set(e,5); w.Spawn(3);
         r=100;
-        Check(w.TryGet<int>(e,out x)&&x==100&&w.TryGet<int>(late,out var y)&&y==7);
+        Check(w.TryGet<int>(e,out x)&&x==100);
+        // 새 타입 추가(같은 엔티티든 다른 엔티티든)는 구조 변경이라 ref를 끊을 수 있다(아키타입 이동). 계약: 다시 Get하면 값이 보존돼 있다.
+        w.Set(late,7); w.Set(late,1f); w.Set(e,2.0);
+        Check(w.TryGet<int>(e,out x)&&x==100&&w.TryGet<int>(late,out var y)&&y==7&&w.Get<double>(e)==2.0&&w.Get<float>(late)==1f);
+        r=ref w.Get<int>(e);
+        r=101;
+        Check(w.TryGet<int>(e,out x)&&x==101);
         Throws<KeyNotFoundException>(()=>w.Get<float>(e));
         Throws<KeyNotFoundException>(()=>w.Get<short>(e));
         Throws<ArgumentException>(()=>w.Get<int>(other));

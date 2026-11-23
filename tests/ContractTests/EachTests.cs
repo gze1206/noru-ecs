@@ -33,7 +33,7 @@ static class EachTests
         // Entity는 현재 핸들과 같다.
         var seen = new List<Entity>();
         foreach (var row in w.Each<EA>()) seen.Add(row.Entity);
-        Check(seen.SequenceEqual(w.Query<EA>()));
+        Check(SameSet(seen, w.Query<EA>()));
         // 같은 타입을 반복하면 같은 슬롯 ref이고 결과는 단일 타입과 같다.
         foreach (var row in w.Each<EA, EA>()) { row.Item1 = new EA(row.Item1.V + 1); Check(row.Item2.V == row.Item1.V); }
         Check(w.Get<EA>(a).V == 2);
@@ -44,7 +44,7 @@ static class EachTests
         Check(Count(w.EachWithout<EA, EA>()) == 0 && Count(w.EachWithout<EA, EB, EB>()) == 0 && Count(w.EachWithout<EA, EB, EA>()) == 0);
         var without = new List<Entity>();
         foreach (var row in w.EachWithout<EA, EB>()) without.Add(row.Entity);
-        Check(without.SequenceEqual(new[] { a }));
+        Check(SameSet(without, new[] { a }));
         // 구간: 모든 Span 길이가 같고 i번째가 EntityAt(i)의 슬롯이다. Span 쓰기가 저장소에 반영된다.
         int chunkEntities = 0;
         foreach (var chunk in w.Each<EA, EB>().Chunks())
@@ -217,7 +217,7 @@ static class EachTests
         // 같은 컴포넌트 번호를 공유해도 각 월드는 자기 저장소만 돈다.
         var fromA = new List<Entity>(); foreach (var r in a.Each<EA>()) fromA.Add(r.Entity);
         var fromB = new List<Entity>(); foreach (var r in b.Each<EA>()) fromB.Add(r.Entity);
-        Check(fromA.SequenceEqual(new[] { ea }) && fromB.SequenceEqual(new[] { eb, eb2 }));
+        Check(SameSet(fromA, new[] { ea }) && SameSet(fromB, new[] { eb, eb2 }));   // 순서는 계약이 아니다
         Check(fromA.All(e => e.WorldId == ea.WorldId) && fromB.All(e => e.WorldId == eb.WorldId) && ea.WorldId != eb.WorldId);
         Check(Count(a.Each<EA, EB>()) == 0 && Count(b.Each<EA, EB>()) == 1);
         // 순회가 낸 핸들도 다른 월드에서는 거부된다.
@@ -233,11 +233,11 @@ static class EachTests
         Throws<ArgumentException>(() => b.Get<EA>(old));
         Throws<ArgumentException>(() => b.Set(old, new EA(0)));
         // 구간이 낸 핸들도 같은 규칙이다.
-        Check(Chunks1(b.Each<EA>()).SequenceEqual(after));
+        Check(SameSet(Chunks1(b.Each<EA>()), after));
     }
 
-    // 값 페이지(256슬롯) 경계, 끝의 부분 페이지, 한 타입만 페이지가 없는 구간, 용량 성장 뒤를 TryGet과 대조한다.
-    // net11.0에서 컴포넌트 접근의 경계 검사 생략 여부와 무관하게 결과가 같아야 한다.
+    // 예전 값 페이지(256슬롯) 경계였던 슬롯, 용량 성장, 컴포넌트 집합이 섞인 월드를 TryGet과 대조한다(이름은 2단계 그대로 둔다).
+    // 아키타입 저장에서는 구간이 아키타입 청크 하나이므로 같은 컴포넌트 집합끼리만 한 구간에 모인다.
     static void PageBoundaries()
     {
         using var w = new World(300, maxCapacity: 5000);
@@ -258,22 +258,23 @@ static class EachTests
             Check(r.Item1.V == r.Entity.Index && r.Item2.V == r.Entity.Index && r.Item1.Name == "n" + r.Entity.Index);
             r.Item1.V = -r.Item1.V;
         }
-        Check(got.SequenceEqual(expected));
+        Check(SameSet(got, expected));
         foreach (var e in expected) Check(w.Get<EMut>(e).V == -e.Index);
         var ec = new List<int>(); foreach (var r in w.Each<EC>()) ec.Add(r.Item1.V);
-        Check(ec.SequenceEqual(new[] { 255, 256, 1023, 1024, 1099 }));
-        // 구간은 페이지를 넘지 않는다: 슬롯 255와 256(서로 다른 페이지)은 다른 구간이다. 구간 값도 Get과 같다.
+        Check(ec.OrderBy(v => v).SequenceEqual(new[] { 255, 256, 1023, 1024, 1099 }));
+        // 구간은 아키타입 청크다: EC 엔티티는 {EMut,EB,EC}(255, 1023), {EC}(256), {EB,EC}(1024, 1099) 세 아키타입이라 구간 셋(2, 1, 2)이다. 구간 값도 Get과 같다.
         var lens = new List<int>(); var slots = new List<int>();
         foreach (var chunk in w.Each<EC>().Chunks())
         {
             lens.Add(chunk.Length);
             for (int i = 0; i < chunk.Length; i++) { slots.Add(chunk.EntityAt(i).Index); Check(chunk.Item1[i].V == chunk.EntityAt(i).Index); }
         }
-        Check(slots.SequenceEqual(new[] { 255, 256, 1023, 1024, 1099 }) && lens.All(l => l == 1));
+        Check(slots.OrderBy(v => v).SequenceEqual(new[] { 255, 256, 1023, 1024, 1099 }) && lens.Count == 3 && lens.OrderBy(l => l).SequenceEqual(new[] { 1, 2, 2 }));
         int pairs = 0;
         foreach (var chunk in w.Each<EMut, EB>().Chunks())
         {
-            Check(chunk.Length <= 256 && chunk.EntityAt(0).Index / 256 == chunk.EntityAt(chunk.Length - 1).Index / 256);
+            // 한 구간의 엔티티는 모두 같은 컴포넌트 집합이다.
+            for (int i = 1; i < chunk.Length; i++) Check(w.Has<EC>(chunk.EntityAt(i)) == w.Has<EC>(chunk.EntityAt(0)));
             for (int i = 0; i < chunk.Length; i++) { Check(chunk.Item1[i].V == -chunk.EntityAt(i).Index && chunk.Item2[i].V == chunk.EntityAt(i).Index); pairs++; }
         }
         Check(pairs == expected.Length);
@@ -401,6 +402,9 @@ static class EachTests
     static List<Entity> Chunks2<T1, T2>(EachQuery<T1, T2> q) where T1 : struct where T2 : struct { var l = new List<Entity>(); foreach (var c in q.Chunks()) for (int i = 0; i < c.Length; i++) l.Add(c.EntityAt(i)); return l; }
     static List<Entity> Chunks3<T1, T2, T3>(EachQuery<T1, T2, T3> q) where T1 : struct where T2 : struct where T3 : struct { var l = new List<Entity>(); foreach (var c in q.Chunks()) for (int i = 0; i < c.Length; i++) l.Add(c.EntityAt(i)); return l; }
     static List<Entity> Chunks4<T1, T2, T3, T4>(EachQuery<T1, T2, T3, T4> q) where T1 : struct where T2 : struct where T3 : struct where T4 : struct { var l = new List<Entity>(); foreach (var c in q.Chunks()) for (int i = 0; i < c.Length; i++) l.Add(c.EntityAt(i)); return l; }
+
+    static bool SameSet(IReadOnlyCollection<Entity> actual, IReadOnlyCollection<Entity> expected) =>
+        actual.Count == expected.Count && new HashSet<Entity>(actual).Count == actual.Count && new HashSet<Entity>(expected).SetEquals(actual);
 
     // 순서는 계약이 아니므로 집합으로 비교하고, 중복이 없는지도 본다.
     static void Same(Entity[] expected, List<Entity> rows, List<Entity> visited)
