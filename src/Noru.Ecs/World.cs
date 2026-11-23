@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace Noru.Ecs;
 
 /// <summary>월드에 귀속된 세대 핸들. 기본값은 유효하지 않다.</summary>
@@ -22,7 +24,12 @@ public sealed class World : IDisposable
     private uint[] generations;
     private bool[] alive;
     private readonly Stack<int> free;
-    private readonly Dictionary<Type, IStore> stores = new();
+    // 컴포넌트 번호(ComponentId<T>.Value)로 직접 인덱싱하는 저장소 배열. 한 번도 쓰지 않은 타입은 null이거나 범위 밖이다.
+    private IStore?[] storeById = new IStore?[8];
+    // Destroy·Grow가 모든 저장소를 도는 목록. 순서는 의미 없다.
+    private readonly List<IStore> storeList = new();
+    // 구조 변경(Create, Destroy, 새 컴포넌트 추가, Remove, Dispose)마다 증가한다. 순회자가 시작 값과 비교해 순회 중 구조 변경을 잡는다.
+    private int structureVersion;
     private readonly Dictionary<Type, object> resources = new();
     private readonly Dictionary<Type, IEventQueue> events = new();
     private int count;
@@ -68,6 +75,7 @@ public sealed class World : IDisposable
         }
         alive[index] = true;
         count++;
+        structureVersion++;
         return new Entity(id, index, generations[index]);
     }
 
@@ -84,9 +92,10 @@ public sealed class World : IDisposable
     {
         if (!IsAlive(entity)) return false;
         int index = entity.Index;
-        foreach (var store in stores.Values) store.Remove(index);
+        foreach (var store in storeList) store.Remove(index);
         alive[index] = false;
         count--;
+        structureVersion++;
         if (generations[index] < maxGeneration)
         {
             generations[index]++;
@@ -99,21 +108,16 @@ public sealed class World : IDisposable
     public void Set<T>(Entity entity, in T value) where T : struct
     {
         if (!IsAlive(entity)) throw new ArgumentException("Entity is not alive in this world.", nameof(entity));
-        if (!stores.TryGetValue(typeof(T), out var raw))
-        {
-            raw = new Store<T>(alive.Length);
-            stores.Add(typeof(T), raw);
-        }
-        ((Store<T>)raw).Write(entity.Index, value);
+        if (GetOrCreateStore<T>().Write(entity.Index, value)) structureVersion++;
     }
 
     /// <summary>값 복사 조회. 무효 핸들 또는 컴포넌트 부재 시 false와 기본값.</summary>
     public bool TryGet<T>(Entity entity, out T value) where T : struct
     {
         value = default;
-        if (!IsAlive(entity) || !stores.TryGetValue(typeof(T), out var raw)) return false;
-        var store = (Store<T>)raw;
-        if (!store.Present[entity.Index]) return false;
+        if (!IsAlive(entity)) return false;
+        var store = StoreOf<T>();
+        if (store == null || !store.Present[entity.Index]) return false;
         value = store.Slot(entity.Index);
         return true;
     }
@@ -121,8 +125,9 @@ public sealed class World : IDisposable
     /// <summary>컴포넌트 보유 여부. 무효/다른 월드 핸들 또는 부재 시 false.</summary>
     public bool Has<T>(Entity entity) where T : struct
     {
-        if (!IsAlive(entity) || !stores.TryGetValue(typeof(T), out var raw)) return false;
-        return ((Store<T>)raw).Present[entity.Index];
+        if (!IsAlive(entity)) return false;
+        var store = StoreOf<T>();
+        return store != null && store.Present[entity.Index];
     }
 
     /// <summary>
@@ -139,24 +144,27 @@ public sealed class World : IDisposable
     public ref T Get<T>(Entity entity) where T : struct
     {
         if (!IsAlive(entity)) throw new ArgumentException("Entity is not alive in this world.", nameof(entity));
-        if (!stores.TryGetValue(typeof(T), out var raw) || !((Store<T>)raw).Present[entity.Index])
-            throw new KeyNotFoundException($"Entity has no {typeof(T).Name} component.");
-        return ref ((Store<T>)raw).Slot(entity.Index);
+        var store = StoreOf<T>();
+        if (store == null || !store.Present[entity.Index]) ThrowMissing<T>();
+        return ref store!.Slot(entity.Index);
     }
 
     /// <summary>컴포넌트를 제거한다. 무효 핸들 또는 부재 시 false.</summary>
     public bool Remove<T>(Entity entity) where T : struct
     {
-        if (!IsAlive(entity) || !stores.TryGetValue(typeof(T), out var raw)) return false;
-        return raw.Remove(entity.Index);
+        if (!IsAlive(entity)) return false;
+        var store = StoreOf<T>();
+        if (store == null || !store.Remove(entity.Index)) return false;
+        structureVersion++;
+        return true;
     }
 
     /// <summary>슬롯 오름차순 핸들 배열 스냅샷. 이후 생존 여부는 호출자가 재검증해야 한다.</summary>
     public Entity[] Query<T>() where T : struct
     {
         EnsureUsable();
-        if (!stores.TryGetValue(typeof(T), out var raw)) return Array.Empty<Entity>();
-        var store = (Store<T>)raw;
+        var store = StoreOf<T>();
+        if (store == null) return Array.Empty<Entity>();
         var result = new List<Entity>();
         for (int i = 0; i < alive.Length; i++)
             if (alive[i] && store.Present[i]) result.Add(new Entity(id, i, generations[i]));
@@ -167,8 +175,8 @@ public sealed class World : IDisposable
     public int CopyQuery<T>(Span<Entity> destination) where T : struct
     {
         EnsureUsable();
-        if (!stores.TryGetValue(typeof(T), out var raw)) return 0;
-        var store = (Store<T>)raw;
+        var store = StoreOf<T>();
+        if (store == null) return 0;
         int matched = 0;
         for (int i = 0; i < alive.Length; i++)
         {
@@ -183,10 +191,10 @@ public sealed class World : IDisposable
     public Entity[] Query<T1, T2>() where T1 : struct where T2 : struct
     {
         EnsureUsable();
-        if (!stores.TryGetValue(typeof(T1), out var first) || !stores.TryGetValue(typeof(T2), out var second))
+        if (StoreOf<T1>() is not { } first || StoreOf<T2>() is not { } second)
             return Array.Empty<Entity>();
-        var a = (Store<T1>)first;
-        var b = (Store<T2>)second;
+        var a = first;
+        var b = second;
         var result = new List<Entity>();
         for (int i = 0; i < alive.Length; i++)
             if (alive[i] && a.Present[i] && b.Present[i]) result.Add(new Entity(id, i, generations[i]));
@@ -197,9 +205,9 @@ public sealed class World : IDisposable
     public int CopyQuery<T1, T2>(Span<Entity> destination) where T1 : struct where T2 : struct
     {
         EnsureUsable();
-        if (!stores.TryGetValue(typeof(T1), out var first) || !stores.TryGetValue(typeof(T2), out var second)) return 0;
-        var a = (Store<T1>)first;
-        var b = (Store<T2>)second;
+        if (StoreOf<T1>() is not { } first || StoreOf<T2>() is not { } second) return 0;
+        var a = first;
+        var b = second;
         int matched = 0;
         for (int i = 0; i < alive.Length; i++)
         {
@@ -214,12 +222,12 @@ public sealed class World : IDisposable
     public Entity[] Query<T1, T2, T3>() where T1 : struct where T2 : struct where T3 : struct
     {
         EnsureUsable();
-        if (!stores.TryGetValue(typeof(T1), out var first) || !stores.TryGetValue(typeof(T2), out var second)
-            || !stores.TryGetValue(typeof(T3), out var third))
+        if (StoreOf<T1>() is not { } first || StoreOf<T2>() is not { } second
+            || StoreOf<T3>() is not { } third)
             return Array.Empty<Entity>();
-        var a = (Store<T1>)first;
-        var b = (Store<T2>)second;
-        var c = (Store<T3>)third;
+        var a = first;
+        var b = second;
+        var c = third;
         var result = new List<Entity>();
         for (int i = 0; i < alive.Length; i++)
             if (alive[i] && a.Present[i] && b.Present[i] && c.Present[i]) result.Add(new Entity(id, i, generations[i]));
@@ -230,12 +238,12 @@ public sealed class World : IDisposable
     public int CopyQuery<T1, T2, T3>(Span<Entity> destination) where T1 : struct where T2 : struct where T3 : struct
     {
         EnsureUsable();
-        if (!stores.TryGetValue(typeof(T1), out var first) || !stores.TryGetValue(typeof(T2), out var second)
-            || !stores.TryGetValue(typeof(T3), out var third))
+        if (StoreOf<T1>() is not { } first || StoreOf<T2>() is not { } second
+            || StoreOf<T3>() is not { } third)
             return 0;
-        var a = (Store<T1>)first;
-        var b = (Store<T2>)second;
-        var c = (Store<T3>)third;
+        var a = first;
+        var b = second;
+        var c = third;
         int matched = 0;
         for (int i = 0; i < alive.Length; i++)
         {
@@ -250,9 +258,8 @@ public sealed class World : IDisposable
     public Entity[] QueryWithout<T, TExclude>() where T : struct where TExclude : struct
     {
         EnsureUsable();
-        if (typeof(T) == typeof(TExclude) || !stores.TryGetValue(typeof(T), out var raw)) return Array.Empty<Entity>();
-        var store = (Store<T>)raw;
-        bool[]? excluded = stores.TryGetValue(typeof(TExclude), out var other) ? ((Store<TExclude>)other).Present : null;
+        if (ComponentId<T>.Value == ComponentId<TExclude>.Value || StoreOf<T>() is not { } store) return Array.Empty<Entity>();
+        bool[]? excluded = StoreOf<TExclude>()?.Present;
         var result = new List<Entity>();
         for (int i = 0; i < alive.Length; i++)
             if (alive[i] && store.Present[i] && (excluded == null || !excluded[i])) result.Add(new Entity(id, i, generations[i]));
@@ -263,9 +270,8 @@ public sealed class World : IDisposable
     public int CopyQueryWithout<T, TExclude>(Span<Entity> destination) where T : struct where TExclude : struct
     {
         EnsureUsable();
-        if (typeof(T) == typeof(TExclude) || !stores.TryGetValue(typeof(T), out var raw)) return 0;
-        var store = (Store<T>)raw;
-        bool[]? excluded = stores.TryGetValue(typeof(TExclude), out var other) ? ((Store<TExclude>)other).Present : null;
+        if (ComponentId<T>.Value == ComponentId<TExclude>.Value || StoreOf<T>() is not { } store) return 0;
+        bool[]? excluded = StoreOf<TExclude>()?.Present;
         int matched = 0;
         for (int i = 0; i < alive.Length; i++)
         {
@@ -280,13 +286,13 @@ public sealed class World : IDisposable
     public Entity[] Query<T1, T2, T3, T4>() where T1 : struct where T2 : struct where T3 : struct where T4 : struct
     {
         EnsureUsable();
-        if (!stores.TryGetValue(typeof(T1), out var first) || !stores.TryGetValue(typeof(T2), out var second)
-            || !stores.TryGetValue(typeof(T3), out var third) || !stores.TryGetValue(typeof(T4), out var fourth))
+        if (StoreOf<T1>() is not { } first || StoreOf<T2>() is not { } second
+            || StoreOf<T3>() is not { } third || StoreOf<T4>() is not { } fourth)
             return Array.Empty<Entity>();
-        var a = (Store<T1>)first;
-        var b = (Store<T2>)second;
-        var c = (Store<T3>)third;
-        var d = (Store<T4>)fourth;
+        var a = first;
+        var b = second;
+        var c = third;
+        var d = fourth;
         var result = new List<Entity>();
         for (int i = 0; i < alive.Length; i++)
             if (alive[i] && a.Present[i] && b.Present[i] && c.Present[i] && d.Present[i]) result.Add(new Entity(id, i, generations[i]));
@@ -297,13 +303,13 @@ public sealed class World : IDisposable
     public int CopyQuery<T1, T2, T3, T4>(Span<Entity> destination) where T1 : struct where T2 : struct where T3 : struct where T4 : struct
     {
         EnsureUsable();
-        if (!stores.TryGetValue(typeof(T1), out var first) || !stores.TryGetValue(typeof(T2), out var second)
-            || !stores.TryGetValue(typeof(T3), out var third) || !stores.TryGetValue(typeof(T4), out var fourth))
+        if (StoreOf<T1>() is not { } first || StoreOf<T2>() is not { } second
+            || StoreOf<T3>() is not { } third || StoreOf<T4>() is not { } fourth)
             return 0;
-        var a = (Store<T1>)first;
-        var b = (Store<T2>)second;
-        var c = (Store<T3>)third;
-        var d = (Store<T4>)fourth;
+        var a = first;
+        var b = second;
+        var c = third;
+        var d = fourth;
         int matched = 0;
         for (int i = 0; i < alive.Length; i++)
         {
@@ -321,12 +327,12 @@ public sealed class World : IDisposable
     public Entity[] QueryWithout<T1, T2, TExclude>() where T1 : struct where T2 : struct where TExclude : struct
     {
         EnsureUsable();
-        if (typeof(T1) == typeof(TExclude) || typeof(T2) == typeof(TExclude)
-            || !stores.TryGetValue(typeof(T1), out var first) || !stores.TryGetValue(typeof(T2), out var second))
+        if (ComponentId<T1>.Value == ComponentId<TExclude>.Value || ComponentId<T2>.Value == ComponentId<TExclude>.Value
+            || StoreOf<T1>() is not { } first || StoreOf<T2>() is not { } second)
             return Array.Empty<Entity>();
-        var a = (Store<T1>)first;
-        var b = (Store<T2>)second;
-        bool[]? excluded = stores.TryGetValue(typeof(TExclude), out var other) ? ((Store<TExclude>)other).Present : null;
+        var a = first;
+        var b = second;
+        bool[]? excluded = StoreOf<TExclude>()?.Present;
         var result = new List<Entity>();
         for (int i = 0; i < alive.Length; i++)
             if (alive[i] && a.Present[i] && b.Present[i] && (excluded == null || !excluded[i])) result.Add(new Entity(id, i, generations[i]));
@@ -337,12 +343,12 @@ public sealed class World : IDisposable
     public int CopyQueryWithout<T1, T2, TExclude>(Span<Entity> destination) where T1 : struct where T2 : struct where TExclude : struct
     {
         EnsureUsable();
-        if (typeof(T1) == typeof(TExclude) || typeof(T2) == typeof(TExclude)
-            || !stores.TryGetValue(typeof(T1), out var first) || !stores.TryGetValue(typeof(T2), out var second))
+        if (ComponentId<T1>.Value == ComponentId<TExclude>.Value || ComponentId<T2>.Value == ComponentId<TExclude>.Value
+            || StoreOf<T1>() is not { } first || StoreOf<T2>() is not { } second)
             return 0;
-        var a = (Store<T1>)first;
-        var b = (Store<T2>)second;
-        bool[]? excluded = stores.TryGetValue(typeof(TExclude), out var other) ? ((Store<TExclude>)other).Present : null;
+        var a = first;
+        var b = second;
+        bool[]? excluded = StoreOf<TExclude>()?.Present;
         int matched = 0;
         for (int i = 0; i < alive.Length; i++)
         {
@@ -443,7 +449,9 @@ public sealed class World : IDisposable
     {
         if (disposed) return;
         disposed = true;
-        stores.Clear();
+        storeById = Array.Empty<IStore?>();
+        storeList.Clear();
+        structureVersion++;
         resources.Clear();
         foreach (var queue in events.Values) queue.ClearAll();
         events.Clear();
@@ -461,7 +469,7 @@ public sealed class World : IDisposable
     {
         int old = alive.Length;
         int next = (int)Math.Min(maxCapacity, Math.Max(2L * old, old + 1L));
-        foreach (var store in stores.Values) store.Grow(next);
+        foreach (var store in storeList) store.Grow(next);
         var nextGenerations = new uint[next];
         Array.Copy(generations, nextGenerations, old);
         Array.Fill(nextGenerations, 1u, old, next - old);
@@ -486,48 +494,33 @@ public sealed class World : IDisposable
         public void ClearAll() { Read.Clear(); Write.Clear(); }
     }
 
-    private interface IStore { bool Remove(int index); void Grow(int capacity); }
-
-    // 값은 PageSize 크기 페이지에 둔다. 페이지는 처음 쓸 때 할당하고 성장해도 옮기지 않아 Get의 ref가 성장 뒤에도 유효하다.
-    // Present는 슬롯 수 길이의 평범한 배열이며 성장 때 새로 만든다(외부에 ref로 노출하지 않는다).
-    private sealed class Store<T>(int capacity) : IStore where T : struct
+    /// <summary>T 저장소. 이 월드에서 T를 한 번도 저장하지 않았으면 null.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal ComponentStore<T>? StoreOf<T>() where T : struct
     {
-        private const int PageShift = 8;
-        private const int PageSize = 1 << PageShift;
-        private const int PageMask = PageSize - 1;
-        internal bool[] Present = new bool[capacity];
-        private T[]?[] pages = new T[]?[PageCount(capacity)];
-
-        private static int PageCount(int capacity) => (capacity + PageSize - 1) >> PageShift;
-
-        /// <summary>Present[index]가 true인 슬롯에만 부른다.</summary>
-        internal ref T Slot(int index) => ref pages[index >> PageShift]![index & PageMask];
-
-        internal void Write(int index, in T value)
-        {
-            ref var page = ref pages[index >> PageShift];
-            page ??= new T[PageSize];
-            page[index & PageMask] = value;
-            Present[index] = true;
-        }
-
-        public bool Remove(int index)
-        {
-            if (!Present[index]) return false;
-            Present[index] = false;
-            Slot(index) = default;
-            return true;
-        }
-
-        public void Grow(int capacity)
-        {
-            if (capacity <= Present.Length) return;
-            var nextPages = new T[]?[PageCount(capacity)];
-            Array.Copy(pages, nextPages, pages.Length);
-            var nextPresent = new bool[capacity];
-            Array.Copy(Present, nextPresent, Present.Length);
-            pages = nextPages;
-            Present = nextPresent;
-        }
+        int index = ComponentId<T>.Value;
+        var array = storeById;
+        // 번호와 저장소 형식은 1:1이다(GetOrCreateStore만 이 칸에 ComponentStore<T>를 넣는다). 봉인 클래스 캐스트라 형식 비교 한 번이다.
+        return (uint)index < (uint)array.Length ? (ComponentStore<T>?)array[index] : null;
     }
+
+    private ComponentStore<T> GetOrCreateStore<T>() where T : struct
+    {
+        var store = StoreOf<T>();
+        if (store != null) return store;
+        int index = ComponentId<T>.Value;
+        if (index >= storeById.Length) Array.Resize(ref storeById, Math.Max(index + 1, storeById.Length * 2));
+        store = new ComponentStore<T>(alive.Length);
+        storeById[index] = store;
+        storeList.Add(store);
+        return store;
+    }
+
+    internal int StructureVersion => structureVersion;
+    internal bool IsDisposed => disposed;
+    internal Guid Id => id;
+    internal uint[] Generations => generations;
+
+    [System.Diagnostics.CodeAnalysis.DoesNotReturn]
+    private static void ThrowMissing<T>() => throw new KeyNotFoundException($"Entity has no {typeof(T).Name} component.");
 }
