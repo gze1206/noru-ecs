@@ -10,6 +10,7 @@
 - 컴포넌트(`T : struct`, 참조 필드 허용): `Set<T>` upsert / `TryGet<T>` copy-out / `Has<T>` / by-ref `Get<T>` / `Remove<T>`.
 - query(slot 오름차순 핸들 스냅샷): `Query<T>`~`Query<T1,T2,T3,T4>`, `QueryWithout<T,TExclude>`, `QueryWithout<T1,T2,TExclude>`, `QueryEntities()`. `QueryWithout`은 마지막 타입 인자가 제외 대상이다.
 - 할당 없는 판: `CopyQuery<T>`~`CopyQuery<T1,T2,T3,T4>`, `CopyQueryWithout<T,TExclude>`, `CopyQueryWithout<T1,T2,TExclude>`, `CopyEntities`. `Span<Entity>`에 prefix만 기록하고 매칭 총수를 반환한다. 나머지 원소는 건드리지 않는다.
+- 직접 순회(할당·복사 없음): `Each<T>`~`Each<T1,T2,T3,T4>`, `EachWithout<T,TExclude>`, `EachWithout<T1,T2,TExclude>`가 `EachQuery<...>`를 준다. `foreach (var row in world.Each<A,B>())`로 엔티티 하나씩 돌며 `row.Item1`/`row.Item2`가 저장 슬롯의 `ref`, `row.Entity`가 핸들이다. `foreach (var chunk in world.Each<A,B>().Chunks())`는 같은 길이로 정렬된 `Span<A>`/`Span<B>` 구간(`chunk.Item1`, `chunk.Item2`, `chunk.Length`, `chunk.EntityAt(i)`)을 준다. 조건(포함 1~4개, 포함 1~2개 + 제외 1개, 중복·미등록 타입 규칙)과 결과 엔티티 집합은 같은 이름의 `Query`와 같다. 아래 [직접 순회](#직접-순회-each)를 본다.
 - 월드 리소스(타입당 하나, class/struct): `SetResource<T>` / `TryGetResource<T>` / `RemoveResource<T>`.
 - owner-bound `CommandBuffer`: FIFO `Create`/`Set`/`Remove`/`Destroy`, 명시적 `Flush`와 Applied/Skipped 보고서. `Create()`는 `PendingEntity` 토큰을 주고 Flush 뒤 `Resolve`로 실제 핸들을 얻는다.
 - 시스템과 스케줄러: `ISystem.Update(SystemContext)` 또는 `Action<SystemContext>`를 `Scheduler.Add`로 등록하고 `Scheduler.Update(dt)`로 한 프레임을 돈다. `SystemContext`는 `World`, 스케줄러 소유 `Commands`, `DeltaTime`을 준다.
@@ -17,7 +18,7 @@
 
 ### 지원 타깃
 
-`net11.0`(최신 .NET)과 `netstandard2.1`(.NET Core 3.0 이상, .NET 8 포함)을 함께 빌드한다. 공개 API와 동작은 두 타깃이 같다. `net11.0`은 BCL의 최신 API를 쓰고, `netstandard2.1`은 없는 API만 `#if`로 대체한다(`Guard`, `init` 폴리필). Godot/Unity 같은 .NET 8 이하 호스트는 `netstandard2.1`을 쓴다.
+`net11.0`(최신 .NET)과 `netstandard2.1`(.NET Core 3.0 이상, .NET 8 포함)을 함께 빌드한다. 공개 API와 동작은 두 타깃이 같다. `net11.0`은 BCL의 최신 API를 쓰고, `netstandard2.1`은 없는 API만 `#if`로 대체한다(`Guard`, `init` 폴리필). 직접 순회는 두 타깃이 같은 코드다(`unsafe`·`Unsafe`·`MemoryMarshal`을 쓰지 않는다). POH(`GC.AllocateArray(pinned: true)`)는 쓰지 않는다(근거: `docs/perf/step-1-2-2026-11-23.md`). Godot/Unity 같은 .NET 8 이하 호스트는 `netstandard2.1`을 쓴다.
 
 - 두 타깃 모두 계약 테스트 29개가 통과한다. `netstandard2.1`은 실제 .NET 8 런타임(Docker `sdk:8.0`)에서 `scripts/test-docker-net8.sh`로 확인했다. 이 검증이 Dispose 뒤 이벤트 값이 풀리지 않던 문제를 잡아 고쳤다.
 - `netstandard2.1` 산출물에서 `init` 마커 형식은 내부 폴리필이며 공개 API에 나타나지 않는다.
@@ -29,6 +30,7 @@
 | 영역 | 상태 |
 |---|---|
 | 핸들 수명(세대, 월드 id, 은퇴), 컴포넌트 CRUD, 1~4 타입 query/CopyQuery, CommandBuffer FIFO·지연 생성, 용량 성장(2배, 최대 한도, 성장 뒤 ref 유지) | 안정. 계약·퍼즈·통합 테스트로 고정 |
+| 직접 순회(`Each`/`EachWithout`, 엔티티 열거자와 `Chunks` 구간), 순회 중 구조 변경 예외 | 새로 추가(2단계). 계약 테스트와 퍼즈 차등 검사로 결과를 고정했다. 공개 형태(열거자+구간)는 잠정이며 방문자 형태 추가 여부를 결정 중이다 |
 | 제외 query(`QueryWithout`, 포함 1~2개·제외 1개), 전체 열거, 월드 리소스 | 골격만 있음. 퍼즈로 결과는 고정했지만 최소 형태이며 게임 요구에 따라 넓힐 수 있다 |
 | 시스템/스케줄러(등록 순서 실행, 시스템 끝 Flush, 예외 전파), 이벤트(이중 버퍼) | 골격. 계약 테스트로 고정했지만 실제 게임에서 검증 전이다. 순서 지정·단계는 요구가 생기면 넓힌다 |
 | 성능 특성(O(Capacity) 순회, 페이지 저장, 성장 시 복사) | 미정. Arch/Friflo 대비 감수 가능한 수준만 목표(수치 미정) |
@@ -40,35 +42,31 @@
 using Noru.Ecs;
 using var world = new World(capacity: 4096);   // 초기 용량. 넘치면 두 배씩(기본 최대 1,000,000) 늘어난다
 using var scheduler = new Scheduler(world);
-var scratch = new Entity[4096];             // 한 번만 할당해 재사용한다. 월드가 자라면 아래처럼 다시 잡는다
 
-// 1) 이동: ref로 직접 고친다(Set 복사 없음). Frozen은 제외한다
+// 1) 이동: 직접 순회로 저장 슬롯을 ref로 고친다(핸들 버퍼·Get·복사 없음). Frozen은 제외한다
 scheduler.Add(ctx =>
 {
-    var w = ctx.World;
-    int n = w.CopyQueryWithout<Velocity, Frozen>(scratch);
-    if (n > scratch.Length) { scratch = new Entity[w.Capacity]; n = w.CopyQueryWithout<Velocity, Frozen>(scratch); }
-    foreach (var e in scratch.AsSpan(0, n))
+    foreach (var row in ctx.World.EachWithout<Position, Velocity, Frozen>())
     {
-        if (!w.Has<Position>(e)) continue;
-        ref var p = ref w.Get<Position>(e);
-        var v = w.Get<Velocity>(e);
+        ref var p = ref row.Item1;
+        var v = row.Item2;
         p = new Position(p.X + v.X * ctx.DeltaTime, p.Y + v.Y * ctx.DeltaTime);
     }
 });
 
 // 2) 반복 중 구조 변경은 ctx.Commands에 기록한다. 이 시스템이 끝나면 스케줄러가 Flush한다
+//    (Each 순회 중에 World.Create/Destroy/새 컴포넌트 Set/Remove를 바로 하면 다음 단계에서 InvalidOperationException이다)
 scheduler.Add(ctx =>
 {
     var w = ctx.World;
-    int n = w.CopyQuery<Lifetime>(scratch);
-    foreach (var e in scratch.AsSpan(0, Math.Min(n, scratch.Length)))
+    foreach (var row in w.Each<Lifetime>())
     {
-        ref var life = ref w.Get<Lifetime>(e);
+        ref var life = ref row.Item1;
         life = life with { Seconds = life.Seconds - ctx.DeltaTime };
         if (life.Seconds > 0) continue;
+        var e = row.Entity;
         ctx.Commands.Destroy(e);
-        w.SendEvent(new Expired(e));        // 다음 프레임에 모든 시스템이 한 번씩 본다
+        w.SendEvent(new Expired(e));        // 다음 프레임에 모든 시스템이 한 번씩 본다(구조 변경 아님)
         var spark = ctx.Commands.Create();  // 지연 생성: Flush 때 실제 엔티티가 된다
         if (w.TryGet<Position>(e, out var at)) ctx.Commands.Set(spark, at);
         ctx.Commands.Set(spark, new Lifetime(0.3f));
@@ -91,12 +89,14 @@ readonly record struct Frozen;
 readonly record struct Expired(Entity Entity);
 ```
 
+- 핫패스(특히 브라우저 WASM)에서는 구간 순회가 가장 빠르다: `foreach (var c in w.Each<Position, Velocity>().Chunks()) { var ps = c.Item1; var vs = c.Item2; for (int i = 0; i < ps.Length; i++) ps[i] = ...; }`. 구간 길이는 엔티티 배치에 따라 1 이상 임의다.
+- 핸들 스냅샷이 필요하면(순회 중 즉시 구조 변경, 정렬, 다음 프레임까지 보관) `CopyQuery`를 쓴다. 버퍼는 한 번 할당해 재사용하고, 반환값이 길이보다 크면 `world.Capacity` 크기로 다시 잡는다.
 - `CopyQuery` 결과는 핸들 스냅샷이다. 같은 프레임에 즉시(`world.Destroy`) 파괴했다면 이후 원소는 `world.Has`/`IsAlive`로 다시 확인한다. 버퍼에 기록한 변경은 Flush 전까지 월드에 보이지 않는다.
-- `scratch`보다 매칭이 많으면 반환값이 길이보다 크다. 잘린 나머지가 필요하면 더 큰 버퍼로 다시 부른다. 매칭 수는 `world.Capacity`를 넘지 않으므로 그 크기로 잡으면 한 번에 들어간다.
+- 버퍼보다 매칭이 많으면 반환값이 길이보다 크다. 잘린 나머지가 필요하면 더 큰 버퍼로 다시 부른다. 매칭 수는 `world.Capacity`를 넘지 않으므로 그 크기로 잡으면 한 번에 들어간다.
 - Flush 뒤 새 엔티티 핸들이 필요하면 `Resolve(spark)`(`Entity?`)를 다음 Flush/Clear 전에 읽는다. 스케줄러 버퍼는 시스템 끝마다 Flush되므로 다음 시스템에서 `ctx.Commands.Resolve`로 읽는다. 그보다 오래 필요하면 직접 만든 버퍼를 쓴다.
 - 스케줄러 없이 직접 루프를 돌려도 된다. 그때는 `world.CreateCommandBuffer()`로 버퍼를 만들고 원하는 지점에서 `Flush`한다.
 
-**by-ref 수명 경고:** `Get<T>`가 돌려준 `ref`는 저장 슬롯을 직접 가리킨다. 값은 옮기지 않는 고정 크기 페이지에 있어 다른 엔티티·컴포넌트 추가와 **용량 성장으로는 끊기지 않는다.** 하지만 그 엔티티의 `Remove`/`Destroy`, 그 변경을 담은 `Flush`, `World.Dispose` 뒤에는 무효다. 슬롯은 새 엔티티에 재사용되므로 남겨 둔 `ref`에 쓰면 **오류 없이 다른 엔티티 값을 바꾼다.** 필드나 컬렉션에 보관하지 말고 루프 한 번 안에서만 쓴다.
+**by-ref 수명 경고:** `Get<T>`가 돌려준 `ref`(그리고 `Each`의 `row.ItemK`, `chunk.ItemK` Span)는 저장 슬롯을 직접 가리킨다. 값은 옮기지 않는 고정 크기 페이지에 있어 다른 엔티티·컴포넌트 추가와 **용량 성장으로는 끊기지 않는다.** 하지만 그 엔티티의 `Remove`/`Destroy`, 그 변경을 담은 `Flush`, `World.Dispose` 뒤에는 무효다. 슬롯은 새 엔티티에 재사용되므로 남겨 둔 `ref`에 쓰면 **오류 없이 다른 엔티티 값을 바꾼다.** 필드나 컬렉션에 보관하지 말고 루프 한 번 안에서만 쓴다.
 
 ## 보장과 계약
 
@@ -147,8 +147,18 @@ readonly record struct Expired(Entity Entity);
 
 ### 반복 중 구조 변경
 
-- query 결과는 스냅샷이라 반복 중 즉시 `Create`/`Destroy`/`Set`/`Remove`를 해도 예외는 나지 않는다. 대신 이미 받은 핸들은 낡았을 수 있으니 `Has`/`IsAlive`/`TryGet`으로 재확인한다.
-- 권장 방식은 반복 중 변경을 `CommandBuffer`에 기록하고 프레임 끝에 `Flush`하는 것이다.
+- `Query`/`CopyQuery` 결과는 스냅샷이라 반복 중 즉시 `Create`/`Destroy`/`Set`/`Remove`를 해도 예외는 나지 않는다. 대신 이미 받은 핸들은 낡았을 수 있으니 `Has`/`IsAlive`/`TryGet`으로 재확인한다.
+- `Each` 순회(열거자와 `Chunks`)는 스냅샷이 아니라 저장소를 직접 본다. 그래서 순회 중 구조 변경을 금지한다. 아래 [직접 순회](#직접-순회-each)를 본다.
+- 권장 방식은 반복 중 변경을 `CommandBuffer`에 기록하고 프레임 끝(스케줄러는 시스템 끝)에 `Flush`하는 것이다. `Flush`가 순회 사이의 barrier다.
+
+### 직접 순회 (`Each`)
+
+- `world.Each<T1..T4>()`, `world.EachWithout<T,TExclude>()`, `world.EachWithout<T1,T2,TExclude>()`는 `EachQuery<...>`(readonly struct)를 준다. 저장소 해석과 구조 버전 기록은 열거를 시작할 때 하므로 query 값을 필드에 두고 매 프레임 다시 써도 된다. 폐기된 월드면 `Each*` 호출과 열거 시작이 `ObjectDisposedException`이다.
+- `foreach (var row in q)`: `row.Item1..ItemN`은 저장 슬롯의 `ref`, `row.Entity`는 현재 핸들이다. `foreach (var chunk in q.Chunks())`: `chunk.Item1..ItemN`은 길이 `chunk.Length`로 정렬된 `Span`이고 i번째가 `chunk.EntityAt(i)`의 슬롯이다(범위 밖이면 `ArgumentOutOfRangeException`). 구간 길이(1 이상)와 구간 경계는 계약이 아니다. 지금은 256슬롯 값 페이지를 넘지 않는다.
+- 결과 엔티티 집합은 같은 조건의 `Query`/`QueryWithout`과 같다(계약 테스트·퍼즈로 대조). 순서는 계약이 아니다(지금은 slot 오름차순). 같은 타입을 반복하면 두 `Item`이 같은 슬롯이다. 미등록 타입 포함은 빈 결과, 미등록 타입 제외는 거르지 않음, 제외가 포함과 같으면 빈 결과다.
+- **구조 버전:** 월드는 `Create`, 성공한 `Destroy`, 없던 컴포넌트를 추가하는 `Set`, 성공한 `Remove`, `Dispose`(그리고 이것들을 적용하는 `CommandBuffer.Flush`)마다 구조 버전을 올린다. 열거자는 시작 때 버전을 기록하고 매 `MoveNext`에서 비교해, 달라졌으면 `InvalidOperationException`(월드가 폐기됐으면 `ObjectDisposedException`)을 던진다. 변경 자체는 이미 적용돼 있다. 이미 있는 컴포넌트를 `Set`으로 덮어쓰기, `ref`/`Span` 쓰기, 실패한 `Remove`/`Destroy`, 버퍼 기록, 이벤트·리소스는 구조 변경이 아니다.
+- **ref·Span 유효 기간:** `row`의 `ref`는 다음 `MoveNext` 전까지, `chunk`의 `Span`은 다음 `MoveNext` 전까지만 쓴다. 구간 안을 도는 동안 구조 변경을 하면 그 구간의 나머지 원소는 이미 지워졌거나 재사용된 슬롯일 수 있다(예외는 다음 `MoveNext`에서 난다). 메모리 안전성은 깨지지 않는다(값 페이지는 옮기거나 해제하지 않는다).
+- **할당:** 열거 시작과 순회는 관리 힙에 할당하지 않는다(`GC.GetAllocatedBytesForCurrentThread` 계약 테스트, BenchmarkDotNet MemoryDiagnoser 0B). 열거자·행·구간은 `ref struct`라 필드에 보관할 수 없다.
 
 ### 시스템과 스케줄러
 
@@ -175,7 +185,7 @@ readonly record struct Expired(Entity Entity);
 
 ### 스레드
 
-- **스레드 안전하지 않다.** `World`, `CommandBuffer`, `Scheduler`는 한 스레드에서만 쓴다. 동시 읽기 안전성도 보장하지 않는다(확인 못 함).
+- **스레드 안전하지 않다.** `World`, `CommandBuffer`, `Scheduler`는 한 스레드에서만 쓴다. 동시 읽기 안전성도 보장하지 않는다(확인 못 함). 서로 다른 스레드가 각자의 월드를 쓰는 것은 된다: 컴포넌트 타입 번호는 프로세스 전체에서 공유하고 처음 쓸 때 한 번만(형식 초기화 잠금 + `Interlocked`) 부여하므로 동시에 처음 쓰여도 겹치지 않는다(계약 테스트 `component-index-many-types-and-threads`).
 
 ### 의도적으로 제공하지 않는 것
 
@@ -198,7 +208,7 @@ package는 `0.1.0-alpha.1`, TFM `net11.0`이다. 버전·명칭은 실험용이�
 
 ## 현재 비용과 한계
 
-type별 `Capacity` 길이의 존재 표시 배열과 처음 쓸 때 할당하는 256 슬롯 값 페이지, 성장 때 슬롯·존재 배열 전체 복사(값 페이지는 복사하지 않음), O(Capacity) query, `Query*` 결과 배열과 명령 객체 할당(`CopyQuery*`, `CopyEntities`, `Get`은 할당 없음). sparse-set/SoA 최적화 아님. 리소스 조회는 `Dictionary<Type, object>`라 struct 리소스는 boxing된다. 코어 라이브러리의 NativeAOT·trimming 경고 검사는 확인 못 함. 브라우저 WASM 빌드는 `browser/` 샘플과 tiny-loop-jam에서 통과했다.
+type별 `Capacity` 길이의 존재 표시 배열과 처음 쓸 때 할당하는 256 슬롯 값 페이지, 성장 때 슬롯·존재 배열 전체 복사(값 페이지는 복사하지 않음), O(Capacity) query(`Each`도 같은 선형 스캔이며 페이지가 없는 구간은 건너뛴다), `Query*` 결과 배열과 명령 객체 할당(`Each`, `CopyQuery*`, `CopyEntities`, `Get`은 할당 없음). 컴포넌트 타입마다 프로세스에서 한 번 부여하는 정수 번호로 월드별 저장소 배열을 직접 인덱싱한다(`Dictionary<Type, ...>` 조회 없음). sparse-set/SoA 최적화 아님. 수치는 `docs/perf/`에 있다. 리소스 조회는 `Dictionary<Type, object>`라 struct 리소스는 boxing된다. 코어 라이브러리의 NativeAOT·trimming 경고 검사는 확인 못 함. 브라우저 WASM 빌드는 `browser/` 샘플과 tiny-loop-jam에서 통과했다.
 
 설계·검증 문서는 market-ccg 저장소의 `docs/ecs/`에 있다. 패키지에는 이 README만 포함한다. `browser/`는 별도 실행 샘플이며 core NuGet에 포함되는 런타임/renderer가 아니다.
 

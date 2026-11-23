@@ -12,6 +12,7 @@ public class Move
     [Params(1_000, 10_000, 100_000)] public int N;
     private MoveCopyQuery copy = null!;
     private MoveQuery query = null!;
+    private MoveEach each = null!, chunks = null!;
     private ArchWorld arch = null!;
     private FrifloWorld friflo = null!;
 
@@ -20,14 +21,18 @@ public class Move
     {
         copy = new MoveCopyQuery(); copy.Setup(N);
         query = new MoveQuery(); query.Setup(N);
+        each = new MoveEach(MoveForm.Each); each.Setup(N);
+        chunks = new MoveEach(MoveForm.Chunks); chunks.Setup(N);
         arch = new ArchWorld(); arch.Populate(N, false);
         friflo = new FrifloWorld(); friflo.Populate(N, false);
     }
 
-    [GlobalCleanup] public void Cleanup() { copy.Cleanup(); query.Cleanup(); arch.Dispose(); friflo.Dispose(); }
+    [GlobalCleanup] public void Cleanup() { copy.Cleanup(); query.Cleanup(); each.Cleanup(); chunks.Cleanup(); arch.Dispose(); friflo.Dispose(); }
 
     [Benchmark(Baseline = true)] public double Noru_CopyQuery() => copy.Run();
     [Benchmark] public double Noru_Query() => query.Run();
+    [Benchmark] public double Noru_Each() => each.Run();
+    [Benchmark] public double Noru_Chunks() => chunks.Run();
     [Benchmark] public double Arch_InlineQuery_Ref() => arch.MoveStep();
     [Benchmark] public double Friflo_Chunks_Ref() => friflo.MoveStep();
 }
@@ -35,7 +40,7 @@ public class Move
 /// <summary>용량 대비 생존 비율이 낮은 월드(용량 100,000, 생존 10,000)와 같은 수의 조밀한 월드 비교.</summary>
 public class Sparse
 {
-    private MoveSparse sparse = null!;
+    private MoveSparse sparse = null!, sparseEach = null!;
     private MoveCopyQuery dense = null!;
     private ArchWorld arch = null!;
     private FrifloWorld friflo = null!;
@@ -44,6 +49,7 @@ public class Sparse
     public void Setup()
     {
         sparse = new MoveSparse(100_000); sparse.Setup(10_000);
+        sparseEach = new MoveSparse(100_000, each: true); sparseEach.Setup(10_000);
         dense = new MoveCopyQuery(); dense.Setup(10_000);
         // 참고 엔진도 100,000을 만들고 90,000을 지운 뒤 잰다.
         arch = new ArchWorld(); arch.Populate(100_000, false);
@@ -59,10 +65,11 @@ public class Sparse
         }
     }
 
-    [GlobalCleanup] public void Cleanup() { sparse.Cleanup(); dense.Cleanup(); arch.Dispose(); friflo.Dispose(); }
+    [GlobalCleanup] public void Cleanup() { sparse.Cleanup(); sparseEach.Cleanup(); dense.Cleanup(); arch.Dispose(); friflo.Dispose(); }
 
     [Benchmark(Baseline = true)] public double Noru_Dense10k() => dense.Run();
     [Benchmark] public double Noru_Sparse10kOf100k() => sparse.Run();
+    [Benchmark] public double Noru_Sparse10kOf100k_Each() => sparseEach.Run();
     [Benchmark] public double Arch_Sparse10kOf100k_Ref() => arch.MoveStep();
     [Benchmark] public double Friflo_Sparse10kOf100k_Ref() => friflo.MoveStep();
 }
@@ -169,6 +176,7 @@ public class QueryIter
     [Params(1_000, 10_000, 100_000)] public int N;
     [Params(1, 2, 4)] public int Arity;
     private QueryIterate query = null!, copy = null!;
+    private QueryEach each = null!;
     private ArchWorld arch = null!;
     private FrifloWorld friflo = null!;
 
@@ -177,14 +185,16 @@ public class QueryIter
     {
         query = new QueryIterate(Arity, copy: false); query.Setup(N);
         copy = new QueryIterate(Arity, copy: true); copy.Setup(N);
+        each = new QueryEach(Arity); each.Setup(N);
         arch = new ArchWorld(); arch.Populate(N, true);
         friflo = new FrifloWorld(); friflo.Populate(N, true);
     }
 
-    [GlobalCleanup] public void Cleanup() { query.Cleanup(); copy.Cleanup(); arch.Dispose(); friflo.Dispose(); }
+    [GlobalCleanup] public void Cleanup() { query.Cleanup(); copy.Cleanup(); each.Cleanup(); arch.Dispose(); friflo.Dispose(); }
 
     [Benchmark(Baseline = true)] public double Noru_CopyQuery() => copy.Run();
     [Benchmark] public double Noru_Query() => query.Run();
+    [Benchmark] public double Noru_Each() => each.Run();
     [Benchmark] public double Arch_InlineQuery_Ref() => arch.QuerySum(Arity);
     [Benchmark] public double Friflo_Chunks_Ref() => friflo.QuerySum(Arity);
 }

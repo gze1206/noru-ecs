@@ -76,8 +76,11 @@ public ref struct EachEnumerator<T1> where T1 : struct
         var w = world;
         if (w == null) return false;
         if (w.StructureVersion != version) World.ThrowStructureChanged(w);
+        var p1 = present1!;
+        var ex = excluded;
+        int last = end;
         int i = index;
-        while (++i < end)
+        while (++i < last)
         {
             int page = i >> ComponentStore<T1>.PageShift;
             if (page != loadedPage)
@@ -91,7 +94,7 @@ public ref struct EachEnumerator<T1> where T1 : struct
                     continue;
                 }
             }
-            if (present1![i] && (excluded == null || !excluded[i]))
+            if (p1[i] && (ex == null || !ex[i]))
             {
                 index = i;
                 return true;
@@ -191,8 +194,11 @@ public ref struct EachChunkEnumerator<T1> where T1 : struct
         var w = world;
         if (w == null) return false;
         if (w.StructureVersion != version) World.ThrowStructureChanged(w);
+        var p1 = present1!;
+        var ex = excluded;
+        int last = end;
         int i = next;
-        while (i < end)
+        while (i < last)
         {
             int page = i >> ComponentStore<T1>.PageShift;
             if (page != loadedPage)
@@ -207,11 +213,11 @@ public ref struct EachChunkEnumerator<T1> where T1 : struct
                 }
             }
             // 구간은 페이지를 넘지 않는다(페이지마다 따로 할당된 배열이라 Span 하나로 이을 수 없다).
-            int stop = Math.Min((page + 1) << ComponentStore<T1>.PageShift, end);
-            while (i < stop && !(present1![i] && (excluded == null || !excluded[i]))) i++;
+            int stop = Math.Min((page + 1) << ComponentStore<T1>.PageShift, last);
+            while (i < stop && !(p1[i] && (ex == null || !ex[i]))) i++;
             if (i == stop) continue;
             int start = i;
-            while (i < stop && present1![i] && (excluded == null || !excluded[i])) i++;
+            while (i < stop && p1[i] && (ex == null || !ex[i])) i++;
             runStart = start;
             runLength = i - start;
             next = i;
@@ -335,8 +341,12 @@ public ref struct EachEnumerator<T1, T2> where T1 : struct where T2 : struct
         var w = world;
         if (w == null) return false;
         if (w.StructureVersion != version) World.ThrowStructureChanged(w);
+        var p1 = present1!;
+        var p2 = present2!;
+        var ex = excluded;
+        int last = end;
         int i = index;
-        while (++i < end)
+        while (++i < last)
         {
             int page = i >> ComponentStore<T1>.PageShift;
             if (page != loadedPage)
@@ -351,7 +361,7 @@ public ref struct EachEnumerator<T1, T2> where T1 : struct where T2 : struct
                     continue;
                 }
             }
-            if (present1![i] && present2![i] && (excluded == null || !excluded[i]))
+            if (p1[i] && p2[i] && (ex == null || !ex[i]))
             {
                 index = i;
                 return true;
@@ -463,8 +473,12 @@ public ref struct EachChunkEnumerator<T1, T2> where T1 : struct where T2 : struc
         var w = world;
         if (w == null) return false;
         if (w.StructureVersion != version) World.ThrowStructureChanged(w);
+        var p1 = present1!;
+        var p2 = present2!;
+        var ex = excluded;
+        int last = end;
         int i = next;
-        while (i < end)
+        while (i < last)
         {
             int page = i >> ComponentStore<T1>.PageShift;
             if (page != loadedPage)
@@ -480,11 +494,11 @@ public ref struct EachChunkEnumerator<T1, T2> where T1 : struct where T2 : struc
                 }
             }
             // 구간은 페이지를 넘지 않는다(페이지마다 따로 할당된 배열이라 Span 하나로 이을 수 없다).
-            int stop = Math.Min((page + 1) << ComponentStore<T1>.PageShift, end);
-            while (i < stop && !(present1![i] && present2![i] && (excluded == null || !excluded[i]))) i++;
+            int stop = Math.Min((page + 1) << ComponentStore<T1>.PageShift, last);
+            while (i < stop && !(p1[i] && p2[i] && (ex == null || !ex[i]))) i++;
             if (i == stop) continue;
             int start = i;
-            while (i < stop && present1![i] && present2![i] && (excluded == null || !excluded[i])) i++;
+            while (i < stop && p1[i] && p2[i] && (ex == null || !ex[i])) i++;
             runStart = start;
             runLength = i - start;
             next = i;
@@ -619,8 +633,13 @@ public ref struct EachEnumerator<T1, T2, T3> where T1 : struct where T2 : struct
         var w = world;
         if (w == null) return false;
         if (w.StructureVersion != version) World.ThrowStructureChanged(w);
+        var p1 = present1!;
+        var p2 = present2!;
+        var p3 = present3!;
+        var ex = excluded;
+        int last = end;
         int i = index;
-        while (++i < end)
+        while (++i < last)
         {
             int page = i >> ComponentStore<T1>.PageShift;
             if (page != loadedPage)
@@ -636,7 +655,7 @@ public ref struct EachEnumerator<T1, T2, T3> where T1 : struct where T2 : struct
                     continue;
                 }
             }
-            if (present1![i] && present2![i] && present3![i] && (excluded == null || !excluded[i]))
+            if (p1[i] && p2[i] && p3[i] && (ex == null || !ex[i]))
             {
                 index = i;
                 return true;
@@ -760,8 +779,13 @@ public ref struct EachChunkEnumerator<T1, T2, T3> where T1 : struct where T2 : s
         var w = world;
         if (w == null) return false;
         if (w.StructureVersion != version) World.ThrowStructureChanged(w);
+        var p1 = present1!;
+        var p2 = present2!;
+        var p3 = present3!;
+        var ex = excluded;
+        int last = end;
         int i = next;
-        while (i < end)
+        while (i < last)
         {
             int page = i >> ComponentStore<T1>.PageShift;
             if (page != loadedPage)
@@ -778,11 +802,11 @@ public ref struct EachChunkEnumerator<T1, T2, T3> where T1 : struct where T2 : s
                 }
             }
             // 구간은 페이지를 넘지 않는다(페이지마다 따로 할당된 배열이라 Span 하나로 이을 수 없다).
-            int stop = Math.Min((page + 1) << ComponentStore<T1>.PageShift, end);
-            while (i < stop && !(present1![i] && present2![i] && present3![i] && (excluded == null || !excluded[i]))) i++;
+            int stop = Math.Min((page + 1) << ComponentStore<T1>.PageShift, last);
+            while (i < stop && !(p1[i] && p2[i] && p3[i] && (ex == null || !ex[i]))) i++;
             if (i == stop) continue;
             int start = i;
-            while (i < stop && present1![i] && present2![i] && present3![i] && (excluded == null || !excluded[i])) i++;
+            while (i < stop && p1[i] && p2[i] && p3[i] && (ex == null || !ex[i])) i++;
             runStart = start;
             runLength = i - start;
             next = i;
@@ -928,8 +952,14 @@ public ref struct EachEnumerator<T1, T2, T3, T4> where T1 : struct where T2 : st
         var w = world;
         if (w == null) return false;
         if (w.StructureVersion != version) World.ThrowStructureChanged(w);
+        var p1 = present1!;
+        var p2 = present2!;
+        var p3 = present3!;
+        var p4 = present4!;
+        var ex = excluded;
+        int last = end;
         int i = index;
-        while (++i < end)
+        while (++i < last)
         {
             int page = i >> ComponentStore<T1>.PageShift;
             if (page != loadedPage)
@@ -946,7 +976,7 @@ public ref struct EachEnumerator<T1, T2, T3, T4> where T1 : struct where T2 : st
                     continue;
                 }
             }
-            if (present1![i] && present2![i] && present3![i] && present4![i] && (excluded == null || !excluded[i]))
+            if (p1[i] && p2[i] && p3[i] && p4[i] && (ex == null || !ex[i]))
             {
                 index = i;
                 return true;
@@ -1082,8 +1112,14 @@ public ref struct EachChunkEnumerator<T1, T2, T3, T4> where T1 : struct where T2
         var w = world;
         if (w == null) return false;
         if (w.StructureVersion != version) World.ThrowStructureChanged(w);
+        var p1 = present1!;
+        var p2 = present2!;
+        var p3 = present3!;
+        var p4 = present4!;
+        var ex = excluded;
+        int last = end;
         int i = next;
-        while (i < end)
+        while (i < last)
         {
             int page = i >> ComponentStore<T1>.PageShift;
             if (page != loadedPage)
@@ -1101,11 +1137,11 @@ public ref struct EachChunkEnumerator<T1, T2, T3, T4> where T1 : struct where T2
                 }
             }
             // 구간은 페이지를 넘지 않는다(페이지마다 따로 할당된 배열이라 Span 하나로 이을 수 없다).
-            int stop = Math.Min((page + 1) << ComponentStore<T1>.PageShift, end);
-            while (i < stop && !(present1![i] && present2![i] && present3![i] && present4![i] && (excluded == null || !excluded[i]))) i++;
+            int stop = Math.Min((page + 1) << ComponentStore<T1>.PageShift, last);
+            while (i < stop && !(p1[i] && p2[i] && p3[i] && p4[i] && (ex == null || !ex[i]))) i++;
             if (i == stop) continue;
             int start = i;
-            while (i < stop && present1![i] && present2![i] && present3![i] && present4![i] && (excluded == null || !excluded[i])) i++;
+            while (i < stop && p1[i] && p2[i] && p3[i] && p4[i] && (ex == null || !ex[i])) i++;
             runStart = start;
             runLength = i - start;
             next = i;

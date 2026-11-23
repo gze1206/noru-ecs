@@ -79,13 +79,16 @@ public abstract class NoruScenario
         foreach (var chunk in World.Each<Position, Velocity, Faction>().Chunks())
         {
             var ps = chunk.Item1; ReadOnlySpan<Velocity> vs = chunk.Item2; ReadOnlySpan<Faction> fs = chunk.Item3;
+            // 구간 안 누적은 구간마다 지역 변수에 한다. 바깥 sum은 MoveNext 호출을 건너 살아 있어 JIT가 메모리에 두기 쉽다(측정: 34µs → 아래).
+            double local = 0;
             for (int i = 0; i < ps.Length; i++)
             {
                 ref var p = ref ps[i];
                 float s = fs[i].Id == 0 ? 0.5f : 1f;
                 p.X += vs[i].X * Dt * s; p.Y += vs[i].Y * Dt * s;
-                sum += p.X;
+                local += p.X;
             }
+            sum += local;
         }
         return sum;
     }
@@ -138,7 +141,8 @@ public sealed class MoveEach(MoveForm form) : NoruScenario
 
 /// <summary>
 /// 구간(chunk)이 짧게 쪼개지는 월드에서 같은 이동을 돈다(코디네이터 요청: A4 약점 확인).
-/// frag10/frag50 = 모든 엔티티가 위치·속도를 갖고 진영만 무작위 10%/50% 빠짐. holes10 = 무작위 10% 파괴 뒤 채우지 않음.
+/// frag10/frag50/frag90 = 모든 엔티티가 위치·속도를 갖고 진영만 무작위 10%/50%/90% 빠짐(세 컴포넌트를 모두 가진 비율 90%/50%/10%).
+/// runL(L=1,2,4,...) = 슬롯 L개마다 하나씩 진영을 뺀다(구간 길이를 정확히 L로 고정해 손익분기를 찾는다). holes10 = 무작위 10% 파괴 뒤 채우지 않음.
 /// churned = 1단계 churn(10% 파괴+생성)을 10회 돈 직후. 새 엔티티는 세 컴포넌트를 모두 받는다.
 /// </summary>
 public sealed class MoveShaped(string shape, MoveForm form) : NoruScenario
@@ -152,6 +156,12 @@ public sealed class MoveShaped(string shape, MoveForm form) : NoruScenario
         {
             case "frag10": foreach (var e in all) if (rng.Next(100) < 10) World.Remove<Faction>(e); break;
             case "frag50": foreach (var e in all) if (rng.Next(100) < 50) World.Remove<Faction>(e); break;
+            case "frag90": foreach (var e in all) if (rng.Next(100) < 90) World.Remove<Faction>(e); break;
+            case var r when r.StartsWith("run", StringComparison.Ordinal):
+                int runLength = int.Parse(r.Substring(3), System.Globalization.CultureInfo.InvariantCulture);
+                // 슬롯 순서대로 L개 유지, 1개 제외를 반복한다(Populate는 슬롯 0부터 차례로 배정한다).
+                for (int i = 0; i < all.Length; i++) if (i % (runLength + 1) == runLength) World.Remove<Faction>(all[i]);
+                break;
             case "holes10": foreach (var e in all) if (rng.Next(100) < 10) World.Destroy(e); break;
             case "churned":
                 var order = new Rng(11).Permutation(n);
@@ -170,12 +180,12 @@ public sealed class MoveShaped(string shape, MoveForm form) : NoruScenario
     }
     public override double Run() => Move(form);
 
-    /// <summary>현재 월드의 구간 수와 평균 구간 길이(보고용).</summary>
-    public (int Chunks, int Entities) ChunkStats()
+    /// <summary>현재 월드의 구간 길이 목록(보고용: 평균·중앙값).</summary>
+    public List<int> ChunkLengths()
     {
-        int chunks = 0, entities = 0;
-        foreach (var c in World.Each<Position, Velocity, Faction>().Chunks()) { chunks++; entities += c.Length; }
-        return (chunks, entities);
+        var lengths = new List<int>();
+        foreach (var c in World.Each<Position, Velocity, Faction>().Chunks()) lengths.Add(c.Length);
+        return lengths;
     }
 }
 
@@ -334,6 +344,9 @@ public sealed class QueryIterate(int arity, bool copy) : NoruScenario
 
 public static class NoruScenarios
 {
+    /// <summary>구간이 쪼개진 월드 모양(MoveShaped). 러너 매트릭스와 BenchmarkDotNet AccessForms가 같은 목록을 쓴다.</summary>
+    public static readonly string[] Shapes = { "frag10", "frag50", "frag90", "holes10", "churned", "run1", "run2", "run4", "run8", "run16", "run32", "run64" };
+
     /// <summary>WASM/AOT 러너가 도는 시나리오 목록. BenchmarkDotNet 쪽은 같은 클래스를 직접 쓴다.</summary>
     public static IEnumerable<NoruScenario> All()
     {
@@ -341,7 +354,7 @@ public static class NoruScenarios
         yield return new MoveQuery();
         foreach (var form in new[] { MoveForm.Each, MoveForm.Chunks, MoveForm.Visitor }) yield return new MoveEach(form);
         yield return new MoveProto(runs: false);
-        foreach (var shape in new[] { "frag10", "frag50", "holes10", "churned" })
+        foreach (var shape in Shapes)
             foreach (var form in new[] { MoveForm.CopyQuery, MoveForm.Each, MoveForm.Chunks, MoveForm.Visitor }) yield return new MoveShaped(shape, form);
         yield return new MoveSparse();
         yield return new MoveSparse(each: true);

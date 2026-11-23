@@ -4,13 +4,14 @@ namespace Noru.Ecs.Bench;
 
 /// <summary>
 /// 직접 순회 API 형태 비교(2단계). 같은 이동 1프레임을 형태별로 돈다. 월드 모양(Shape)은 dense(모든 엔티티가 세 컴포넌트),
-/// frag10/frag50(진영이 무작위 10%/50% 빠짐), holes10(무작위 10% 파괴), churned(10% churn 10회 직후)다.
+/// frag10/frag50/frag90(진영이 무작위 10%/50%/90% 빠짐), runL(구간 길이를 L로 고정), holes10(무작위 10% 파괴), churned(10% churn 10회 직후)다.
 /// Proto_Visitor는 공개 API가 아닌 방문자 프로토타입이다(내부 저장소 직접 접근). 페이지 청크(마스크) 프로토타입은 러너의 move/proto-chunk에 있다.
 /// </summary>
 public class AccessForms
 {
     [Params(10_000, 100_000)] public int N;
-    [Params("dense", "frag10", "frag50", "holes10", "churned")] public string Shape = "dense";
+    [ParamsSource(nameof(AllShapes))] public string Shape = "dense";
+    public static IEnumerable<string> AllShapes => new[] { "dense" }.Concat(NoruScenarios.Shapes);
     private NoruScenario copy = null!, each = null!, chunks = null!, visitor = null!;
 
     private NoruScenario Make(MoveForm form) => Shape == "dense" ? new MoveEach(form) : new MoveShaped(Shape, form);
