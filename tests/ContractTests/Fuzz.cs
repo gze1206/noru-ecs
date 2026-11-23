@@ -14,6 +14,9 @@ readonly record struct CD(int V) : IComp<CD> { public static int Slot => 3; publ
 /// <summary>
 /// World/CommandBuffer를 Dictionary 기반 참조 모델과 같은 무작위 연산열로 돌려 관측 결과를 비교한다.
 /// 슬롯 배정 순서는 계약이 아니므로 모델은 World가 돌려준 핸들을 받아 세대 규칙(첫 발급 1, 재사용 +1, maxGeneration 도달 시 은퇴)만 검증한다.
+/// 매 단계 저장 불변식(World.ValidateStorage: 슬롯 표와 아키타입 청크가 서로 맞는지)도 본다(난수를 쓰지 않아 기존 시퀀스는 그대로다).
+/// archetypeMode는 3단계 아키타입 이동용 변형이다. 청크를 아주 작게(1~10행) 만들어 청크 경계의 swap-remove를 자주 지나게 하고,
+/// World.Spawn·CommandBuffer.Spawn(타입 1~4개, 중복 포함) 단계를 더한다. 기존 시퀀스와 난수 흐름이 다르므로 다른 시드 범위로 돈다.
 /// </summary>
 sealed class DifferentialFuzz
 {
@@ -31,6 +34,7 @@ sealed class DifferentialFuzz
     readonly CommandBuffer otherBuffer;
     readonly PendingEntity otherToken;
     Guid worldId;
+    readonly bool archetypeMode;
 
     // 참조 모델
     readonly Dictionary<Entity, int?[]> alive = new();
@@ -44,19 +48,27 @@ sealed class DifferentialFuzz
     sealed record SetCmd(Entity? Target, int Pending, int Type, int Value) : Cmd;
     sealed record RemoveCmd(Entity? Target, int Pending, int Type) : Cmd;
     sealed record DestroyCmd(Entity? Target, int Pending) : Cmd;
+    sealed record SpawnCmd(int Pending, int[] Types, int[] Values) : Cmd;
     readonly List<Cmd> queued = new();
     readonly List<PendingEntity> currentTokens = new();
     readonly List<PendingEntity> staleTokens = new();
     readonly Dictionary<PendingEntity, Entity> lastResolved = new();
 
-    public DifferentialFuzz(int seed)
+    public DifferentialFuzz(int seed, bool archetypeMode = false)
     {
         rng = new Random(seed);
+        this.archetypeMode = archetypeMode;
         capacity = rng.Next(1, 7);
         maxGeneration = rng.Next(4) == 0 ? uint.MaxValue : (uint)rng.Next(1, 4);
         maxCapacity = rng.Next(3) == 0 ? capacity : capacity + rng.Next(1, 8);
         modelCapacity = capacity;
-        world = new World(capacity, maxGeneration, maxCapacity);
+        if (archetypeMode)
+        {
+            int chunkBytes = rng.Next(8, 80), firstRows = rng.Next(0, 3);
+            world = new World(capacity, maxGeneration, maxCapacity, chunkBytes, firstRows);
+            log.Add($"chunkBytes:{chunkBytes} firstChunkRows:{firstRows}");
+        }
+        else world = new World(capacity, maxGeneration, maxCapacity);
         foreign = new World(2);
         foreignEntity = foreign.Create();
         foreign.Set(foreignEntity, new CA(-1));
@@ -107,7 +119,7 @@ sealed class DifferentialFuzz
 
     void Step()
     {
-        int op = rng.Next(108);
+        int op = rng.Next(archetypeMode ? 124 : 108);
         int type = rng.Next(Types);
         int value = rng.Next(1000);
         switch (op)
@@ -124,7 +136,9 @@ sealed class DifferentialFuzz
             case < 78: { log.Add("buffer.Clear()"); buffer.Clear(); ModelClear(); break; }
             case < 90: DoFlush(); break;
             case < 100: DoResolve(); break;
-            default: DoEvents(value); break;
+            case < 108: DoEvents(value); break;
+            case < 116: DoSpawn(buffered: false); break;
+            default: DoSpawn(buffered: true); break;
         }
     }
 
@@ -350,6 +364,13 @@ sealed class DifferentialFuzz
                     ModelCreate(created[c.Pending]!.Value, "Flush Create");
                     applied++;
                     break;
+                case SpawnCmd sp:
+                    if (FreeSlots == 0) { modelThrows = true; Expect(created[sp.Pending] == null, "unflushed spawn resolved"); goto done; }
+                    Expect(created[sp.Pending] is Entity, "spawned token resolves");
+                    ModelCreate(created[sp.Pending]!.Value, "Flush Spawn");
+                    for (int k = 0; k < sp.Types.Length; k++) alive[created[sp.Pending]!.Value][sp.Types[k]] = sp.Values[k];
+                    applied++;
+                    break;
                 case SetCmd s:
                     if (alive.TryGetValue(Target(s.Target, s.Pending), out var values)) { values[s.Type] = s.Value; applied++; } else skipped++;
                     break;
@@ -385,6 +406,8 @@ sealed class DifferentialFuzz
 
     void CheckInvariants()
     {
+        var storage = world.ValidateStorage();
+        Expect(storage == null, "storage invariant: " + storage);
         Expect(world.Count == alive.Count, $"Count {world.Count} expected {alive.Count}");
         Expect(world.Capacity == modelCapacity, $"Capacity {world.Capacity} expected {modelCapacity}");
         foreach (var e in issued.Append(default).Append(foreignEntity))
@@ -488,6 +511,79 @@ sealed class DifferentialFuzz
         public void Run<T>() where T : unmanaged, IComp<T> => F.buffer.Remove<T>(P);
     }
 
+    // 선언형 생성: 타입 1~4개(중복 허용)와 값을 골라 World.Spawn 또는 CommandBuffer.Spawn을 부른다. 모델은 Create 뒤 Set을 차례로 한 것과 같다.
+    void DoSpawn(bool buffered)
+    {
+        int arity = rng.Next(1, 5);
+        var types = new int[arity];
+        var values = new int[arity];
+        for (int k = 0; k < arity; k++) { types[k] = rng.Next(Types); values[k] = rng.Next(1000); }
+        log.Add($"{(buffered ? "buffer." : "")}Spawn<{string.Join(",", types)}>({string.Join(",", values)})");
+        Dispatch(types[0], new Spawn1(this, types, values, buffered));
+    }
+
+    void SpawnDone(int[] types, int[] values, bool buffered, Func<Entity> spawn, Func<PendingEntity> queue)
+    {
+        if (buffered)
+        {
+            var token = queue();
+            Expect(token.Index == currentTokens.Count, "spawn token index");
+            queued.Add(new SpawnCmd(token.Index, types, values));
+            currentTokens.Add(token);
+            return;
+        }
+        if (FreeSlots == 0)
+        {
+            int before = world.Count;
+            ExpectThrows<InvalidOperationException>(() => spawn(), "Spawn at capacity");
+            Expect(world.Count == before, "failed Spawn changed count");
+            return;
+        }
+        var e = spawn();
+        ModelCreate(e, "Spawn");
+        for (int k = 0; k < types.Length; k++) alive[e][types[k]] = values[k];
+    }
+
+    readonly record struct Spawn1(DifferentialFuzz F, int[] Types, int[] Values, bool Buffered) : ITypedOp
+    {
+        public void Run<T1>() where T1 : unmanaged, IComp<T1>
+        {
+            if (Types.Length > 1) { F.Dispatch(Types[1], new Spawn2<T1>(F, Types, Values, Buffered)); return; }
+            var (f, v) = (F, Values);
+            F.SpawnDone(Types, Values, Buffered, () => f.world.Spawn(T1.Make(v[0])), () => f.buffer.Spawn(T1.Make(v[0])));
+        }
+    }
+    readonly record struct Spawn2<T1>(DifferentialFuzz F, int[] Types, int[] Values, bool Buffered) : ITypedOp where T1 : unmanaged, IComp<T1>
+    {
+        public void Run<T2>() where T2 : unmanaged, IComp<T2>
+        {
+            if (Types.Length > 2) { F.Dispatch(Types[2], new Spawn3<T1, T2>(F, Types, Values, Buffered)); return; }
+            var (f, v) = (F, Values);
+            F.SpawnDone(Types, Values, Buffered, () => f.world.Spawn(T1.Make(v[0]), T2.Make(v[1])), () => f.buffer.Spawn(T1.Make(v[0]), T2.Make(v[1])));
+        }
+    }
+    readonly record struct Spawn3<T1, T2>(DifferentialFuzz F, int[] Types, int[] Values, bool Buffered) : ITypedOp
+        where T1 : unmanaged, IComp<T1> where T2 : unmanaged, IComp<T2>
+    {
+        public void Run<T3>() where T3 : unmanaged, IComp<T3>
+        {
+            if (Types.Length > 3) { F.Dispatch(Types[3], new Spawn4<T1, T2, T3>(F, Types, Values, Buffered)); return; }
+            var (f, v) = (F, Values);
+            F.SpawnDone(Types, Values, Buffered, () => f.world.Spawn(T1.Make(v[0]), T2.Make(v[1]), T3.Make(v[2])),
+                () => f.buffer.Spawn(T1.Make(v[0]), T2.Make(v[1]), T3.Make(v[2])));
+        }
+    }
+    readonly record struct Spawn4<T1, T2, T3>(DifferentialFuzz F, int[] Types, int[] Values, bool Buffered) : ITypedOp
+        where T1 : unmanaged, IComp<T1> where T2 : unmanaged, IComp<T2> where T3 : unmanaged, IComp<T3>
+    {
+        public void Run<T4>() where T4 : unmanaged, IComp<T4>
+        {
+            var (f, v) = (F, Values);
+            F.SpawnDone(Types, Values, Buffered, () => f.world.Spawn(T1.Make(v[0]), T2.Make(v[1]), T3.Make(v[2]), T4.Make(v[3])),
+                () => f.buffer.Spawn(T1.Make(v[0]), T2.Make(v[1]), T3.Make(v[2]), T4.Make(v[3])));
+        }
+    }
+
     void Expect(bool condition, string what)
     {
         if (!condition) throw new FuzzFailure(what);
@@ -500,11 +596,11 @@ sealed class DifferentialFuzz
         throw new FuzzFailure($"{what}: expected {typeof(TEx).Name}");
     }
 
-    public static void RunMany(int firstSeed, int sequences, int steps)
+    public static void RunMany(int firstSeed, int sequences, int steps, bool archetypeMode = false)
     {
         for (int seed = firstSeed; seed < firstSeed + sequences; seed++)
         {
-            var fuzz = new DifferentialFuzz(seed);
+            var fuzz = new DifferentialFuzz(seed, archetypeMode);
             try { fuzz.Run(steps); }
             catch (Exception ex)
             {

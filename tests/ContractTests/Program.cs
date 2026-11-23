@@ -770,9 +770,16 @@ var tests = new (string, Action)[] {
         var clock=System.Diagnostics.Stopwatch.StartNew();
         DifferentialFuzz.RunMany(firstSeed:1, sequences:4000, steps:80);
         Console.WriteLine($"  fuzz 4000 sequences x 80 steps in {clock.ElapsedMilliseconds} ms");
+    }),
+    ("differential-fuzz-archetype",() =>
+    {
+        // 3단계: 작은 청크(1~10행)와 Spawn·버퍼 Spawn을 섞은 변형. 기존 시퀀스와 겹치지 않게 다른 시드 범위를 쓴다.
+        var clock=System.Diagnostics.Stopwatch.StartNew();
+        DifferentialFuzz.RunMany(firstSeed:1_000_001, sequences:4000, steps:120, archetypeMode:true);
+        Console.WriteLine($"  archetype fuzz 4000 sequences x 120 steps in {clock.ElapsedMilliseconds} ms");
     })
 };
-tests = tests.Concat(EachTests.All()).ToArray();
+tests = tests.Concat(EachTests.All()).Concat(ArchetypeTests.All()).ToArray();
 int failed = 0;
 foreach (var (name, test) in tests) { try { test(); Console.WriteLine($"PASS {name}"); } catch (Exception ex) { failed++; Console.WriteLine($"FAIL {name}: {ex.Message}"); } }
 Console.WriteLine($"{tests.Length - failed} passed; {failed} failed");
