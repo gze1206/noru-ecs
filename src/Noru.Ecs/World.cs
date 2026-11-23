@@ -380,6 +380,40 @@ public sealed class World : IDisposable
         return count;
     }
 
+    /// <summary>
+    /// T를 가진 엔티티를 할당 없이 직접 순회하는 query. foreach로 엔티티 하나씩 돌거나(Current.Item1이 ref) Chunks()로 정렬된 Span 구간을 돈다.
+    /// 결과 집합은 Query&lt;T&gt;와 같다. 순회 중 구조 변경(Create, Destroy, 새 컴포넌트 Set, Remove, CommandBuffer.Flush, Dispose)은
+    /// 다음 단계에서 InvalidOperationException(폐기면 ObjectDisposedException)이다. 지연 변경은 CommandBuffer에 기록하고 순회 뒤 Flush한다.
+    /// 이미 있는 컴포넌트를 Set으로 덮어쓰거나 ref로 고치는 것은 구조 변경이 아니다.
+    /// </summary>
+    public EachQuery<T> Each<T>() where T : struct { EnsureUsable(); return new(this, ExcludeNone); }
+
+    /// <summary>두 컴포넌트를 모두 가진 엔티티의 직접 순회. 규칙은 Each&lt;T&gt;와 같고 결과 집합은 Query&lt;T1,T2&gt;와 같다.</summary>
+    public EachQuery<T1, T2> Each<T1, T2>() where T1 : struct where T2 : struct { EnsureUsable(); return new(this, ExcludeNone); }
+
+    /// <summary>세 컴포넌트를 모두 가진 엔티티의 직접 순회. 규칙은 Each&lt;T&gt;와 같고 결과 집합은 Query&lt;T1,T2,T3&gt;와 같다.</summary>
+    public EachQuery<T1, T2, T3> Each<T1, T2, T3>() where T1 : struct where T2 : struct where T3 : struct { EnsureUsable(); return new(this, ExcludeNone); }
+
+    /// <summary>네 컴포넌트를 모두 가진 엔티티의 직접 순회. 규칙은 Each&lt;T&gt;와 같고 결과 집합은 Query&lt;T1,T2,T3,T4&gt;와 같다.</summary>
+    public EachQuery<T1, T2, T3, T4> Each<T1, T2, T3, T4>() where T1 : struct where T2 : struct where T3 : struct where T4 : struct
+    { EnsureUsable(); return new(this, ExcludeNone); }
+
+    /// <summary>T를 가졌고 TExclude는 없는 엔티티의 직접 순회. 결과 집합은 QueryWithout&lt;T,TExclude&gt;와 같다(같은 타입이면 비어 있다).</summary>
+    public EachQuery<T> EachWithout<T, TExclude>() where T : struct where TExclude : struct
+    {
+        EnsureUsable();
+        int exclude = ComponentId<TExclude>.Value;
+        return new(this, exclude == ComponentId<T>.Value ? ExcludeAll : exclude);
+    }
+
+    /// <summary>T1과 T2를 가졌고 TExclude는 없는 엔티티의 직접 순회. 결과 집합은 QueryWithout&lt;T1,T2,TExclude&gt;와 같다.</summary>
+    public EachQuery<T1, T2> EachWithout<T1, T2, TExclude>() where T1 : struct where T2 : struct where TExclude : struct
+    {
+        EnsureUsable();
+        int exclude = ComponentId<TExclude>.Value;
+        return new(this, exclude == ComponentId<T1>.Value || exclude == ComponentId<T2>.Value ? ExcludeAll : exclude);
+    }
+
     /// <summary>타입당 하나인 월드 리소스를 추가 또는 교체한다. 키는 정확한 T이며 상속·인터페이스로 찾지 않는다. null이면 ArgumentNullException.</summary>
     public void SetResource<T>(T value) where T : notnull
     {
@@ -514,6 +548,21 @@ public sealed class World : IDisposable
         storeById[index] = store;
         storeList.Add(store);
         return store;
+    }
+
+    internal const int ExcludeNone = -1;
+    internal const int ExcludeAll = -2;
+    internal int SlotCount => alive.Length;
+
+    /// <summary>번호 componentId 저장소의 존재 배열. 제외 없음(음수) 또는 이 월드에 없는 타입이면 null.</summary>
+    internal bool[]? PresentOf(int componentId) =>
+        (uint)componentId < (uint)storeById.Length ? storeById[componentId]?.PresentMask : null;
+
+    [System.Diagnostics.CodeAnalysis.DoesNotReturn]
+    internal static void ThrowStructureChanged(World world)
+    {
+        world.EnsureUsable();
+        throw new InvalidOperationException("World structure changed during Each iteration (Create, Destroy, adding Set, Remove, or Flush). Record changes in a CommandBuffer and flush after the loop.");
     }
 
     internal int StructureVersion => structureVersion;

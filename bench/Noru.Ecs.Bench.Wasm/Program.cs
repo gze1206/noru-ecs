@@ -49,15 +49,28 @@ public static partial class BenchApi
     /// <summary>같은 관리 배열을 MemoryView로 돌려준다. JS는 view에서 slice()로 Float64Array 사본을 만든다.</summary>
     [JSExport] [return: JSMarshalAs<JSType.MemoryView>] public static ArraySegment<double> RenderReadView() => new(Current.Packed);
     [JSExport] public static void RenderDispose() { render?.Dispose(); render = null; }
+
+    // 2단계 추가 경로. 시뮬레이션·packing을 직접 순회(World.Each)로 하고, JS 전달을 복사 없는 방식으로도 잰다.
+    [JSExport] public static double RenderStepEach() => Current.StepEach();
+    [JSExport] public static void RenderPackEach() => Current.PackEach(Current.Packed);
+    /// <summary>POH(GC.AllocateArray pinned)에 둔 배열에 packing한다. 주소가 고정이라 JS가 힙 뷰로 바로 읽는다(배열 반환·복사 없음).</summary>
+    [JSExport] public static void RenderPackPinned() => Current.PackEach(Current.Pinned);
+    /// <summary>고정 배열의 WASM 선형 메모리 주소(바이트). 배열 수명 동안 바뀌지 않는다.</summary>
+    [JSExport] public static int RenderPinnedAddress() => Current.PinnedAddress;
+    /// <summary>packing 없이 Position 값 페이지를 페이지마다 JS에 주소로 넘겨 그대로 그린다(페이지 수만큼 JSImport 호출).</summary>
+    [JSExport] public static int RenderDrawPages() => Current.DrawPages();
+    [JSImport("paintPage", "main.js")] internal static partial void PaintPage(int positions, int present, int count);
     private static RenderSim Current => render ?? throw new InvalidOperationException("Call RenderReset first");
 }
 
 /// <summary>렌더 경로용 이동 시뮬레이션. 엔티티 N개(위치·속도·진영), [-1,1] 상자 안에서 반사한다.</summary>
+[SupportedOSPlatform("browser")]
 public sealed class RenderSim : IDisposable
 {
     private readonly World world;
     private Entity[] scratch;
     private readonly double[] packed;
+    private readonly double[] pinned;
 
     public RenderSim(int n)
     {
@@ -72,6 +85,68 @@ public sealed class RenderSim : IDisposable
         }
         scratch = new Entity[world.Capacity];
         packed = new double[n * 2];
+        // double은 참조를 담지 않아 POH에 둘 수 있다. pinned 배열은 GC가 옮기지 않으므로 주소를 JS에 넘겨 둬도 된다.
+        pinned = GC.AllocateArray<double>(n * 2, pinned: true);
+    }
+
+    public double[] Pinned => pinned;
+
+    public unsafe int PinnedAddress
+    {
+        get
+        {
+            // 안전성: pinned는 POH 배열이라 fixed 블록 밖에서도 주소가 바뀌지 않는다. 32비트 WASM 주소라 int에 들어간다.
+            fixed (double* p = pinned) return (int)(nint)p;
+        }
+    }
+
+    public double StepEach()
+    {
+        const float dt = 1f / 60f;
+        double sum = 0;
+        foreach (var row in world.Each<Position, Velocity, Faction>())
+        {
+            ref var p = ref row.Item1;
+            ref var v = ref row.Item2;
+            float s = row.Item3.Id == 0 ? 0.5f : 1f;
+            p.X += v.X * dt * s; p.Y += v.Y * dt * s;
+            if (p.X > 1) { p.X = 2 - p.X; v.X = -v.X; } else if (p.X < -1) { p.X = -2 - p.X; v.X = -v.X; }
+            if (p.Y > 1) { p.Y = 2 - p.Y; v.Y = -v.Y; } else if (p.Y < -1) { p.Y = -2 - p.Y; v.Y = -v.Y; }
+            sum += p.X;
+        }
+        return sum;
+    }
+
+    public void PackEach(double[] target)
+    {
+        int i = 0;
+        foreach (var row in world.Each<Position>())
+        {
+            if (i * 2 + 1 >= target.Length) break;
+            ref readonly var p = ref row.Item1;
+            target[i * 2] = p.X; target[i * 2 + 1] = p.Y;
+            i++;
+        }
+    }
+
+    // 내부 저장소를 직접 읽는 프로토타입(InternalsVisibleTo). 공개 API가 아니다.
+    public unsafe int DrawPages()
+    {
+        var store = world.StoreOf<Position>();
+        if (store == null) return 0;
+        int end = world.SlotCount, calls = 0;
+        for (int page = 0, start = 0; start < end; page++, start += ComponentStore<Position>.PageSize)
+        {
+            var values = store.Pages[page];
+            if (values == null) continue;
+            int count = Math.Min(ComponentStore<Position>.PageSize, end - start);
+            // 안전성: fixed가 동기 JS 호출 동안 페이지와 존재 배열을 고정한다. JS는 그 호출 안에서만 주소를 읽는다.
+            fixed (Position* pos = values)
+            fixed (bool* present = &store.Present[start])
+                BenchApi.PaintPage((int)(nint)pos, (int)(nint)present, count);
+            calls++;
+        }
+        return calls;
     }
 
     public double Step()

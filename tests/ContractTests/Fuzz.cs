@@ -222,6 +222,7 @@ sealed class DifferentialFuzz
             _ => v => true,
         };
         var expected = alive.Where(p => match(p.Value)).Select(p => p.Key).OrderBy(e => e.Index).ToArray();
+        CheckEach(kind, expected);
         if (kind is < 3 or 6 or 8 or 10 or 12)
         {
             Entity[] actual = kind switch
@@ -244,6 +245,44 @@ sealed class DifferentialFuzz
         int written = Math.Min(count, length);
         Expect(span.Take(written).SequenceEqual(expected.Take(written)), "CopyQuery prefix");
         Expect(span.Skip(written).All(e => e == sentinel), "CopyQuery left tail untouched");
+    }
+
+    // 직접 순회(Each 열거자·구간)도 같은 조건의 모델 결과와 같은 집합·값을 내는지 본다. 난수를 쓰지 않아 기존 시퀀스는 그대로다.
+    void CheckEach(int kind, Entity[] expected)
+    {
+        var rows = new List<(Entity, int)>();
+        var visited = new List<(Entity, int)>();
+        switch (kind)
+        {
+            case 0 or 3:
+                foreach (var r in world.Each<CA>()) rows.Add((r.Entity, r.Item1.V));
+                foreach (var c in world.Each<CA>().Chunks()) for (int i = 0; i < c.Length; i++) visited.Add((c.EntityAt(i), c.Item1[i].V));
+                break;
+            case 1 or 4:
+                foreach (var r in world.Each<CA, CB>()) rows.Add((r.Entity, r.Item1.V));
+                foreach (var c in world.Each<CA, CB>().Chunks()) for (int i = 0; i < c.Length; i++) visited.Add((c.EntityAt(i), c.Item1[i].V));
+                break;
+            case 2 or 5:
+                foreach (var r in world.Each<CA, CB, CC>()) rows.Add((r.Entity, r.Item1.V));
+                foreach (var c in world.Each<CA, CB, CC>().Chunks()) for (int i = 0; i < c.Length; i++) visited.Add((c.EntityAt(i), c.Item1[i].V));
+                break;
+            case 6 or 7:
+                foreach (var r in world.EachWithout<CA, CB>()) rows.Add((r.Entity, r.Item1.V));
+                foreach (var c in world.EachWithout<CA, CB>().Chunks()) for (int i = 0; i < c.Length; i++) visited.Add((c.EntityAt(i), c.Item1[i].V));
+                break;
+            case 10 or 11:
+                foreach (var r in world.Each<CA, CB, CC, CD>()) rows.Add((r.Entity, r.Item1.V));
+                foreach (var c in world.Each<CA, CB, CC, CD>().Chunks()) for (int i = 0; i < c.Length; i++) visited.Add((c.EntityAt(i), c.Item1[i].V));
+                break;
+            case 12 or 13:
+                foreach (var r in world.EachWithout<CA, CB, CC>()) rows.Add((r.Entity, r.Item1.V));
+                foreach (var c in world.EachWithout<CA, CB, CC>().Chunks()) for (int i = 0; i < c.Length; i++) visited.Add((c.EntityAt(i), c.Item1[i].V));
+                break;
+            default: return;
+        }
+        var want = expected.Select(e => (e, alive[e][0]!.Value)).OrderBy(x => x.e.Index).ToArray();
+        Expect(rows.OrderBy(x => x.Item1.Index).SequenceEqual(want), "Each enumerator result");
+        Expect(visited.OrderBy(x => x.Item1.Index).SequenceEqual(want), "Each chunk result");
     }
 
     void DoQueueEntity(int type, int value)

@@ -63,12 +63,13 @@ public static class ScenarioRunner
     /// <summary>nearest-rank: 정렬 후 ceil(n*p)번째.</summary>
     public static double Rank(double[] sorted, double p) => sorted[Math.Max(0, (int)Math.Ceiling(sorted.Length * p) - 1)];
 
-    /// <summary>러너 기본 매트릭스: 일반 시나리오는 N=1k/10k/100k, sparse는 N=10k(용량 100k)만.</summary>
+    /// <summary>러너 기본 매트릭스: 일반 시나리오는 N=1k/10k/100k, sparse는 N=10k(용량 100k)만, 구간이 쪼개진 월드(move-*)는 10k/100k.</summary>
     public static IEnumerable<(string Scenario, int N)> DefaultMatrix()
     {
         foreach (var s in NoruScenarios.All())
         {
             if (s.Name.StartsWith("move/sparse", StringComparison.Ordinal)) { yield return (s.Name, 10_000); continue; }
+            if (s.Name.StartsWith("move-", StringComparison.Ordinal)) { yield return (s.Name, 10_000); yield return (s.Name, 100_000); continue; }
             foreach (int n in new[] { 1_000, 10_000, 100_000 }) yield return (s.Name, n);
         }
     }

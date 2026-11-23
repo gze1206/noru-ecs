@@ -94,6 +94,9 @@ try {
           const runtimeInfo = await page.evaluate(() => (window as any).noruBench.runtimeInfo());
           let matrix: string[] = await page.evaluate(() => (window as any).noruBench.matrix());
           if (quick) matrix = matrix.filter(m => m.endsWith('|1000'));
+          // BENCH_FILTER: 시나리오 이름 정규식(일부만 잴 때). BENCH_N: 쉼표로 나눈 N 목록.
+          if (process.env.BENCH_FILTER) { const re = new RegExp(process.env.BENCH_FILTER); matrix = matrix.filter(m => re.test(m.split('|')[0])); }
+          if (process.env.BENCH_N) { const ns = process.env.BENCH_N.split(','); matrix = matrix.filter(m => ns.includes(m.split('|')[1])); }
           // 프로세스 첫 측정 보정(네이티브 러너와 같게): 한 번 돌리고 버린다.
           await page.evaluate(() => (window as any).noruBench.runScenario('move/copyquery', 10000, { minWarmupMs: 1000 }));
           const scenarios: any[] = [];
@@ -104,11 +107,15 @@ try {
             console.log(`${name.padEnd(24)} ${String(n).padStart(7)} mean ${r.meanMs.toFixed(4)} p50 ${r.p50Ms.toFixed(4)} p95 ${r.p95Ms.toFixed(4)} alloc ${r.allocBytesPerOp.toFixed(0)}`);
           }
           const renders: any[] = [];
+          // [transfer, step]: 기존 두 경로 + 2단계 경로(직접 순회 Each, POH 고정 배열 힙 뷰, 값 페이지 직접 전달).
+          const modes = process.env.BENCH_RENDER_BASE === '1' ? [['copy', 'copyquery'], ['view', 'copyquery']]
+            : [['copy', 'copyquery'], ['view', 'copyquery'], ['copy', 'each'], ['view', 'each'], ['pinned', 'each'], ['pages', 'each']];
           for (const n of quick ? [1000] : [1000, 10000, 100000]) {
-            for (const transfer of ['copy', 'view']) {
-              const r = await page.evaluate(([n, t]) => (window as any).noruBench.render(n, 120, 30, t), [n, transfer] as const);
+            if (process.env.BENCH_SKIP_RENDER === '1') break;
+            for (const [transfer, step] of modes) {
+              const r = await page.evaluate(([n, t, st]) => (window as any).noruBench.render(n, 120, 30, t, st), [n, transfer, step] as const);
               renders.push(r);
-              console.log(`render ${n} ${transfer}: sim p50 ${r.simMs.p50.toFixed(3)} pack p50 ${r.packMs.p50.toFixed(3)} transfer p50 ${r.transferMs.p50.toFixed(3)} render p50 ${r.renderMs.p50.toFixed(3)}`);
+              console.log(`render ${n} ${transfer}/${r.step ?? step}: sim p50 ${r.simMs.p50.toFixed(3)} pack p50 ${r.packMs.p50.toFixed(3)} transfer p50 ${r.transferMs.p50.toFixed(3)} render p50 ${r.renderMs.p50.toFixed(3)}`);
             }
           }
           await page.screenshot({ path: join(outRoot, `${variant}.png`) });

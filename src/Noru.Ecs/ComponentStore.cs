@@ -16,7 +16,7 @@ internal static class ComponentId<T> where T : struct
     internal static readonly int Value = ComponentRegistry.Register();
 }
 
-internal interface IStore { bool Remove(int index); void Grow(int capacity); }
+internal interface IStore { bool[] PresentMask { get; } bool Remove(int index); void Grow(int capacity); }
 
 // 값은 PageSize 크기 페이지에 둔다. 페이지는 처음 쓸 때 할당하고 성장해도 옮기지 않아 Get의 ref가 성장 뒤에도 유효하다.
 // Present는 슬롯 수 길이의 평범한 배열이며 성장 때 새로 만든다(외부에 ref로 노출하지 않는다).
@@ -35,6 +35,8 @@ internal sealed class ComponentStore<T> : IStore where T : struct
         Present = new bool[capacity];
         Pages = new T[]?[PageCount(capacity)];
     }
+
+    public bool[] PresentMask => Present;
 
     internal static int PageCount(int capacity) => (capacity + PageSize - 1) >> PageShift;
 

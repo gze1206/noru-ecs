@@ -766,6 +766,7 @@ var tests = new (string, Action)[] {
         Console.WriteLine($"  fuzz 4000 sequences x 80 steps in {clock.ElapsedMilliseconds} ms");
     })
 };
+tests = tests.Concat(EachTests.All()).ToArray();
 int failed = 0;
 foreach (var (name, test) in tests) { try { test(); Console.WriteLine($"PASS {name}"); } catch (Exception ex) { failed++; Console.WriteLine($"FAIL {name}: {ex.Message}"); } }
 Console.WriteLine($"{tests.Length - failed} passed; {failed} failed");

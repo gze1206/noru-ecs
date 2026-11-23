@@ -11,6 +11,86 @@ sealed class Noru.Ecs.CommandBuffer : IDisposable
   Void Set<T>(Entity entity, in T value) where T : struct
   Void Set<T>(PendingEntity entity, in T value) where T : struct
   property Int32 Count { get; }
+struct Noru.Ecs.EachChunkEnumerator`1
+  Boolean MoveNext()
+  EachChunkEnumerator<T1> GetEnumerator()
+  property EachChunk<T1> Current { get; }
+struct Noru.Ecs.EachChunkEnumerator`2
+  Boolean MoveNext()
+  EachChunkEnumerator<T1, T2> GetEnumerator()
+  property EachChunk<T1, T2> Current { get; }
+struct Noru.Ecs.EachChunkEnumerator`3
+  Boolean MoveNext()
+  EachChunkEnumerator<T1, T2, T3> GetEnumerator()
+  property EachChunk<T1, T2, T3> Current { get; }
+struct Noru.Ecs.EachChunkEnumerator`4
+  Boolean MoveNext()
+  EachChunkEnumerator<T1, T2, T3, T4> GetEnumerator()
+  property EachChunk<T1, T2, T3, T4> Current { get; }
+readonly struct Noru.Ecs.EachChunk`1
+  Entity EntityAt(Int32 i)
+  property Int32 Length { get; }
+  property Span<T1> Item1 { get; }
+readonly struct Noru.Ecs.EachChunk`2
+  Entity EntityAt(Int32 i)
+  property Int32 Length { get; }
+  property Span<T1> Item1 { get; }
+  property Span<T2> Item2 { get; }
+readonly struct Noru.Ecs.EachChunk`3
+  Entity EntityAt(Int32 i)
+  property Int32 Length { get; }
+  property Span<T1> Item1 { get; }
+  property Span<T2> Item2 { get; }
+  property Span<T3> Item3 { get; }
+readonly struct Noru.Ecs.EachChunk`4
+  Entity EntityAt(Int32 i)
+  property Int32 Length { get; }
+  property Span<T1> Item1 { get; }
+  property Span<T2> Item2 { get; }
+  property Span<T3> Item3 { get; }
+  property Span<T4> Item4 { get; }
+struct Noru.Ecs.EachEnumerator`1
+  Boolean MoveNext()
+  property EachRow<T1> Current { get; }
+struct Noru.Ecs.EachEnumerator`2
+  Boolean MoveNext()
+  property EachRow<T1, T2> Current { get; }
+struct Noru.Ecs.EachEnumerator`3
+  Boolean MoveNext()
+  property EachRow<T1, T2, T3> Current { get; }
+struct Noru.Ecs.EachEnumerator`4
+  Boolean MoveNext()
+  property EachRow<T1, T2, T3, T4> Current { get; }
+readonly struct Noru.Ecs.EachQuery`1
+  EachChunkEnumerator<T1> Chunks()
+  EachEnumerator<T1> GetEnumerator()
+readonly struct Noru.Ecs.EachQuery`2
+  EachChunkEnumerator<T1, T2> Chunks()
+  EachEnumerator<T1, T2> GetEnumerator()
+readonly struct Noru.Ecs.EachQuery`3
+  EachChunkEnumerator<T1, T2, T3> Chunks()
+  EachEnumerator<T1, T2, T3> GetEnumerator()
+readonly struct Noru.Ecs.EachQuery`4
+  EachChunkEnumerator<T1, T2, T3, T4> Chunks()
+  EachEnumerator<T1, T2, T3, T4> GetEnumerator()
+readonly struct Noru.Ecs.EachRow`1
+  property Entity Entity { get; }
+  property T1& Item1 { get; }
+readonly struct Noru.Ecs.EachRow`2
+  property Entity Entity { get; }
+  property T1& Item1 { get; }
+  property T2& Item2 { get; }
+readonly struct Noru.Ecs.EachRow`3
+  property Entity Entity { get; }
+  property T1& Item1 { get; }
+  property T2& Item2 { get; }
+  property T3& Item3 { get; }
+readonly struct Noru.Ecs.EachRow`4
+  property Entity Entity { get; }
+  property T1& Item1 { get; }
+  property T2& Item2 { get; }
+  property T3& Item3 { get; }
+  property T4& Item4 { get; }
 readonly struct Noru.Ecs.Entity : IEquatable<Entity>
   Boolean Equals(Entity other)
   Boolean Equals(Object obj)
@@ -69,6 +149,12 @@ sealed class Noru.Ecs.World : IDisposable
   Boolean TryGet<T>(Entity entity, out T value) where T : struct
   Boolean TryGetResource<T>(out T value) where T : notnull
   CommandBuffer CreateCommandBuffer()
+  EachQuery<T1, T2, T3, T4> Each<T1, T2, T3, T4>() where T1 : struct where T2 : struct where T3 : struct where T4 : struct
+  EachQuery<T1, T2, T3> Each<T1, T2, T3>() where T1 : struct where T2 : struct where T3 : struct
+  EachQuery<T1, T2> Each<T1, T2>() where T1 : struct where T2 : struct
+  EachQuery<T1, T2> EachWithout<T1, T2, TExclude>() where T1 : struct where T2 : struct where TExclude : struct
+  EachQuery<T> Each<T>() where T : struct
+  EachQuery<T> EachWithout<T, TExclude>() where T : struct where TExclude : struct
   Entity Create()
   Entity[] Query<T1, T2, T3, T4>() where T1 : struct where T2 : struct where T3 : struct where T4 : struct
   Entity[] Query<T1, T2, T3>() where T1 : struct where T2 : struct where T3 : struct
