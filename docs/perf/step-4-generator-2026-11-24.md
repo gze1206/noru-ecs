@@ -6,11 +6,11 @@
 
 - **네이티브 JIT:** 생성 코드는 손으로 쓴 A4와 같은 속도다. 회차 사이 잡음(N=10k에서 ±10%) 안이다. 프로세스를 분리해 잰 최종 회차의 생성/손 비율은 0.95~1.08이고, 같은 방식의 앞 회차는 0.96~1.22였다. 두 루프의 Tier1 기계어는 안쪽 루프가 거의 같다(아래 [원인 분석](#원인-분석)).
 - **NativeAOT:** 생성 코드가 손으로 쓴 A4보다 빠르거나 같다. 생성/손 비율은 N=10k에서 0.51~0.60, N=100k에서 0.91~1.11이다.
-- **WASM AOT:** **측정 못 함.** `wasm-publish.ps1 -Variants aot` 발행 도중 시스템 메모리가 부족해 Claude Code가 프로세스를 강제로 멈췄다. 측정 스크립트(`bench/scripts/sysforms-wasm.sh`)는 준비돼 있다.
-- **A1 대비:** 생성 코드는 A1(`Each` 열거자)보다 JIT에서 1.28~1.60배, NativeAOT에서 1.5~2.1배 빠르다(A1/손 비율 기준).
-- **`AggressiveInlining`:** 붙이지 않는다. 이 시스템 본문은 특성 없이도 인라인되고(JIT 디스어셈블리로 확인), 붙인 변형(`sys-gen-ai`)은 측정에서 이득이 없었다(JIT 0.95~1.14, NativeAOT 0.58~1.03). 생성기는 사용자 메서드에 특성을 덧붙일 수 없으므로, 큰 본문에서 인라인이 안 되면 사용자가 직접 붙이도록 README에 적었다.
+- **WASM AOT(브라우저, `all` 변형):** 생성 코드가 손으로 쓴 A4보다 4~10% 느리다(생성/손 1.04~1.10, 모든 모양·N에서 1보다 큼). 시스템 메서드에 `[MethodImpl(MethodImplOptions.AggressiveInlining)]`을 붙인 변형은 1.00~1.04로 손 A4와 같다.
+- **A1 대비:** 생성 코드는 A1(`Each` 열거자)보다 JIT에서 1.28~1.60배, NativeAOT에서 1.5~2.1배, WASM AOT에서 약 8.4~9.0배 빠르다(A1/손 비율 기준).
+- **`AggressiveInlining`(측정으로 결정): 시스템 메서드에 붙이기를 권장한다.** JIT에서는 특성 없이도 인라인되어(디스어셈블리로 확인) 붙여도 차이가 잡음 안이고(0.95~1.14), NativeAOT에서도 생성 코드와 같은 수준이다(0.58~1.03). WASM AOT에서는 붙여야 손 A4와 같아진다(1.04~1.10 → 1.00~1.04). 해가 되는 플랫폼은 없었다. 생성기는 사용자 메서드에 특성을 덧붙일 수 없으므로 README 예제와 권장 사항에 넣었다(Mono AOT가 특성 없는 본문을 인라인하지 않는다는 것은 이 수치에서 나온 추정이고 WASM 기계어로는 확인하지 않았다).
 - **할당:** 모든 형태, 모든 플랫폼에서 0B/op다(러너의 `GC.GetAllocatedBytesForCurrentThread`, BenchmarkDotNet MemoryDiagnoser). 생성기 시험 `run-zero-allocation`도 `Run…` 5종 × 1,000회가 0B임을 확인한다.
-- **AOT 호환:** 생성 코드에는 리플렉션이 없다(시험 `gen-no-reflection-in-output`). 생성 코드를 담은 `Noru.Ecs.Bench.Scenarios`(`IsTrimmable`, `IsAotCompatible`) 빌드 경고 0, NativeAOT 발행(`win-x64`) 경고 0이다. WASM AOT 발행 경고는 발행이 끝나지 않아 **확인 못 함**.
+- **AOT 호환:** 생성 코드에는 리플렉션이 없다(시험 `gen-no-reflection-in-output`). 생성 코드를 담은 `Noru.Ecs.Bench.Scenarios`(`IsTrimmable`, `IsAotCompatible`) 빌드 경고 0, NativeAOT 발행(`win-x64`) 경고 0, WASM AOT 발행(`all` 변형) 경고 0이다.
 
 ## 시나리오
 
@@ -85,15 +85,24 @@ static void MoveSystem(ref Position p, in Velocity v, in Faction f, float dt)
 
 NativeAOT에서는 손으로 쓴 본문 루프가 생성 코드보다 느리다. 손 루프가 같은 메서드를 부르는 변형(`sys-hand-call`)이 생성 코드와 같은 수치라서, 느린 쪽은 생성기가 아니라 손 본문 모양이다. 손 본문은 `vs[i]`를 두 번 인덱싱하고, 메서드 호출 형태는 `in vs[i]`로 주소를 한 번 받는다. PGO가 없는 AOT 컴파일에서 이 차이가 범위 검사·재로드로 남는 것으로 추정하지만 NativeAOT 기계어로는 **확인하지 않았다**. dense 100k의 생성 1.11은 같은 생성 루프인 생성+AI(1.02)·손+호출(1.00)과 어긋나 잡음으로 본다.
 
-## WASM AOT (브라우저)
+## WASM AOT (브라우저, 프로세스 대신 페이지 분리 5라운드)
 
-**측정 못 함.** 이유: `bench/scripts/wasm-publish.ps1 -Variants aot`(Mono AOT + relink) 발행 중 시스템 메모리가 부족해 Claude Code가 백그라운드 프로세스를 강제 종료했다(2026-11-24). 발행 산출물이 없어 측정도, WASM 발행 경고 확인도 하지 못했다. 재현 절차:
+`bench/scripts/wasm-publish.ps1 -Variants all`(Mono AOT + relink + InvariantGlobalization, trimming full, SIMD) 발행: 120초, 경고 0, `_framework` 15파일 7,985,491바이트. headless Edge 158.0.4370.33, .NET 11.0.0, `vector128Accelerated: true`. `bench/scripts/sysforms-wasm.sh 5 all`로 형태마다 새 페이지(새 브라우저 컨텍스트)에서 재고 라운드마다 순서를 돌렸다.
 
-```sh
-pwsh -NoProfile -File bench/scripts/wasm-publish.ps1 -Variants aot     # 메모리 여유가 있을 때
-bench/scripts/sysforms-wasm.sh 5 aot                                   # headless Edge, 형태마다 새 페이지
-python bench/scripts/sysforms-summary.py artifacts/bench/wasm/gen-wasm
-```
+| 모양 | N | 손 A4 (µs) | 생성 (µs) | 생성/손 | 생성+AI/손 | A1/손 | 손 루프+호출/손 | 할당 B/op |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| dense | 1,000 | 3.78 | 4.12 | 1.09 | 1.04 | 8.90 | 0.72 | 0 |
+| dense | 10,000 | 37.76 | 41.71 | 1.10 | 1.02 | 8.98 | 0.92 | 0 |
+| dense | 100,000 | 391.51 | 405.71 | 1.04 | 1.01 | 8.63 | 1.11 | 0 |
+| frag50 | 10,000 | 18.58 | 19.70 | 1.06 | 1.03 | 8.79 | 0.72 | 0 |
+| frag50 | 100,000 | 199.76 | 209.25 | 1.05 | 1.00 | 8.35 | 1.08 | 0 |
+| run4 | 10,000 | 30.04 | 31.73 | 1.06 | 1.04 | 8.91 | 0.84 | 0 |
+| run4 | 100,000 | 309.11 | 334.90 | 1.08 | 1.02 | 8.82 | 1.13 | 0 |
+
+- 생성/손이 14개 칸 모두 1보다 커서(1.04~1.10) JIT처럼 잡음으로 볼 수 없다. 같은 생성 루프에 `AggressiveInlining`만 더한 변형이 1.00~1.04이므로 차이는 시스템 메서드 호출이 남는 데서 온다고 본다(Mono AOT 기계어로는 확인하지 않았다).
+- `sys-hand-call`(손 루프가 래퍼 `Call`을 거쳐 같은 메서드를 부름)은 N≤10k에서 0.72~0.92로 손 A4와 생성 코드보다 빠르고 N=100k에서 1.08~1.13으로 느리다. 같은 "호출" 형태인 생성 코드와 이렇게 갈리는 원인은 **확인하지 못했다**.
+- A1(`Each` 열거자)은 WASM AOT에서 손 A4의 8.4~9.0배다. 이 시나리오의 A1은 본문에서 `row.Item1..3`을 읽는 형태이며, 3단계 보고서의 A1 수치와 직접 비교하지는 않았다.
+- 1차 시도(`aot` 변형)는 발행 중 메모리 부족으로 강제 종료됐고, 코디네이터 지시(여유 물리 메모리 확인, 발행 하나씩)에 따라 여유 8.0GB에서 `all` 변형으로 다시 발행했다.
 
 ## 원인 분석
 
@@ -102,7 +111,7 @@ python bench/scripts/sysforms-summary.py artifacts/bench/wasm/gen-wasm
 - `MoveSystem`은 `AggressiveInlining` 없이 `RunMoveSystem` 안으로 인라인된다. 호출 비용은 없다.
 - 두 함수 모두 JIT가 구간 루프를 복제해 범위 검사 없는 빠른 경로를 만든다. `Span` 인덱싱의 범위 검사는 빠른 경로에서 사라진다.
 - 안쪽 루프의 차이는 생성 쪽이 `in`/`ref` 인자의 주소를 레지스터에 먼저 계산하는 명령 2개(`lea`, `add`)뿐이다. 손 쪽은 같은 주소를 메모리 피연산자 안에서 계산한다. 곱셈·덧셈·저장 명령 수는 같다.
-- 그래서 JIT에서 남는 차이는 캐시에 들어가는 N에서도 잡음 크기이고, 메모리 대역폭이 지배하는 N=100k에서는 보이지 않는다. `AggressiveInlining`은 이 본문에서 바꿀 것이 없다. 인라인 예산을 넘는 큰 본문(JIT는 대략 IL 100바이트 안팎부터 인라인을 포기한다)에서는 호출이 남을 수 있으므로 README에 "큰 시스템 본문은 직접 `[MethodImpl(MethodImplOptions.AggressiveInlining)]`을 붙이고 재 보라"고 적었다. 큰 본문의 수치는 재지 않았다.
+- 그래서 JIT에서 남는 차이는 캐시에 들어가는 N에서도 잡음 크기이고, 메모리 대역폭이 지배하는 N=100k에서는 보이지 않는다. JIT에서 `AggressiveInlining`은 이 본문에 바꿀 것이 없다. WASM AOT(Mono)에서는 특성이 있어야 손 A4와 같아졌으므로(위 표) README는 시스템 메서드에 이 특성을 붙이라고 권장한다. JIT도 인라인 예산을 넘는 큰 본문(대략 IL 100바이트 안팎)에서는 호출이 남을 수 있다. 큰 본문의 수치는 재지 않았다.
 
 ## 스케줄러 통합 제안(이번 범위 밖)
 

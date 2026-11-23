@@ -408,11 +408,13 @@ static class GeneratorUnitTests
     {
         // README "시스템 작성" 예제(전역 네임스페이스, record struct 컴포넌트, 스케줄러 등록)가 C# 10에서 경고 없이 컴파일된다.
         var r = Harness.Run(LanguageVersion.CSharp10, """
+            using System.Runtime.CompilerServices;
             using Noru.Ecs;
 
             public static partial class MoveSystems
             {
                 [EachSystem]
+                [MethodImpl(MethodImplOptions.AggressiveInlining)]
                 static void Move(ref Position p, in Velocity v, float dt)
                 {
                     p.X += v.X * dt;

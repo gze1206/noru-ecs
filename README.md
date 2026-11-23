@@ -119,11 +119,13 @@ readonly record struct Expired(Entity Entity);
 `[EachSystem]`을 붙인 정적 메서드에서 소스 생성기(`Noru.Ecs.Generators`)가 `Each().Chunks()` 구간 루프(A4)를 만든다. 컴파일 타임 생성만 하고 생성 코드에 리플렉션은 없다. 붙이는 방법·엔진별 적용·디버깅은 [`docs/source-generator.md`](docs/source-generator.md), 수치는 [`docs/perf/step-4-generator-2026-11-24.md`](docs/perf/step-4-generator-2026-11-24.md)에 있다.
 
 ```csharp
+using System.Runtime.CompilerServices;
 using Noru.Ecs;
 
 public static partial class MoveSystems
 {
     [EachSystem]
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]          // 권장: WASM AOT에서 손으로 쓴 루프와 같은 속도가 된다(아래 성능)
     static void Move(ref Position p, in Velocity v, float dt)   // ref/in = 컴포넌트(쿼리), 나머지 = 호출자가 넘기는 인자
     {
         p.X += v.X * dt;
@@ -207,10 +209,12 @@ internal static void RunMove(this global::Noru.Ecs.World world, float dt)
 | NativeAOT | dense | 0.60 / 1.76 | 1.11 / 2.06 |
 | NativeAOT | frag50 | 0.52 / 1.75 | 0.93 / 2.02 |
 | NativeAOT | run4 | 0.51 / 1.83 | 0.91 / 1.89 |
-| WASM AOT | 전부 | 측정 못 함(발행 중 메모리 부족으로 중단) | 측정 못 함 |
+| WASM AOT | dense | 1.10 (특성 붙임 1.02) / 8.98 | 1.04 (1.01) / 8.63 |
+| WASM AOT | frag50 | 1.06 (1.03) / 8.79 | 1.05 (1.00) / 8.35 |
+| WASM AOT | run4 | 1.06 (1.04) / 8.91 | 1.08 (1.02) / 8.82 |
 
 - JIT에서 생성 코드와 손 A4는 회차 사이 잡음(N=10k에서 ±10%) 안에서 같다. 시스템 메서드는 특성 없이도 인라인되고 안쪽 루프 기계어가 거의 같다. NativeAOT에서는 생성 코드가 손으로 쓴 본문 루프보다 빠르거나 같다.
-- 생성기는 시스템 메서드에 `AggressiveInlining`을 붙이지 않는다(붙인 변형이 이 본문에서 이득이 없었다). 본문이 커서 JIT 인라인 예산을 넘으면 호출이 남을 수 있다. 그때는 시스템 메서드에 직접 `[MethodImpl(MethodImplOptions.AggressiveInlining)]`을 붙이고 재 본다(큰 본문은 재지 않았다).
+- **WASM AOT에서는 시스템 메서드에 `[MethodImpl(MethodImplOptions.AggressiveInlining)]`을 붙인다.** 붙이지 않으면 손 A4보다 4~10% 느리고, 붙이면 0~4%로 같아진다(괄호 값). JIT·NativeAOT에서는 붙여도 차이가 잡음 안이라 손해가 없다. 생성기는 사용자가 쓴 메서드에 특성을 덧붙일 수 없으므로 직접 붙인다.
 
 ### 엔진별 적용 요약
 
