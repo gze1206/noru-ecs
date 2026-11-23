@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- BenchmarkDotNet 네이티브 벤치. Arch/Friflo는 수명 계약이 달라 참고 값으로만 잰다. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <Optimize>true</Optimize>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <RootNamespace>Noru.Ecs.Bench</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="BenchmarkDotNet" Version="0.15.8" />
+    <PackageReference Include="Arch" Version="2.1.0" />
+    <PackageReference Include="Friflo.Engine.ECS" Version="3.6.0" />
+    <ProjectReference Include="../Noru.Ecs.Bench.Scenarios/Noru.Ecs.Bench.Scenarios.csproj" />
+  </ItemGroup>
+</Project>

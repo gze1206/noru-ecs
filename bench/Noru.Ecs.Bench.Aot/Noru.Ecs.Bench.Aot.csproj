@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- 데스크톱 NativeAOT 확인용 콘솔. dotnet run이면 JIT, dotnet publish면 NativeAOT로 같은 러너를 돈다. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <PublishAot>true</PublishAot>
+    <TrimmerSingleWarn>false</TrimmerSingleWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Noru.Ecs.Bench.Scenarios/Noru.Ecs.Bench.Scenarios.csproj" />
+  </ItemGroup>
+</Project>

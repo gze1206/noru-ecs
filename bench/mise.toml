@@ -1,0 +1,36 @@
+# 벤치 전용 mise 설정. 저장소 루트에서 `mise -C bench run <task>` 또는 bench/ 안에서 `mise run <task>`.
+# 처음 한 번 `mise trust bench/mise.toml`이 필요하다.
+[tools]
+dotnet = "11.0.100"
+bun = "1.4.4"
+
+[env]
+DOTNET_CLI_TELEMETRY_OPTOUT = "1"
+
+[tasks."bench:native"]
+description = "BenchmarkDotNet 네이티브 벤치 전체(약 25분). 결과: artifacts/bench/native/results"
+run = "pwsh -NoProfile -File scripts/native.ps1 -Task bdn"
+
+[tasks."bench:runner"]
+description = "WASM과 같은 단순 러너를 CoreCLR JIT으로. 결과: artifacts/bench/runner/coreclr-jit.json"
+run = "pwsh -NoProfile -File scripts/native.ps1 -Task runner"
+
+[tasks."bench:aot"]
+description = "데스크톱 NativeAOT publish(경고·크기) 후 러너를 NativeAOT와 JIT으로. Windows는 MSVC 개발자 환경 필요(scripts/aot.ps1 주석). 결과: artifacts/bench/aot"
+run = "pwsh -NoProfile -File scripts/aot.ps1"
+
+[tasks."bench:wasm:publish"]
+description = "브라우저 WASM 호스트를 최적화 변형별로 publish. 결과: artifacts/bench/wasm/publish, logs"
+run = "pwsh -NoProfile -File scripts/wasm-publish.ps1"
+
+[tasks."bench:wasm"]
+description = "WASM 변형 publish 후 headless Edge에서 측정(약 30분). 결과: artifacts/bench/wasm/results"
+depends = ["bench:wasm:publish"]
+dir = "{{config_root}}/browser"
+run = ["bun install --frozen-lockfile", "bun run run.ts"]
+
+[tasks."bench:wasm:load"]
+description = "publish된 변형의 로딩 시간만 7회씩(응답 본문 수집 없음). 결과: artifacts/bench/wasm/results-load"
+dir = "{{config_root}}/browser"
+run = ["bun install --frozen-lockfile", "bun run run.ts"]
+env = { BENCH_LOAD_ONLY = "1", BENCH_OUT = "results-load" }

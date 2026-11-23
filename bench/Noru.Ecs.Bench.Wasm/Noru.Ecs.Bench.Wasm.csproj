@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+  <!--
+    브라우저 WASM 벤치 호스트. 기준선은 browser/VisualSample과 같은 구성(WasmBuildNative=false, AOT 없음)이다.
+    최적화 변형은 이 파일을 바꾸지 않고 publish 때 -p:로 준다(bench/scripts/wasm-publish.ps1 참고).
+  -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <RuntimeIdentifier>browser-wasm</RuntimeIdentifier>
+    <OutputType>Exe</OutputType>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <WasmBuildNative Condition="'$(WasmBuildNative)' == ''">false</WasmBuildNative>
+    <!-- trim 분석 경고를 어셈블리별 한 줄로 뭉치지 않고 모두 보이게 한다(PublishTrimmed 변형에서 목록을 얻기 위함). -->
+    <TrimmerSingleWarn>false</TrimmerSingleWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Noru.Ecs.Bench.Scenarios/Noru.Ecs.Bench.Scenarios.csproj" />
+  </ItemGroup>
+</Project>
