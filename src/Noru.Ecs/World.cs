@@ -26,8 +26,11 @@ public sealed partial class World : IDisposable
     /// 측정으로 정했다(docs/perf/step-3-archetype-2026-11-24.md "청크 크기").
     /// </summary>
     internal const int DefaultChunkBytes = 16 * 1024;
-    /// <summary>아키타입의 첫 청크 행 수. 청크마다 두 배로 늘어 전체 청크 행 수에서 멈춘다(엔티티가 적은 아키타입의 낭비를 줄인다).</summary>
-    internal const int DefaultFirstChunkRows = 32;
+    /// <summary>
+    /// 아키타입의 첫 청크 행 수. 청크마다 두 배로 늘어 전체 청크 행 수에서 멈춘다(엔티티가 적은 아키타입의 낭비를 줄인다).
+    /// 측정: 32 대비 아키타입이 많고 엔티티가 적은 월드의 메모리가 최대 37% 줄고 순회 차이는 잡음 범위였다.
+    /// </summary>
+    internal const int DefaultFirstChunkRows = 8;
     private readonly Guid id = Guid.NewGuid();
     private readonly uint maxGeneration;
     private readonly int maxCapacity;

@@ -171,8 +171,8 @@ static class ArchetypeTests
             for (int i = 0; i < c.Length; i++) { Check(c.Item1[i].V == c.EntityAt(i).Index && c.Item3[i].V == c.Item1[i].V); seen++; }
         }
         Check(seen == w.Query<AA, AB, AC>().Length);
-        // 행 크기 20B(4+4+4+핸들 8) → 16KiB 청크는 819행. 첫 청크 32행부터 두 배씩이라 32, 64, 128, 256, 512, 819...
-        Check(lengths.Take(5).SequenceEqual(new[] { 32, 64, 128, 256, 512 }) && lengths.Skip(5).Take(lengths.Count - 6).All(l => l == 819));
+        // 행 크기 20B(4+4+4+핸들 8) → 16KiB 청크는 819행. 첫 청크 8행부터 두 배씩이라 8, 16, 32, 64, 128, 256, 512, 819...
+        Check(lengths.Take(7).SequenceEqual(new[] { 8, 16, 32, 64, 128, 256, 512 }) && lengths.Skip(7).Take(lengths.Count - 8).All(l => l == 819));
         Check((double)seen / lengths.Count > 400, $"average chunk {(double)seen / lengths.Count}");
         // 제외 조건은 아키타입 단위다: AC가 없는 쪽만 돈다.
         int without = 0; foreach (var c in w.EachWithout<AA, AB, AC>().Chunks()) without += c.Length;

@@ -71,6 +71,7 @@ public static class Tools
                 lines.Add(Measure("combos", Catalog.Legacy, "createset", kinds * perKind, kinds, () => CombosLegacy(kinds, perKind)));
                 lines.Add(Measure("combos", Catalog.Archetype, "createset", kinds * perKind, kinds, () => CombosArchetype(kinds, perKind, firstRows: -1)));
                 lines.Add(Measure("combos", Catalog.Archetype, "createset-fullchunk", kinds * perKind, kinds, () => CombosArchetype(kinds, perKind, firstRows: 0)));
+                lines.Add(Measure("combos", Catalog.Archetype, "createset-first8", kinds * perKind, kinds, () => CombosArchetype(kinds, perKind, firstRows: 8)));
             }
         Write(outPath, "memstats", lines);
     }
