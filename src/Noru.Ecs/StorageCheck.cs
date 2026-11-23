@@ -18,7 +18,7 @@ public sealed partial class World
             var chunk = location.Chunk;
             if ((uint)location.Row >= (uint)chunk.Count) return $"slot {slot}: row {location.Row} outside chunk count {chunk.Count}";
             var e = chunk.Entities[location.Row];
-            if (e.Index != slot || e.Generation != generations[slot]) return $"slot {slot}: chunk row holds ({e.Index},{e.Generation})";
+            if (e.Index != slot || e.Generation != location.Generation) return $"slot {slot}: chunk row holds ({e.Index},{e.Generation})";
             var archetype = chunk.Archetype;
             if (archetype.Index >= archetypes.Count || archetypes[archetype.Index] != archetype) return $"slot {slot}: archetype not registered";
             bool active = false;

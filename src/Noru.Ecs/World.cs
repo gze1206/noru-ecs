@@ -36,8 +36,7 @@ public sealed partial class World : IDisposable
     private readonly int maxCapacity;
     private readonly int chunkBytes;
     private readonly int firstChunkRows;
-    private uint[] generations;
-    // 슬롯 → (청크, 행). Chunk가 null이면 빈 슬롯이다.
+    // 슬롯 → (청크, 행, 세대). Chunk가 null이면 빈 슬롯이다.
     private EntityLocation[] locations;
     private readonly Stack<int> free;
     // 아키타입 목록(번호 = 위치). 지우지 않는다. 0번은 컴포넌트 없는 아키타입이며 Create가 엔티티를 여기에 둔다.
@@ -75,9 +74,8 @@ public sealed partial class World : IDisposable
         this.maxCapacity = maxCapacity;
         this.chunkBytes = chunkBytes;
         this.firstChunkRows = firstChunkRows;
-        generations = new uint[capacity];
-        generations.AsSpan().Fill(1u);
         locations = new EntityLocation[capacity];
+        for (int i = 0; i < capacity; i++) locations[i].Generation = 1;
         slotBits = new ulong[BitWords(capacity)];
         free = new Stack<int>(capacity);
         for (int i = capacity - 1; i >= 0; i--) free.Push(i);
@@ -88,7 +86,7 @@ public sealed partial class World : IDisposable
     public int Count { get { EnsureUsable(); return count; } }
 
     /// <summary>현재 할당된 슬롯 수. 처음에는 생성자의 capacity이고 성장할 때만 늘며 줄지 않는다. 슬롯순 query 버퍼 크기의 상한이다.</summary>
-    public int Capacity { get { EnsureUsable(); return generations.Length; } }
+    public int Capacity { get { EnsureUsable(); return locations.Length; } }
 
     /// <summary>
     /// 컴포넌트 없는 엔티티를 생성한다. 빈 슬롯이 없으면 용량을 min(2배, maxCapacity)로 늘린 뒤 생성한다. 성장은 기존 핸들, 컴포넌트 값,
@@ -99,7 +97,7 @@ public sealed partial class World : IDisposable
     {
         EnsureUsable();
         int index = AllocateSlot();
-        var chunk = emptyArchetype.Append(new EntityRef(index, generations[index]), out int row);
+        var chunk = emptyArchetype.Append(new EntityRef(index, locations[index].Generation), out int row);
         return Commit(index, chunk, row);
     }
 
@@ -107,8 +105,9 @@ public sealed partial class World : IDisposable
     public bool IsAlive(Entity entity)
     {
         EnsureUsable();
-        return entity.WorldId == id && (uint)entity.Index < (uint)generations.Length
-            && locations[entity.Index].Chunk != null && generations[entity.Index] == entity.Generation;
+        if (entity.WorldId != id || (uint)entity.Index >= (uint)locations.Length) return false;
+        ref var location = ref locations[entity.Index];
+        return location.Chunk != null && location.Generation == entity.Generation;
     }
 
     /// <summary>파괴와 컴포넌트 제거. 무효 핸들이면 false.</summary>
@@ -118,12 +117,13 @@ public sealed partial class World : IDisposable
         int index = entity.Index;
         ref var location = ref locations[index];
         RemoveRow(location.Chunk!, location.Row);
-        location = default;
+        location.Chunk = null;
+        location.Row = 0;
         count--;
         structureVersion++;
-        if (generations[index] < maxGeneration)
+        if (location.Generation < maxGeneration)
         {
-            generations[index]++;
+            location.Generation++;
             free.Push(index);
         }
         return true;
@@ -138,9 +138,8 @@ public sealed partial class World : IDisposable
         if (!IsAlive(entity)) throw new ArgumentException("Entity is not alive in this world.", nameof(entity));
         ref var location = ref locations[entity.Index];
         var chunk = location.Chunk!;
-        var archetype = chunk.Archetype;
         int componentId = ComponentId<T>.Value;
-        int column = archetype.Column(componentId);
+        int column = ColumnLookup.Of(chunk.ColumnOf, componentId);
         if (column >= 0)
         {
             ((T[])chunk.Columns[column])[location.Row] = value;
@@ -148,6 +147,7 @@ public sealed partial class World : IDisposable
         }
         // value가 이동으로 바뀌는 저장 칸을 가리킬 수 없지만(출발 아키타입에는 T가 없다) 먼저 복사해 둔다.
         T copy = value;
+        var archetype = chunk.Archetype;
         var edges = archetype.AddEdges;
         var transition = ((uint)componentId < (uint)edges.Length ? edges[componentId] : null) ?? CreateAddEdge(archetype, ComponentId<T>.Type);
         var target = Move(entity.Index, ref location, transition);
@@ -162,7 +162,7 @@ public sealed partial class World : IDisposable
         if (!IsAlive(entity)) return false;
         ref var location = ref locations[entity.Index];
         var chunk = location.Chunk!;
-        int column = chunk.Archetype.Column(ComponentId<T>.Value);
+        int column = ColumnLookup.Of(chunk.ColumnOf, ComponentId<T>.Value);
         if (column < 0) return false;
         value = ((T[])chunk.Columns[column])[location.Row];
         return true;
@@ -172,7 +172,7 @@ public sealed partial class World : IDisposable
     public bool Has<T>(Entity entity) where T : struct
     {
         if (!IsAlive(entity)) return false;
-        return locations[entity.Index].Chunk!.Archetype.Has(ComponentId<T>.Value);
+        return ColumnLookup.Of(locations[entity.Index].Chunk!.ColumnOf, ComponentId<T>.Value) >= 0;
     }
 
     /// <summary>
@@ -192,7 +192,7 @@ public sealed partial class World : IDisposable
         if (!IsAlive(entity)) throw new ArgumentException("Entity is not alive in this world.", nameof(entity));
         ref var location = ref locations[entity.Index];
         var chunk = location.Chunk!;
-        int column = chunk.Archetype.Column(ComponentId<T>.Value);
+        int column = ColumnLookup.Of(chunk.ColumnOf, ComponentId<T>.Value);
         if (column < 0) ThrowMissing<T>();
         return ref ((T[])chunk.Columns[column])[location.Row];
     }
@@ -427,7 +427,6 @@ public sealed partial class World : IDisposable
         events.Clear();
         free.Clear();
         Array.Clear(locations, 0, locations.Length);
-        Array.Clear(generations, 0, generations.Length);
         count = 0;
     }
 
@@ -437,7 +436,7 @@ public sealed partial class World : IDisposable
     {
         if (!free.TryPop(out int index))
         {
-            if (generations.Length >= maxCapacity) throw new InvalidOperationException("No reusable entity slots remain and maxCapacity is reached.");
+            if (locations.Length >= maxCapacity) throw new InvalidOperationException("No reusable entity slots remain and maxCapacity is reached.");
             Grow();
             index = free.Pop();
         }
@@ -451,21 +450,18 @@ public sealed partial class World : IDisposable
         location.Row = row;
         count++;
         structureVersion++;
-        return new Entity(id, index, generations[index]);
+        return new Entity(id, index, location.Generation);
     }
 
     // 슬롯 배열은 새로 만든 뒤 교체한다. 도중 OutOfMemory가 나도 월드 용량은 그대로다. 청크는 건드리지 않는다(값과 ref가 그대로다).
     private void Grow()
     {
-        int old = generations.Length;
+        int old = locations.Length;
         int next = (int)Math.Min(maxCapacity, Math.Max(2L * old, old + 1L));
-        var nextGenerations = new uint[next];
-        Array.Copy(generations, nextGenerations, old);
-        nextGenerations.AsSpan(old).Fill(1u);
         var nextLocations = new EntityLocation[next];
         Array.Copy(locations, nextLocations, old);
+        for (int i = old; i < next; i++) nextLocations[i].Generation = 1;
         var nextBits = new ulong[BitWords(next)];
-        generations = nextGenerations;
         locations = nextLocations;
         slotBits = nextBits;
         for (int i = next - 1; i >= old; i--) free.Push(i);
@@ -589,7 +585,7 @@ public sealed partial class World : IDisposable
             var matches = cache.Matches;
             for (int m = 0; m < cache.Count; m++) Mark(matches[m], bits);
         }
-        var gens = generations;
+        var slots = locations;
         int written = 0, limit = destination.Length;
         for (int w = 0; w < bits.Length; w++)
         {
@@ -599,7 +595,7 @@ public sealed partial class World : IDisposable
             while (word != 0 && written < limit)
             {
                 int index = (w << 6) + TrailingZeroCount(word);
-                destination[written++] = new Entity(id, index, gens[index]);
+                destination[written++] = new Entity(id, index, slots[index].Generation);
                 word &= word - 1;
             }
         }
@@ -728,13 +724,12 @@ public sealed partial class World : IDisposable
     private Chunk BeginSpawn(SpawnPlan plan, out int index, out int row)
     {
         index = AllocateSlot();
-        return plan.Archetype.Append(new EntityRef(index, generations[index]), out row);
+        return plan.Archetype.Append(new EntityRef(index, locations[index].Generation), out row);
     }
 
     internal int StructureVersion => structureVersion;
     internal bool IsDisposed => disposed;
     internal Guid Id => id;
-    internal uint[] Generations => generations;
     internal List<Archetype> Archetypes => archetypes;
 
     [System.Diagnostics.CodeAnalysis.DoesNotReturn]

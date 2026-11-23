@@ -20,16 +20,22 @@ internal readonly struct EntityRef
     }
 }
 
-/// <summary>슬롯 번호에서 (청크, 행)으로 가는 간접 참조. Chunk가 null이면 빈 슬롯이다. 아키타입은 Chunk.Archetype이다.</summary>
+/// <summary>
+/// 슬롯 번호에서 (청크, 행)으로 가는 간접 참조와 그 슬롯의 현재 세대. Chunk가 null이면 빈 슬롯이다(세대는 다음 발급 값). 아키타입은 Chunk.Archetype이다.
+/// 세대를 같은 칸(16바이트, 참조 8 + 행 4 + 세대 4)에 둬서 핸들 검사와 위치 조회가 캐시 줄 하나에서 끝난다.
+/// </summary>
 internal struct EntityLocation
 {
     internal Chunk? Chunk;
     internal int Row;
+    internal uint Generation;
 }
 
 internal sealed class Chunk
 {
     internal readonly Archetype Archetype;
+    /// <summary>Archetype.ColumnOf와 같은 배열. 핸들 조회(Get/Set/Has/TryGet)가 아키타입을 거치지 않고 열 번호를 찾게 둔다(종속 읽기 하나 절약).</summary>
+    internal readonly int[] ColumnOf;
     internal readonly Array[] Columns;
     internal readonly EntityRef[] Entities;
     internal readonly int Capacity;
@@ -38,12 +44,18 @@ internal sealed class Chunk
     internal Chunk(Archetype archetype, int capacity)
     {
         Archetype = archetype;
+        ColumnOf = archetype.ColumnOf;
         Capacity = capacity;
         Entities = new EntityRef[capacity];
         var types = archetype.Types;
         Columns = new Array[types.Length];
         for (int k = 0; k < types.Length; k++) Columns[k] = types[k].NewColumn(capacity);
     }
+}
+
+internal static class ColumnLookup
+{
+    internal static int Of(int[] columnOf, int componentId) => (uint)componentId < (uint)columnOf.Length ? columnOf[componentId] : -1;
 }
 
 /// <summary>아키타입 사이 이동 경로. Map[k]는 출발 아키타입 열 k가 도착 아키타입에서 놓일 열 번호(없으면 -1)다.</summary>
