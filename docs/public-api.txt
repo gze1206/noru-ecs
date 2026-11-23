@@ -99,6 +99,9 @@ readonly struct Noru.Ecs.EachRow`4
   property T2& Item2 { get; }
   property T3& Item3 { get; }
   property T4& Item4 { get; }
+sealed class Noru.Ecs.EachSystemAttribute : Attribute
+  ctor()
+  property Type Without { get; set; }
 readonly struct Noru.Ecs.Entity : IEquatable<Entity>
   Boolean Equals(Entity other)
   Boolean Equals(Object obj)

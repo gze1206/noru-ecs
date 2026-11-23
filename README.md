@@ -16,6 +16,7 @@
 - owner-bound `CommandBuffer`: FIFO `Create`/`Spawn`/`Set`/`Remove`/`Destroy`, 명시적 `Flush`와 Applied/Skipped 보고서. `Create()`와 `Spawn(...)`은 `PendingEntity` 토큰을 주고 Flush 뒤 `Resolve`로 실제 핸들을 얻는다.
 - 시스템과 스케줄러: `ISystem.Update(SystemContext)` 또는 `Action<SystemContext>`를 `Scheduler.Add`로 등록하고 `Scheduler.Update(dt)`로 한 프레임을 돈다. `SystemContext`는 `World`, 스케줄러 소유 `Commands`, `DeltaTime`을 준다.
 - 이벤트(타입별, `T : struct`): `SendEvent<T>` / `ReadEvents<T>`(`ReadOnlySpan<T>`) / `AdvanceEvents`. 프레임 단위 이중 버퍼다.
+- 시스템 작성(소스 생성기): 정적 메서드에 `[EachSystem]`을 붙이면 `Each().Chunks()` 구간 루프로 그 메서드를 부르는 `Run{이름}`이 생긴다. `ref`/`in` 매개변수가 컴포넌트, `Entity`가 핸들, 나머지가 호출 인자다. 아래 [시스템 작성](#시스템-작성)을 본다.
 
 ### 지원 타깃
 
@@ -35,6 +36,7 @@
 | 아키타입 저장(3단계), 선언형 생성 `Spawn`, 좁힌 ref 수명 계약 | 새로 추가. 계약 테스트·두 가지 차등 퍼즈(작은 청크 변형 포함)·저장 불변식 검사로 고정했다. shared·enableable 컴포넌트는 없다 |
 | 제외 query(`QueryWithout`, 포함 1~2개·제외 1개), 전체 열거, 월드 리소스 | 골격만 있음. 퍼즈로 결과는 고정했지만 최소 형태이며 게임 요구에 따라 넓힐 수 있다 |
 | 시스템/스케줄러(등록 순서 실행, 시스템 끝 Flush, 예외 전파), 이벤트(이중 버퍼) | 골격. 계약 테스트로 고정했지만 실제 게임에서 검증 전이다. 순서 지정·단계는 요구가 생기면 넓힌다 |
+| 소스 생성기(`[EachSystem]` → `Run…`), 진단 NORU001~013 | 4단계에서 추가. 생성기 시험(출력·진단·증분성)과 실행 계약 시험(손 A4 루프와 결과 대조)으로 고정했다. 스케줄러 통합은 없다 |
 | 성능 특성(아키타입 청크 순회, 이동 비용, 메모리) | 수치는 `docs/perf/step-3-archetype-2026-11-24.md`. 목표 수치는 아직 정하지 않았다 |
 | shared·enableable 컴포넌트, 0바이트 태그 저장, 직렬화, 스레드 안전성, 5개 이상 타입 query, 제외 2개 이상 query | 제공하지 않음 |
 
@@ -111,6 +113,124 @@ readonly record struct Expired(Entity Entity);
 - **끊길 수 있는 것: 어느 엔티티든** 새 컴포넌트를 추가하는 `Set`, `Remove`, `Destroy`, 그 변경을 담은 `Flush`, `World.Dispose`. 그 엔티티가 다른 아키타입으로 옮겨 가거나, 같은 아키타입의 다른 엔티티가 빠지면서 마지막 행이 빈자리로 옮겨 오기 때문이다(2단계까지는 그 엔티티 자신의 `Remove`/`Destroy`만 끊었다).
 - 끊긴 `ref`에 쓰면 **오류 없이 다른 엔티티 값이나 빈 행을 바꾼다.** 메모리 안전성은 깨지지 않는다(관리 배열).
 - **안전한 패턴:** 구조 변경 뒤에는 `Get`으로 다시 얻는다. `ref`는 필드나 컬렉션에 보관하지 말고 루프 한 번 안에서만 쓴다. `Each` 순회 중에는 구조 버전이 구조 변경을 막으므로(다음 `MoveNext`에서 예외) 변경은 `CommandBuffer`에 기록한다. 처음부터 가질 컴포넌트를 `Spawn`으로 주면 이동 자체가 줄어든다. 결정 기록: `docs/decisions/2026-11-24-ref-lifetime-narrowing.md`.
+
+## 시스템 작성
+
+`[EachSystem]`을 붙인 정적 메서드에서 소스 생성기(`Noru.Ecs.Generators`)가 `Each().Chunks()` 구간 루프(A4)를 만든다. 컴파일 타임 생성만 하고 생성 코드에 리플렉션은 없다. 붙이는 방법·엔진별 적용·디버깅은 [`docs/source-generator.md`](docs/source-generator.md), 수치는 [`docs/perf/step-4-generator-2026-11-24.md`](docs/perf/step-4-generator-2026-11-24.md)에 있다.
+
+```csharp
+using Noru.Ecs;
+
+public static partial class MoveSystems
+{
+    [EachSystem]
+    static void Move(ref Position p, in Velocity v, float dt)   // ref/in = 컴포넌트(쿼리), 나머지 = 호출자가 넘기는 인자
+    {
+        p.X += v.X * dt;
+        p.Y += v.Y * dt;
+    }
+
+    [EachSystem(Without = typeof(Frozen))]                        // EachWithout<Lifetime, Frozen>
+    static void Expire(Entity e, ref Lifetime life, float dt, CommandBuffer commands)
+    {
+        life = life with { Seconds = life.Seconds - dt };
+        if (life.Seconds <= 0) commands.Destroy(e);              // 구조 변경은 버퍼에 기록한다
+    }
+}
+
+// 호출: 스케줄러든 직접 루프든 평범한 메서드 호출이다
+scheduler.Add(ctx => ctx.World.RunMove(ctx.DeltaTime));
+scheduler.Add(ctx => ctx.World.RunExpire(ctx.DeltaTime, ctx.Commands));
+```
+
+생성 결과(같은 partial 클래스, 실제 출력을 줄여 옮김):
+
+```csharp
+internal static void RunMove(this global::Noru.Ecs.World world, float dt)
+{
+    foreach (var chunk in world.Each<global::Position, global::Velocity>().Chunks())
+    {
+        global::System.Span<global::Position> span1 = chunk.Item1;
+        global::System.ReadOnlySpan<global::Velocity> span2 = chunk.Item2;
+        for (int i = 0; i < span1.Length; i++)
+        {
+            Move(ref span1[i], in span2[i], dt);
+        }
+    }
+}
+```
+
+### 지원 시그니처
+
+| 매개변수 | 의미 | 규칙 |
+|---|---|---|
+| `ref T` | 컴포넌트, 읽기·쓰기(`Span<T>`의 i번째) | `T`는 struct(`Nullable<T>`·ref struct 제외). 컴포넌트는 1~4개, `Without`이 있으면 1~2개 |
+| `in T` | 컴포넌트, 읽기 전용(`ReadOnlySpan<T>`) | 같음. 같은 타입을 두 번 쓰면 NORU005 |
+| `Entity e`(값) | 현재 엔티티 핸들(`chunk.EntityAt(i)`) | 하나만. 위치는 어디든(컴포넌트 앞·사이·뒤) |
+| 그 밖의 값 매개변수 | `Run…`의 매개변수로 같은 순서·이름·형식으로 전달(`float dt`, `CommandBuffer`, 설정 struct, 컬렉션 등) | 마지막 컴포넌트 뒤에만. 기본값·`params`는 옮기지 않는다 |
+
+- 메서드: `static`, `void`, 제네릭 아님. 담는 형식과 모든 바깥 형식은 `partial`이고 제네릭이 아닌 class·struct·record다.
+- 생성 메서드 이름은 `Run{메서드 이름}`이다. 최상위 비제네릭 `static class`면 `World` 확장 메서드(`world.RunMove(dt)`), 그 밖(중첩 형식, static이 아닌 형식)은 일반 정적 메서드(`Outer.Inner.RunMove(world, dt)`)다. 접근성은 시스템 메서드가 `public`이면 `public`, 아니면 `internal`이다.
+- 제외: `[EachSystem(Without = typeof(T))]` 하나. `EachWithout<T1, TExclude>`/`EachWithout<T1, T2, TExclude>`와 같은 조건이라 제외 1개·컴포넌트 2개까지다(제외 2개 이상 query는 라이브러리가 제공하지 않는다).
+- 동작은 손으로 쓴 `Each().Chunks()` 루프와 같다. 순회 중 구조 변경 규칙(다음 구간에서 `InvalidOperationException`), ref 유효 기간, 폐기된 월드의 `ObjectDisposedException`, 결과 엔티티 집합이 그대로다. 구조 변경은 `CommandBuffer` 인자로 받은 버퍼에 기록한다.
+- 같은 형식의 `[EachSystem]` 메서드는 생성 파일 하나(`<네임스페이스>.<형식>.EachSystems.g.cs`)에 모인다.
+
+### 진단
+
+문구는 라이브러리 예외 메시지처럼 영어다. 오류가 있는 메서드는 `Run…`을 만들지 않는다.
+
+| 규칙 | 심각도 | 조건 |
+|---|---|---|
+| NORU001 | 오류 | 메서드가 static이 아님 |
+| NORU002 | 오류 | 담는 형식이나 바깥 형식이 partial이 아님 |
+| NORU003 | 오류 | 컴포넌트가 4개 초과(`Without`이 있으면 2개 초과) |
+| NORU004 | 오류 | 컴포넌트 앞·사이의 값 매개변수(컴포넌트는 `ref`/`in`이어야 함), 또는 `out` 매개변수 |
+| NORU005 | 오류 | 같은 컴포넌트 타입이 두 번 |
+| NORU006 | 오류 | 반환 형식이 void가 아님 |
+| NORU007 | 오류 | 컴포넌트(`ref`/`in`) 매개변수가 없음 |
+| NORU008 | 오류 | 제네릭 메서드이거나 제네릭 형식 안에 있음 |
+| NORU009 | 오류 | `Run{이름}`이 이미 있는 멤버나 같은 형식의 다른 시스템(오버로드)과 겹침 |
+| NORU010 | 오류 | 컴포넌트나 `Without` 타입이 struct가 아님(class, `Nullable<T>`, ref struct 등) |
+| NORU011 | 오류 | `Entity`를 `ref`/`in`으로 받거나 두 개 이상 받음 |
+| NORU012 | 경고 | `Without` 타입이 컴포넌트에도 있음(결과가 항상 비어 있다). 코드는 생성한다 |
+| NORU013 | 오류 | 인터페이스 안에 선언함 |
+
+### 성능
+
+같은 이동 시스템(위치·속도·진영)을 손으로 쓴 A4, 생성 `Run…`, A1으로 돈 1프레임 시간 비율(손 A4 = 1.00, 낮을수록 빠름). 형태마다 별도 프로세스 5라운드의 중앙값이다. 할당은 모든 경우 0B다. 표 전체와 방법은 [성능 보고서](docs/perf/step-4-generator-2026-11-24.md).
+
+| 플랫폼 | 모양 | N=10k 생성 / A1 | N=100k 생성 / A1 |
+|---|---|---|---|
+| 네이티브 JIT | dense | 0.99 / 1.46 | 0.97 / 1.30 |
+| 네이티브 JIT | frag50 | 1.08 / 1.51 | 0.95 / 1.29 |
+| 네이티브 JIT | run4 | 1.01 / 1.46 | 0.96 / 1.28 |
+| NativeAOT | dense | 0.60 / 1.76 | 1.11 / 2.06 |
+| NativeAOT | frag50 | 0.52 / 1.75 | 0.93 / 2.02 |
+| NativeAOT | run4 | 0.51 / 1.83 | 0.91 / 1.89 |
+| WASM AOT | 전부 | 측정 못 함(발행 중 메모리 부족으로 중단) | 측정 못 함 |
+
+- JIT에서 생성 코드와 손 A4는 회차 사이 잡음(N=10k에서 ±10%) 안에서 같다. 시스템 메서드는 특성 없이도 인라인되고 안쪽 루프 기계어가 거의 같다. NativeAOT에서는 생성 코드가 손으로 쓴 본문 루프보다 빠르거나 같다.
+- 생성기는 시스템 메서드에 `AggressiveInlining`을 붙이지 않는다(붙인 변형이 이 본문에서 이득이 없었다). 본문이 커서 JIT 인라인 예산을 넘으면 호출이 남을 수 있다. 그때는 시스템 메서드에 직접 `[MethodImpl(MethodImplOptions.AggressiveInlining)]`을 붙이고 재 본다(큰 본문은 재지 않았다).
+
+### 엔진별 적용 요약
+
+| 환경 | 방법 | 상태 |
+|---|---|---|
+| 일반 .NET | `PackageReference Include="Noru.Ecs"`(패키지의 `analyzers/dotnet/cs/`) 또는 소스 참조 시 `<ProjectReference Include=".../Noru.Ecs.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />` | 확인함 |
+| Unity 6 | 생성기 DLL을 `Assets` 아래에 두고 Any Platform·Editor·Standalone을 끄고 라벨 `RoslynAnalyzer`. asmdef 안이면 그 어셈블리에만 적용 | 공식 문서로 확인, 실제 Unity에서는 확인 못 함 |
+| Unity 2022.3 이하 | 지원 못 함(Roslyn 3.8 요구, 생성기는 4.3) | 공식 문서로 확인 |
+| Godot 4 / Stride / MonoGame | csproj에 일반 .NET과 같은 방식 | 각 엔진 문서로 csproj·NuGet 사용까지만 확인. 엔진 빌드에서는 확인 못 함 |
+
+생성 파일을 보려면 csproj에 `<EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>`를 넣는다. `obj/<구성>/<TFM>/generated/Noru.Ecs.Generators/…/<형식>.EachSystems.g.cs`에 생긴다. 자세한 것은 [`docs/source-generator.md`](docs/source-generator.md).
+
+### 한계
+
+- 스케줄러 통합(자동 등록·순서)은 없다. `Run…`을 직접 부르거나 `scheduler.Add(ctx => ctx.World.RunX(...))`로 등록한다.
+- 쿼리 한계는 라이브러리와 같다: 컴포넌트 4개, 제외 1개(그때 컴포넌트 2개). 선택적 컴포넌트(`Has`로 분기), 여러 쿼리를 한 시스템에서 도는 형태는 지원하지 않는다. 그런 시스템은 손으로 `Each`/`Chunks`를 쓴다.
+- 구간 단위 코드(구간마다 지역 누적 후 합치기, 구간 전체 SIMD 처리)는 만들 수 없다. 생성 루프는 엔티티마다 시스템 메서드를 한 번 부른다.
+- 추가 인자의 기본값·`params`·`scoped`는 옮기지 않는다. 마지막 컴포넌트 뒤의 값 struct는 컴포넌트가 아니라 추가 인자가 된다(호출부에서 인자 누락 오류로 드러난다).
+- 서로 다른 static class에 같은 이름·같은 매개변수의 시스템이 있으면 두 확장 메서드가 호출부에서 모호해질 수 있다(생성기는 형식 사이 충돌을 검사하지 않는다). 클래스 이름으로 부르면(`MoveSystems.RunMove(world, dt)`) 된다.
+- Unity 2022.3 이하(Roslyn 3.8)에서는 생성기가 로드되지 않는다.
 
 ## 보장과 계약
 
@@ -221,10 +341,11 @@ readonly record struct Expired(Entity Entity);
 
 ```sh
 dotnet run --project tests/ContractTests -c Release
+dotnet run --project tests/GeneratorTests -c Release
 dotnet pack src/Noru.Ecs -c Release -o artifacts
 ```
 
-ContractTests는 외부 프레임워크 없는 실행형 assertion suite다. 단위 계약 테스트, 고정 시드 차등 퍼즈 두 가지(4,000 시퀀스 x 80단계, 그리고 1~10행 청크와 `Spawn`을 섞은 아키타입 변형 4,000 x 120단계. Dictionary 기반 참조 모델과 비교하고 매 단계 내부 저장 불변식도 검사, 실패 시 시드와 최근 연산 로그 출력), 미니 게임 루프 통합 시나리오 두 개(직접 루프, 스케줄러·이벤트·용량 성장), 공개 API 스냅샷 비교를 함께 돈다. 공개 API를 의도적으로 바꿨으면 `NORU_ECS_UPDATE_API=1`로 한 번 실행해 `docs/public-api.txt`를 다시 만들고 함께 커밋한다. `dotnet test` 기반 탐색은 제공하지 않는다.
+ContractTests는 외부 프레임워크 없는 실행형 assertion suite다. 단위 계약 테스트, 고정 시드 차등 퍼즈 두 가지(4,000 시퀀스 x 80단계, 그리고 1~10행 청크와 `Spawn`을 섞은 아키타입 변형 4,000 x 120단계. Dictionary 기반 참조 모델과 비교하고 매 단계 내부 저장 불변식도 검사, 실패 시 시드와 최근 연산 로그 출력), 미니 게임 루프 통합 시나리오 두 개(직접 루프, 스케줄러·이벤트·용량 성장), 공개 API 스냅샷 비교를 함께 돈다. GeneratorTests는 생성기 단위 시험(입력 소스를 Roslyn 4.3.0·C# 9로 컴파일해 생성 결과, 모든 진단, 증분 캐시, 이름 충돌을 검사)과 생성된 `Run…`을 실제 월드에서 불러 손으로 쓴 `Each().Chunks()` 루프와 상태를 대조하는 실행 계약 시험을 함께 돈다. 패키지에는 생성기가 `analyzers/dotnet/cs/`로 들어간다. 공개 API를 의도적으로 바꿨으면 `NORU_ECS_UPDATE_API=1`로 한 번 실행해 `docs/public-api.txt`를 다시 만들고 함께 커밋한다. `dotnet test` 기반 탐색은 제공하지 않는다.
 
 market-ccg에서 git submodule(`libraries/noru-ecs`)로 소비할 때는 그 저장소 루트에서 `mise run test:ecs`, `mise run pack:ecs`, `mise run test:ecs:compare`, `mise run test:ecs:browser`를 쓴다.
 

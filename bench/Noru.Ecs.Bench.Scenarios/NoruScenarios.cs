@@ -506,6 +506,7 @@ public static class NoruScenarios
         yield return new MoveSparse(each: true);
         yield return new Churn();
         yield return new ChurnSpawn();
+        foreach (var s in MoveSystemScenario.All()) yield return s;   // 소스 생성기 비교(GeneratedScenarios.cs)
         yield return new AddRemove();
         yield return new CreateDestroy("createset");
         yield return new CreateDestroy("spawn");

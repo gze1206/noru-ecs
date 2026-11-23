@@ -20,6 +20,7 @@ static class GeneratorUnitTests
         ("gen-name-conflict", NameConflict),
         ("gen-incremental-cache", Incremental),
         ("gen-no-reflection-in-output", NoReflection),
+        ("gen-readme-example-compiles", ReadmeExample),
     };
 
     const string Usings = "using Noru.Ecs;\nusing Game;\n";
@@ -401,5 +402,48 @@ static class GeneratorUnitTests
         Harness.CompilesClean(r);
         foreach (var banned in new[] { "System.Reflection", "typeof(", "GetType(", "Activator", "MakeGenericType", "Emit", "dynamic" })
             Check.True(!r.Source().Contains(banned), "generated code contains " + banned);
+    }
+
+    static void ReadmeExample()
+    {
+        // README "시스템 작성" 예제(전역 네임스페이스, record struct 컴포넌트, 스케줄러 등록)가 C# 10에서 경고 없이 컴파일된다.
+        var r = Harness.Run(LanguageVersion.CSharp10, """
+            using Noru.Ecs;
+
+            public static partial class MoveSystems
+            {
+                [EachSystem]
+                static void Move(ref Position p, in Velocity v, float dt)
+                {
+                    p.X += v.X * dt;
+                    p.Y += v.Y * dt;
+                }
+
+                [EachSystem(Without = typeof(Frozen))]
+                static void Expire(Entity e, ref Lifetime life, float dt, CommandBuffer commands)
+                {
+                    life = life with { Seconds = life.Seconds - dt };
+                    if (life.Seconds <= 0) commands.Destroy(e);
+                }
+            }
+
+            public static class Game
+            {
+                public static void Register(Scheduler scheduler)
+                {
+                    scheduler.Add(ctx => ctx.World.RunMove(ctx.DeltaTime));
+                    scheduler.Add(ctx => ctx.World.RunExpire(ctx.DeltaTime, ctx.Commands));
+                }
+            }
+
+            public struct Position { public float X, Y; }
+            public struct Velocity { public float X, Y; }
+            public readonly record struct Lifetime(float Seconds);
+            public readonly record struct Frozen;
+            """);
+        Harness.CompilesClean(r);
+        Contains(r.Source(), "internal static void RunMove(this global::Noru.Ecs.World world, float dt)");
+        Contains(r.Source(), "world.EachWithout<global::Lifetime, global::Frozen>().Chunks()");
+        Contains(r.Source(), "Expire(chunk.EntityAt(i), ref span1[i], dt, commands);");
     }
 }
