@@ -18,9 +18,9 @@
 
 ### 지원 타깃
 
-`net11.0`(최신 .NET)과 `netstandard2.1`(.NET Core 3.0 이상, .NET 8 포함)을 함께 빌드한다. 공개 API와 동작은 두 타깃이 같다. `net11.0`은 BCL의 최신 API를 쓰고, `netstandard2.1`은 없는 API만 `#if`로 대체한다(`Guard`, `init` 폴리필). 직접 순회는 두 타깃이 같은 코드다(`unsafe`·`Unsafe`·`MemoryMarshal`을 쓰지 않는다). POH(`GC.AllocateArray(pinned: true)`)는 쓰지 않는다(근거: `docs/perf/step-1-2-2026-11-23.md`). Godot/Unity 같은 .NET 8 이하 호스트는 `netstandard2.1`을 쓴다.
+`net11.0`(최신 .NET)과 `netstandard2.1`(.NET Core 3.0 이상, .NET 8 포함)을 함께 빌드한다. 공개 API와 동작은 두 타깃이 같다. `net11.0`은 BCL의 최신 API를 쓰고, `netstandard2.1`은 없는 API만 `#if`로 대체한다(`Guard`, `init` 폴리필). 직접 순회는 두 타깃이 같은 코드다(`unsafe`·`Unsafe`·`MemoryMarshal`을 쓰지 않는다). POH(`GC.AllocateArray(pinned: true)`)는 쓰지 않는다(근거: `docs/perf/step-1-2-2026-11-24.md`). Godot/Unity 같은 .NET 8 이하 호스트는 `netstandard2.1`을 쓴다.
 
-- 두 타깃 모두 계약 테스트 29개가 통과한다. `netstandard2.1`은 실제 .NET 8 런타임(Docker `sdk:8.0`)에서 `scripts/test-docker-net8.sh`로 확인했다. 이 검증이 Dispose 뒤 이벤트 값이 풀리지 않던 문제를 잡아 고쳤다.
+- 두 타깃 모두 계약 테스트 36개가 통과한다. `netstandard2.1`은 실제 .NET 8 런타임(Docker `sdk:8.0`)에서 `scripts/test-docker-net8.sh`로 확인했다(직접 순회를 추가한 2단계에서는 Docker 대신 net8.0으로 빌드한 테스트를 설치된 .NET 8 런타임으로 돌려 확인했다). 이 검증이 Dispose 뒤 이벤트 값이 풀리지 않던 문제를 잡아 고쳤다.
 - `netstandard2.1` 산출물에서 `init` 마커 형식은 내부 폴리필이며 공개 API에 나타나지 않는다.
 - 타깃을 지정해 테스트하려면 `dotnet run --project tests/ContractTests -c Release -p:NoruEcsTfm=netstandard2.1`처럼 준다.
 - Godot·Redot·Stride에서 실제로 참조되는지는 확인 못 함.
@@ -89,7 +89,7 @@ readonly record struct Frozen;
 readonly record struct Expired(Entity Entity);
 ```
 
-- 핫패스(특히 브라우저 WASM)에서는 구간 순회가 가장 빠르다: `foreach (var c in w.Each<Position, Velocity>().Chunks()) { var ps = c.Item1; var vs = c.Item2; for (int i = 0; i < ps.Length; i++) ps[i] = ...; }`. 구간 길이는 엔티티 배치에 따라 1 이상 임의다.
+- 구간 순회: `foreach (var c in w.Each<Position, Velocity>().Chunks()) { var ps = c.Item1; var vs = c.Item2; for (int i = 0; i < ps.Length; i++) ps[i] = ...; }`. 구간 길이는 엔티티 배치에 따라 1 이상 임의다. 대부분 엔티티가 같은 컴포넌트를 가진 월드(구간이 길다)에서는 모든 플랫폼에서 가장 빠르고, 브라우저 WASM AOT에서는 엔티티 열거자보다 크게 빠르다. 구간이 짧게 쪼개진 월드(일부만 컴포넌트를 가짐)에서는 네이티브에서 엔티티 열거자보다 느릴 수 있다(수치: `docs/perf/step-1-2-2026-11-24.md`). 구간 안 누적값은 구간마다 지역 변수에 모은다(바깥 변수에 바로 더하면 JIT가 메모리에 두어 느려진다).
 - 핸들 스냅샷이 필요하면(순회 중 즉시 구조 변경, 정렬, 다음 프레임까지 보관) `CopyQuery`를 쓴다. 버퍼는 한 번 할당해 재사용하고, 반환값이 길이보다 크면 `world.Capacity` 크기로 다시 잡는다.
 - `CopyQuery` 결과는 핸들 스냅샷이다. 같은 프레임에 즉시(`world.Destroy`) 파괴했다면 이후 원소는 `world.Has`/`IsAlive`로 다시 확인한다. 버퍼에 기록한 변경은 Flush 전까지 월드에 보이지 않는다.
 - 버퍼보다 매칭이 많으면 반환값이 길이보다 크다. 잘린 나머지가 필요하면 더 큰 버퍼로 다시 부른다. 매칭 수는 `world.Capacity`를 넘지 않으므로 그 크기로 잡으면 한 번에 들어간다.
@@ -208,7 +208,7 @@ package는 `0.1.0-alpha.1`, TFM `net11.0`이다. 버전·명칭은 실험용이�
 
 ## 현재 비용과 한계
 
-type별 `Capacity` 길이의 존재 표시 배열과 처음 쓸 때 할당하는 256 슬롯 값 페이지, 성장 때 슬롯·존재 배열 전체 복사(값 페이지는 복사하지 않음), O(Capacity) query(`Each`도 같은 선형 스캔이며 페이지가 없는 구간은 건너뛴다), `Query*` 결과 배열과 명령 객체 할당(`Each`, `CopyQuery*`, `CopyEntities`, `Get`은 할당 없음). 컴포넌트 타입마다 프로세스에서 한 번 부여하는 정수 번호로 월드별 저장소 배열을 직접 인덱싱한다(`Dictionary<Type, ...>` 조회 없음). sparse-set/SoA 최적화 아님. 수치는 `docs/perf/`에 있다. 리소스 조회는 `Dictionary<Type, object>`라 struct 리소스는 boxing된다. 코어 라이브러리의 NativeAOT·trimming 경고 검사는 확인 못 함. 브라우저 WASM 빌드는 `browser/` 샘플과 tiny-loop-jam에서 통과했다.
+type별 `Capacity` 길이의 존재 표시 배열과 처음 쓸 때 할당하는 256 슬롯 값 페이지, 성장 때 슬롯·존재 배열 전체 복사(값 페이지는 복사하지 않음), O(Capacity) query(`Each`도 같은 선형 스캔이며 페이지가 없는 구간은 건너뛴다), `Query*` 결과 배열과 명령 객체 할당(`Each`, `CopyQuery*`, `CopyEntities`, `Get`은 할당 없음). 컴포넌트 타입마다 프로세스에서 한 번 부여하는 정수 번호로 월드별 저장소 배열을 직접 인덱싱한다(`Dictionary<Type, ...>` 조회 없음). sparse-set/SoA 최적화 아님. 수치는 `docs/perf/`에 있다. 리소스 조회는 `Dictionary<Type, object>`라 struct 리소스는 boxing된다. 코어 라이브러리의 trim·AOT 분석기 경고와 NativeAOT·WASM publish 경고는 0건이다(`docs/perf/`). 브라우저 WASM 빌드는 `browser/` 샘플과 tiny-loop-jam에서 통과했다.
 
 설계·검증 문서는 market-ccg 저장소의 `docs/ecs/`에 있다. 패키지에는 이 README만 포함한다. `browser/`는 별도 실행 샘플이며 core NuGet에 포함되는 런타임/renderer가 아니다.
 

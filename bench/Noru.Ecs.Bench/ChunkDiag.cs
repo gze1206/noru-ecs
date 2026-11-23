@@ -2,7 +2,8 @@ using BenchmarkDotNet.Attributes;
 
 namespace Noru.Ecs.Bench;
 
-// 임시 진단: 공개 Chunks 구현과 같은 일을 하는 구간 프로토타입(내부 직접 접근)의 차이를 같은 프로세스에서 잰다.
+// 진단: 공개 Chunks 구현과 같은 일을 하는 구간 프로토타입(내부 직접 접근)의 차이를 같은 프로세스에서 잰다.
+// 보고서 2단계 "구간 루프 누적 변수" 항목의 근거다(바깥 누적 변수가 MoveNext 호출을 건너 살아 있으면 느려진다).
 public class ChunkDiag
 {
     [Params(10_000)] public int N;

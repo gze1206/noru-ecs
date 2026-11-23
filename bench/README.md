@@ -29,7 +29,8 @@ mise -C bench run bench:wasm:publish -- -Variants baseline,aot   # 일부 변형
 ```
 
 브라우저 드라이버만 따로: `cd bench/browser; bun install --frozen-lockfile; bun run run.ts [baseline aot ...]`.
-환경 변수 `BENCH_QUICK=1`(N=1,000만), `BENCH_OUT=<폴더>`(결과 폴더), `BENCH_LOAD_ONLY=1`(로딩만).
+환경 변수 `BENCH_QUICK=1`(N=1,000만), `BENCH_OUT=<폴더>`(결과 폴더), `BENCH_LOAD_ONLY=1`(로딩만), `BENCH_FILTER=<정규식>`(시나리오 이름), `BENCH_N=10000,100000`, `BENCH_SKIP_RENDER=1`, `BENCH_RENDER_BASE=1`(1단계의 두 렌더 경로만).
+단순 러너도 `BENCH_FILTER`를 읽는다. `dotnet run -c Release --project bench/Noru.Ecs.Bench -- chunkstats`는 월드 모양별 구간 길이 분포를 출력한다.
 스크립트는 `bench/mise.toml`의 dotnet(11.0.100)을 `mise which`로 찾는다. mise task 안의 PATH에서 시스템 dotnet이 먼저 잡히기 때문이다.
 
 결과는 모두 무시되는 `artifacts/bench/` 아래에 쌓인다.
@@ -46,6 +47,12 @@ mise -C bench run bench:wasm:publish -- -Variants baseline,aot   # 일부 변형
 | `churn/10pct` | 생존 10% 파괴 + 같은 수 생성(초당 10% churn의 1초 분량, 슬롯 재사용과 세대 증가 포함) |
 | `addremove/10pct` | 생존 10%에 Health 추가 후 제거 |
 | `query{1,2,4}/{query,copyquery}` | 컴포넌트 1/2/4개 query 후 각 결과의 `Position.X` 읽기 |
+| `move/{each,chunks}`, `query{1,2,4}/each`, `move/sparse-cap100000/each` | 2단계 직접 순회(`World.Each` 열거자, `Each().Chunks()` 구간) |
+| `move/proto-visitor`, `move/proto-chunk` | 공개 API가 아닌 프로토타입(struct 방문자, 페이지 Span + 존재 마스크). 내부 저장소를 `InternalsVisibleTo`로 읽는다 |
+| `move-<모양>/{copyquery,each,chunks,proto-visitor}` | 구간이 쪼개진 월드: `frag10/50/90`(진영 무작위 결손), `runL`(구간 길이 L 고정), `holes10`(무작위 10% 파괴), `churned`(churn 10회 직후). N=10k/100k |
+
+BenchmarkDotNet에는 `AccessForms`(형태×월드 모양 비교), `ChunkDiag`(구간 루프 누적 변수 진단), `PohProbe`(POH 페이지 할당·순회)가 있다.
+브라우저 렌더 경로에는 1단계의 `copy`/`view`에 더해 `Each` 시뮬레이션, `pinned`(POH 고정 배열 + JS 힙 뷰, 복사 없음), `pages`(값 페이지를 페이지마다 주소로 넘겨 그대로 그림, 프로토타입)가 있다.
 
 ## 주의
 
