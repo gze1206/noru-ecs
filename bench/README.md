@@ -1,6 +1,6 @@
 # Noru.Ecs 벤치
 
-측정 전용 코드다. 라이브러리(`src/Noru.Ecs`)와 그 프로젝트 파일은 바꾸지 않는다. 최적화 설정은 여기 벤치 프로젝트에서만 켠다.
+벤치 디렉터리는 측정 전용 코드다. 벤치 작업은 라이브러리(`src/Noru.Ecs`)와 라이브러리 프로젝트 파일을 바꾸지 않는다. 최적화 설정은 벤치 프로젝트에서만 켠다.
 결과 해석과 수치는 [`docs/perf/`](../docs/perf/)에 있다.
 
 | 경로 | 내용 |
@@ -29,16 +29,16 @@ mise -C bench run bench:wasm:load        # publish된 변형의 로딩 시간만
 mise -C bench run bench:wasm:publish -- -Variants baseline,aot   # 일부 변형만 publish
 ```
 
-브라우저 드라이버만 따로: `cd bench/browser; bun install --frozen-lockfile; bun run run.ts [baseline aot ...]`.
-환경 변수 `BENCH_QUICK=1`(N=1,000만), `BENCH_OUT=<폴더>`(결과 폴더), `BENCH_LOAD_ONLY=1`(로딩만), `BENCH_FILTER=<정규식>`(시나리오 이름), `BENCH_N=10000,100000`, `BENCH_SKIP_RENDER=1`, `BENCH_RENDER_BASE=1`(1단계의 두 렌더 경로만).
-단순 러너도 `BENCH_FILTER`를 읽는다. `dotnet run -c Release --project bench/Noru.Ecs.Bench -- chunkstats`는 월드 모양별 구간 길이 분포를, `-- chunksweep [out.json]`은 청크 크기별 측정을, `-- memstats [out.json]`은 메모리를 낸다. `python bench/scripts/step3-compare.py <json...>`는 러너 JSON을 플랫폼별로 나란히 표로 만든다.
-스크립트는 `bench/mise.toml`의 dotnet(11.0.100)을 `mise which`로 찾는다. mise task 안의 PATH에서 시스템 dotnet이 먼저 잡히기 때문이다.
+브라우저 드라이버만 따로 실행하려면: `cd bench/browser; bun install --frozen-lockfile; bun run run.ts [baseline aot ...]`.
+드라이버는 다음 환경 변수를 읽는다: `BENCH_QUICK=1`(N=1,000만), `BENCH_OUT=<폴더>`(결과 폴더), `BENCH_LOAD_ONLY=1`(로딩만), `BENCH_FILTER=<정규식>`(시나리오 이름), `BENCH_N=10000,100000`, `BENCH_SKIP_RENDER=1`, `BENCH_RENDER_BASE=1`(1단계의 두 렌더 경로만).
+단순 러너도 `BENCH_FILTER`를 읽는다. `dotnet run -c Release --project bench/Noru.Ecs.Bench -- chunkstats`는 월드 모양별 구간 길이 분포를 낸다. `-- chunksweep [out.json]`은 청크 크기별 측정을 낸다. `-- memstats [out.json]`은 메모리를 낸다. `python bench/scripts/step3-compare.py <json...>`는 러너 JSON을 플랫폼별로 나란히 표로 만든다.
+스크립트는 `bench/mise.toml`의 dotnet(11.0.100)을 `mise which`로 찾는다. mise task 안의 PATH에서는 시스템 dotnet이 먼저 잡히기 때문이다.
 
-결과는 모두 무시되는 `artifacts/bench/` 아래에 쌓인다.
+결과는 모두 git이 무시하는 `artifacts/bench/` 아래에 쌓인다.
 
 ## 시나리오
 
-모든 엔티티는 위치·속도·진영을 갖는다(4종 query와 그 비교만 Health 추가). 시간은 연산 1회 기준이다.
+모든 엔티티는 위치·속도·진영을 갖는다(4종 query와 4종 query의 비교만 Health 추가). 시간은 연산 1회 기준이다.
 
 | 이름 | 1회의 의미 |
 |---|---|
@@ -54,13 +54,13 @@ mise -C bench run bench:wasm:publish -- -Variants baseline,aot   # 일부 변형
 | `churn/10pct-spawn`, `lifecycle/{createset,spawn,spawnset}` | 3단계 생성 경로 비교(`Create`+`Set`, `Spawn`, `Spawn(기본값)`+`Set`). lifecycle은 N개 생성 후 모두 파괴 |
 | `access/{get3,tryget3,set1,has1,isalive}-{slot,shuffled}`, `access-frag50/get3-*` | 핸들 임의 접근(슬롯 순서 또는 무작위 순서) |
 
-3단계에서는 이전 백엔드(커밋 `29c200c`의 타입별 저장소)를 벤치 전용 사본으로 두고 같은 시나리오를 나란히 쟀다. 결과를 받아들인 뒤 그 사본을 지웠다. 이전 수치와 비교는 [`docs/perf/step-3-archetype-2026-11-24.md`](../docs/perf/step-3-archetype-2026-11-24.md)에 있다. 결과 JSON의 `backend` 필드는 형식 유지용으로 남았다(지금은 `archetype`뿐).
+작업자는 3단계에서 이전 백엔드(커밋 `29c200c`의 타입별 저장소)를 벤치 전용 사본으로 두고 같은 시나리오를 나란히 쟀다. 작업자는 결과를 받아들인 뒤 사본을 지웠다. 이전 수치와 비교는 [`docs/perf/step-3-archetype-2026-11-24.md`](../docs/perf/step-3-archetype-2026-11-24.md)에 있다. 결과 JSON의 `backend` 필드는 형식 유지용으로 남았다(지금은 `archetype`뿐).
 
-BenchmarkDotNet에는 `AccessForms`(형태×월드 모양 비교), `PohProbe`(POH 페이지 할당·순회)가 있다.
-브라우저 렌더 경로에는 1단계의 `copy`/`view`에 더해 `Each` 시뮬레이션, `pinned`(POH 고정 배열 + JS 힙 뷰, 복사 없음), `pages`(값 페이지를 페이지마다 주소로 넘겨 그대로 그림, 프로토타입)가 있다.
+BenchmarkDotNet 벤치에는 `AccessForms`(형태×월드 모양 비교), `PohProbe`(POH 페이지 할당·순회)가 있다.
+브라우저 렌더 경로에는 1단계의 `copy`/`view`에 더해 다음이 있다: `Each` 시뮬레이션, `pinned`(POH 고정 배열 + JS 힙 뷰, 복사 없음), `pages`(값 페이지를 페이지마다 주소로 넘겨 그대로 그림, 프로토타입).
 
 ## 주의
 
-- BenchmarkDotNet 0.15.8은 .NET 11을 런타임으로 인식하지 못해 기본(별도 프로세스) 툴체인이 실패한다. `InProcessEmitToolchain`으로 돈다.
-- 단순 러너는 샘플 하나가 최소 10ms가 되도록 Run을 묶고 1회 평균을 낸다. 백분위는 묶음 단위다. 브라우저 타이머 해상도 때문이다.
-- Arch/Friflo는 수명 계약(세대 핸들 검증, 월드 귀속, 스냅샷 query)이 달라 같은 일을 하지 않는다. 순위가 아니라 참고 값이다.
+- BenchmarkDotNet 0.15.8은 .NET 11을 런타임으로 인식하지 못한다. 그래서 기본(별도 프로세스) 툴체인이 실패한다. 벤치는 `InProcessEmitToolchain`으로 돈다.
+- 단순 러너는 샘플 하나가 최소 10ms가 되도록 Run을 묶고 1회 평균을 낸다. 백분위는 묶음 단위다. 묶음 실행은 브라우저 타이머 해상도 때문이다.
+- Arch/Friflo는 수명 계약(세대 핸들 검증, 월드 귀속, 스냅샷 query)이 다르다. 그래서 Arch/Friflo는 같은 일을 하지 않는다. Arch/Friflo 값은 순위가 아니라 참고 값이다.
