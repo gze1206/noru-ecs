@@ -359,7 +359,7 @@ package는 `0.1.0-alpha.1`, TFM `net11.0`이다. 버전·명칭은 실험용이�
 
 아키타입 청크 저장(3단계). `Each`/`Chunks`는 일치 아키타입의 청크만 돈다(슬롯 선형 스캔 없음). `Query`/`CopyQuery`는 매칭 수 + 용량/64에 비례한다. 성장 때 슬롯 표만 복사한다(청크는 복사하지 않음). 컴포넌트 추가·제거는 행 복사 이동이고, 아키타입·청크·이동 경로를 처음 만들 때만 할당한다(`Each`, `CopyQuery*`, `CopyEntities`, `Get`, `Spawn`·파괴·추가·제거 반복은 정상 상태에서 할당 없음). `Query*` 결과 배열과 명령 객체는 할당한다. 컴포넌트 타입마다 프로세스에서 한 번 부여하는 정수 번호로 아키타입의 열 위치 표를 직접 인덱싱한다(`Dictionary<Type, ...>` 조회 없음). 수치는 `docs/perf/`에 있다. 리소스 조회는 `Dictionary<Type, object>`라 struct 리소스는 boxing된다. 코어 라이브러리의 trim·AOT 분석기 경고와 NativeAOT·WASM publish 경고는 0건이다(`docs/perf/`). 브라우저 WASM 빌드는 `browser/` 샘플과 tiny-loop-jam에서 통과했다.
 
-설계·검증 문서는 market-ccg 저장소의 `docs/ecs/`에 있다. 패키지에는 이 README만 포함한다. `browser/`는 별도 실행 샘플이며 core NuGet에 포함되는 런타임/renderer가 아니다.
+설계·검증 문서는 market-ccg 저장소의 `docs/ecs/`에 있다. 패키지에는 이 README와 라이선스 파일(NOTICE, LICENSE, LICENSE-CAFFEINEWARE, 이 셋을 합친 LICENSE-PACKAGE.txt)만 포함한다. `browser/`는 별도 실행 샘플이며 core NuGet에 포함되는 런타임/renderer가 아니다.
 
 ## 이력과 라이선스
 
@@ -368,13 +368,13 @@ package는 `0.1.0-alpha.1`, TFM `net11.0`이다. 버전·명칭은 실험용이�
 
 ## 라이선스
 
-Noru.Ecs는 [Apache License 2.0](LICENSE)과 [Caffeineware License](LICENSE-CAFFEINEWARE) 중 하나를 골라 쓸 수 있다(SPDX: `Apache-2.0 OR LicenseRef-Caffeineware`). 두 라이선스 모두 용도 제한이 없고, 어느 쪽을 골라도 합법이다. 고지는 [NOTICE](NOTICE)에 있다.
+Noru.Ecs는 [Apache License 2.0](LICENSE)과 [Caffeineware License](LICENSE-CAFFEINEWARE) 중 하나를 골라 쓸 수 있다(SPDX 식: `Apache-2.0 OR LicenseRef-Caffeineware`, `LicenseRef-Caffeineware`는 SPDX 목록에 없는 자체 식별자다). 두 라이선스 모두 용도 제한이 없으며, 어느 쪽이든 그 조건을 지키면 된다. 고지는 [NOTICE](NOTICE)에 있다.
 
 목적별 권장:
 
 | 목적 | 권장 | 이유 |
 |---|---|---|
-| 상업 제품, 법적 안정성이 필요한 배포 | Apache-2.0 | 특허 허여 조항과 널리 검토된 조문이 있다. NOTICE 동봉 등 조건을 따른다 |
-| 학습, 비영리, 개인 사용 | Caffeineware | 저작권 고지만 유지하면 되는 짧은 허용형 문구다 |
+| 상업 제품, 법적 안정성이 필요한 배포 | Apache-2.0 | 명시적 특허 허여와 널리 검토된 조문이 있다. 라이선스 사본 제공과 NOTICE 고지 포함(4(d)) 등 조건을 따른다 |
+| 학습, 비영리, 개인 사용 | Caffeineware | 저작권 고지와 라이선스 문구를 유지하면 되는 짧은 허용형 문구다. 명시적 특허 허여는 없다 |
 
 쓸모가 있었고 만날 일이 생기면 커피 한 잔이나 몬스터 에너지 울트라(Monster Energy Ultra) 한 캔을 사 주면 좋겠다. 권유일 뿐 어느 라이선스의 조건도 아니다. 상표명은 취향을 밝히는 표기이며 해당 제품·회사의 보증이나 제휴를 뜻하지 않는다.
