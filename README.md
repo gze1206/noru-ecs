@@ -353,7 +353,7 @@ ContractTests는 외부 프레임워크 없는 실행형 assertion suite다. 단
 
 market-ccg에서 git submodule(`libraries/noru-ecs`)로 소비할 때는 그 저장소 루트에서 `mise run test:ecs`, `mise run pack:ecs`, `mise run test:ecs:compare`, `mise run test:ecs:browser`를 쓴다.
 
-package는 `0.1.0-alpha.1`, TFM `net11.0`이다. 버전·명칭은 실험용이며 NuGet 공개 게시/라이선스/ID 소유권은 별도 결정이다. 생성된 nupkg가 NuGet 형식이라는 것과 외부 배포 준비가 끝났다는 것은 다르다.
+package는 `0.1.0-alpha.1`, TFM `net11.0`이다. 버전·명칭은 실험용이며 NuGet 공개 게시 시점과 ID 소유권은 별도 결정이다. 생성된 nupkg가 NuGet 형식이라는 것과 외부 배포 준비가 끝났다는 것은 다르다.
 
 ## 현재 비용과 한계
 
@@ -364,4 +364,17 @@ package는 `0.1.0-alpha.1`, TFM `net11.0`이다. 버전·명칭은 실험용이�
 ## 이력과 라이선스
 
 - market-ccg 저장소의 `libraries/PresentationEcs`에서 이력을 보존해 분리했다. 작업명 PresentationEcs를 Noru.Ecs로 바꿨다(2026-11-21).
-- 라이선스: 미정, 공개 전에 정한다. 공개 게시 시점과 NuGet ID 소유권도 아직 정하지 않았다.
+- 라이선스: 아래 "라이선스" 절. 공개 게시 시점과 NuGet ID 소유권은 아직 정하지 않았다.
+
+## 라이선스
+
+Noru.Ecs는 [Apache License 2.0](LICENSE)과 [Caffeineware License](LICENSE-CAFFEINEWARE) 중 하나를 골라 쓸 수 있다(SPDX: `Apache-2.0 OR LicenseRef-Caffeineware`). 두 라이선스 모두 용도 제한이 없고, 어느 쪽을 골라도 합법이다. 고지는 [NOTICE](NOTICE)에 있다.
+
+목적별 권장:
+
+| 목적 | 권장 | 이유 |
+|---|---|---|
+| 상업 제품, 법적 안정성이 필요한 배포 | Apache-2.0 | 특허 허여 조항과 널리 검토된 조문이 있다. NOTICE 동봉 등 조건을 따른다 |
+| 학습, 비영리, 개인 사용 | Caffeineware | 저작권 고지만 유지하면 되는 짧은 허용형 문구다 |
+
+쓸모가 있었고 만날 일이 생기면 커피 한 잔이나 몬스터 에너지 울트라(Monster Energy Ultra) 한 캔을 사 주면 좋겠다. 권유일 뿐 어느 라이선스의 조건도 아니다. 상표명은 취향을 밝히는 표기이며 해당 제품·회사의 보증이나 제휴를 뜻하지 않는다.

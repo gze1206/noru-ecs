@@ -11,9 +11,22 @@
     <Description>Experimental foundation for a presentation-oriented ECS. No stability or performance guarantees.</Description>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <Authors>gze1206</Authors>
+    <Copyright>Copyright 2026 gze1206</Copyright>
+    <!--
+      라이선스는 Apache-2.0 OR LicenseRef-Caffeineware다. nuget.org는 OSI·FSF 승인 SPDX 식별자만 식으로 받고
+      LicenseRef-*는 인식하지 않으므로(NU5124) 식 대신 NOTICE를 라이선스 파일로 지정하고 두 전문을 함께 싣는다.
+    -->
+    <PackageLicenseFile>NOTICE</PackageLicenseFile>
+    <PackageProjectUrl>https://github.com/gze1206/noru-ecs</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/gze1206/noru-ecs</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
   </PropertyGroup>
   <ItemGroup>
     <None Include="../../README.md" Pack="true" PackagePath="/" />
+    <None Include="../../NOTICE" Pack="true" PackagePath="/" />
+    <None Include="../../LICENSE" Pack="true" PackagePath="/" />
+    <None Include="../../LICENSE-CAFFEINEWARE" Pack="true" PackagePath="/" />
   </ItemGroup>
   <!--
     소스 생성기([EachSystem] → Run…)를 이 패키지의 analyzers/dotnet/cs/에 넣는다. PackageReference 하나로 특성(이 DLL)과 생성기(분석기)가 함께 붙는다.
