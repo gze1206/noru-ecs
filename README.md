@@ -365,6 +365,7 @@ package는 `0.1.0-alpha.1`, TFM `net11.0`이다. 버전·명칭은 실험용이�
 
 - market-ccg 저장소의 `libraries/PresentationEcs`에서 이력을 보존해 분리했다. 작업명 PresentationEcs를 Noru.Ecs로 바꿨다(2026-11-21).
 - 라이선스: 아래 "라이선스" 절. 공개 게시 시점과 NuGet ID 소유권은 아직 정하지 않았다.
+- 보안 문제 보고는 [SECURITY.md](SECURITY.md), 이슈와 PR 규칙은 [CONTRIBUTING.md](CONTRIBUTING.md)를 따른다.
 
 ## 라이선스
 
