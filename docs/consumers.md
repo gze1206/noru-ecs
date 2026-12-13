@@ -11,8 +11,8 @@
 
 | 프로젝트 | 서브모듈 경로 | 반영 뒤 검증 | 핀 선언 |
 |---|---|---|---|
-| tiny-loop-jam | `libraries/noru-ecs` | `mise run build`, `mise run verify` | 없음(서브모듈 인덱스만) |
-| market-ccg | `libraries/noru-ecs` | `mise run skills:check`, `mise run test:ecs` | `docs/conventions/harness.md`의 `harness:submodule` 블록 |
+| 소비 프로젝트 A(비공개) | `libraries/noru-ecs` | `mise run build`, `mise run verify` | 없음(서브모듈 인덱스만) |
+| 소비 프로젝트 B(비공개) | `libraries/noru-ecs` | `mise run skills:check`, `mise run test:ecs` | 소비 저장소 하네스 문서의 `harness:submodule` 블록 |
 
 새 소비 프로젝트가 생기면 이 표에 먼저 추가한다.
 

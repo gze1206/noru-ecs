@@ -42,6 +42,6 @@
   구조 변경을 막으므로(다음 `MoveNext`에서 `InvalidOperationException`) 변경은 `CommandBuffer`에 기록한다. 처음부터 가질 컴포넌트는
   `Spawn`으로 줘서 이동 자체를 줄인다.
 - **소비 프로젝트(읽기 전용 확인, 2026-11-24):**
-  - tiny-loop-jam(`src/Game/Sandbox.cs`): `Create`, 버퍼 `Set`, `Query`, `TryGet`, 덮어쓰기 `Set`만 쓴다. `Get` ref를 보관하지 않아 영향 없음.
-  - market-ccg: 라이브러리를 쓰는 C# 코드가 저장소 안에 없다(서브모듈의 계약 테스트·EngineComparison·VisualSample을 돌릴 뿐).
-    `docs/ecs/design.md`의 옛 설계 메모("공개 ref 없음")는 분리 전 기록이며 이번 변경으로 새로 어긋나는 것은 없다.
+  - 소비 프로젝트 A(`src/Game/Sandbox.cs`): `Create`, 버퍼 `Set`, `Query`, `TryGet`, 덮어쓰기 `Set`만 쓴다. `Get` ref를 보관하지 않아 영향 없음.
+  - 소비 프로젝트 B: 라이브러리를 쓰는 C# 코드가 저장소 안에 없다(서브모듈의 계약 테스트·EngineComparison·VisualSample을 돌릴 뿐).
+    원래 저장소의 옛 설계 메모("공개 ref 없음")는 분리 전 기록이며 이번 변경으로 새로 어긋나는 것은 없다.
