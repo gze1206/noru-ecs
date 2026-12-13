@@ -25,10 +25,11 @@ conditions are:
 As a guide:
 
   - Commercial products, or distributions that need legal certainty:
-    Apache License, Version 2.0 is recommended (it includes an explicit
-    patent grant and widely reviewed terms).
+    Apache License, Version 2.0 is recommended (its terms, including its
+    patent grant, are widely reviewed).
   - Learning, non-profit, or personal use:
-    Caffeineware License is recommended (a short permissive text).
+    Caffeineware License is recommended (a short permissive text with a
+    brief contributor patent grant).
 
 If this software was useful to you and we ever happen to meet, a cup of
 coffee or a can of Monster Energy Ultra would be appreciated. This is a
