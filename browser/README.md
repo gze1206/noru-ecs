@@ -4,20 +4,14 @@
 
 ## 실행
 
-market-ccg 저장소 루트에서(이 저장소를 `libraries/noru-ecs` submodule로 둔 상태):
+이 저장소 루트에서(`global.json`의 .NET SDK 11.0.100 필요):
 
-```powershell
-mise run test:ecs:browser
+```sh
+dotnet run --project browser/Contracts
+dotnet publish browser/VisualSample -c Release
 ```
 
-개별 단계(market-ccg 루트 기준):
-
-```powershell
-$dotnet = mise which dotnet
-& $dotnet run --project libraries/noru-ecs/browser/Contracts
-& $dotnet publish libraries/noru-ecs/browser/VisualSample -c Release
-mise exec -- bun tests/browser-dotnet-visual.ts
-```
+headless 브라우저에서 publish 결과를 띄워 검사하는 스크립트는 이 샘플을 submodule로 쓰는 소비 프로젝트에 있고 이 저장소에는 없다. 아래 "계약과 검증"의 브라우저 항목은 그 스크립트로 확인한 내용이다.
 
 .NET SDK 11.0.100과 headless Microsoft Edge를 사용한다. 호스트는 Microsoft.NET.Sdk.WebAssembly, browser-wasm, WasmBuildNative=false 구성이다. wasm-tools/AOT를 설치하지 않았다. publish의 native optimization 미적용 경고는 숨기지 않는다. 호스트 실행 시 127.0.0.1:4197을 사용한다.
 

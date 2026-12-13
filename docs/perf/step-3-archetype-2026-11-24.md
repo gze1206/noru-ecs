@@ -204,7 +204,7 @@ A1이 JIT N=10,000 조밀 모양에서 느린 이유는 확인하지 못했다. 
   | 10,000 | 100.7µs | 72.3µs | 74.9µs |
   | 100,000 | 3,479µs | 3,220µs | 3,056µs |
 
-- 기존 코드의 `Create`+`Set`은 결과가 같지만 `Set`마다 이동해서 2~5배 느려진다. README와 `World.Create`/`Spawn` 문서에 `Spawn`을 권장한다고 적었다. 소비 프로젝트 tiny-loop-jam의 `Sandbox.cs`가 이 패턴(`Create` 뒤 버퍼 `Set`)을 쓴다. 바꾸는 일은 이번 범위가 아니라 하지 않았다(읽기만 함).
+- 기존 코드의 `Create`+`Set`은 결과가 같지만 `Set`마다 이동해서 2~5배 느려진다. README와 `World.Create`/`Spawn` 문서에 `Spawn`을 권장한다고 적었다. 소비 프로젝트 A의 `Sandbox.cs`가 이 패턴(`Create` 뒤 버퍼 `Set`)을 쓴다. 바꾸는 일은 이번 범위가 아니라 하지 않았다(읽기만 함).
 
 ### `Spawn` API 형태와 근거
 
@@ -346,7 +346,7 @@ NativeAOT와 WASM은 단순 러너 값이다(`compare-all.md`의 `access*`).
 | 차등 퍼즈(기존) 4,000 × 80 | 통과 |
 | 차등 퍼즈(아키타입 변형) 4,000 × 120. 청크 1~10행, 첫 청크 규칙, `Spawn`·버퍼 `Spawn` 포함. 매 단계 `ValidateStorage` | 통과 |
 | 라이브러리 빌드 두 타깃(`net11.0`, `netstandard2.1`) | 경고 0, 오류 0 |
-| 계약 테스트 `-warnaserror`(market-ccg가 쓰는 방식) | 오류 0 |
+| 계약 테스트 `-warnaserror`(소비 프로젝트 B가 쓰는 방식) | 오류 0 |
 | trim·AOT 분석기(`-p:NoruEcsTfm=net11.0 -p:IsAotCompatible=true -p:IsTrimmable=true -p:EnableTrimAnalyzer=true -p:EnableAotAnalyzer=true -p:EnableSingleFileAnalyzer=true`) | 경고 0 |
 | NativeAOT publish(win-x64, 벤치 러너) | 경고 0, exe 2,426,368B |
 | WASM AOT publish(`all`: AOT + relink + InvariantGlobalization) | 경고 0, 프레임워크 7.97MB(br 1.85MB) |
@@ -376,19 +376,19 @@ NativeAOT와 WASM은 단순 러너 값이다(`compare-all.md`의 `access*`).
 
 ## 소비 프로젝트 영향(읽기 전용 확인)
 
-- **tiny-loop-jam**(`src/Game/Sandbox.cs`): `Create`, 버퍼 `Set`, `Query`, `TryGet`, 덮어쓰기 `Set`만 쓴다. `Get` ref를 보관하지 않아 계약 축소의 영향이 없다. `Create` 뒤 `Set` 패턴이라 생성 비용은 늘어난다(위 표). `Spawn`으로 바꾸는 일은 그 프로젝트 작업이다.
-- **market-ccg**: 라이브러리를 쓰는 C# 코드가 저장소에 없다. 서브모듈의 계약 테스트(`-warnaserror`), EngineComparison, VisualSample을 돌린다. 계약 테스트 `-warnaserror` 빌드는 위에서 확인했다. EngineComparison과 VisualSample은 이번에 돌리지 않았다(측정 못 함).
+- **소비 프로젝트 A**(`src/Game/Sandbox.cs`): `Create`, 버퍼 `Set`, `Query`, `TryGet`, 덮어쓰기 `Set`만 쓴다. `Get` ref를 보관하지 않아 계약 축소의 영향이 없다. `Create` 뒤 `Set` 패턴이라 생성 비용은 늘어난다(위 표). `Spawn`으로 바꾸는 일은 그 프로젝트 작업이다.
+- **소비 프로젝트 B**: 라이브러리를 쓰는 C# 코드가 저장소에 없다. 서브모듈의 계약 테스트(`-warnaserror`), EngineComparison, VisualSample을 돌린다. 계약 테스트 `-warnaserror` 빌드는 위에서 확인했다. EngineComparison과 VisualSample은 이번에 돌리지 않았다(측정 못 함).
 - 핀 올리기(`bump-consumer.ps1`)는 하지 않았다.
 
 ### 핀을 올릴 때 소비 프로젝트에서 바꿀 코드(읽기 전용 확인, 2026-11-24)
 
 컴파일과 동작은 바뀌지 않는다. 공개 API는 추가만 했고, `Query` 결과 순서(slot 오름차순)도 그대로다. 아래는 새 저장의 비용 특성에 맞추는 권장 변경이다.
 
-- **tiny-loop-jam `src/Game/Sandbox.cs`**
+- **소비 프로젝트 A `src/Game/Sandbox.cs`**
   - 22~26행 `Spawn`: `world.Create()` 뒤 `commands.Set(e, new Dot{...})`. Flush 때 빈 아키타입에서 `Dot` 아키타입으로 이동이 한 번 일어난다. `commands.Spawn(new Dot { ... })`로 바꾸면 Flush 때 바로 `Dot` 아키타입에 생긴다. 핸들이 필요하면 Flush 뒤 `Resolve`로 얻는다. 지금 코드는 핸들을 쓰지 않는다.
   - 31~39행 `Tick`: 매 프레임 `world.Query<Dot>()`(배열 할당) → `TryGet` → `Set`. `foreach (var c in world.Each<Dot>().Chunks()) { var ds = c.Item1; for (int i = 0; i < ds.Length; i++) { ref var p = ref ds[i]; ... } }`로 바꾸면 할당과 조회가 없어진다. README 사용 지침의 "핫패스는 A4"다. 순회 중 구조 변경이 없으므로 그대로 옮길 수 있다.
   - 45~51행 `Pack`: 같은 `Query` + `TryGet`. 같은 `Chunks` 순회로 채운다. 다만 순서가 slot 순서가 아니게 된다. JS 쪽이 순서에 기대지 않는지 그 프로젝트에서 확인해야 한다. 순서가 필요하면 `CopyQuery`(버퍼 재사용, slot 순서) + `Get`을 쓴다.
-- **market-ccg**: 바꿀 C# 코드가 없다. 핀을 올린 뒤 `mise run test:ecs`(계약 테스트 `-warnaserror`)로 확인한다.
+- **소비 프로젝트 B**: 바꿀 C# 코드가 없다. 핀을 올린 뒤 `mise run test:ecs`(계약 테스트 `-warnaserror`)로 확인한다.
 
 ## 안정 후보 확인(`docs/consumers.md`의 "안정 상태", 2026-11-24)
 
@@ -413,7 +413,7 @@ NativeAOT와 WASM은 단순 러너 값이다(`compare-all.md`의 `access*`).
 - **WASM 렌더 프레임**(`BENCH_SKIP_RENDER=1`로 건너뜀). 2단계에서 렌더 프레임은 대부분 Canvas2D 제출이었다. 이번 변경과의 관계가 작다고 보고 재지 않았다.
 - **WASM 인터프리터(기준선 변형)**는 다시 재지 않았다. `all`(AOT) 변형만 쟀다.
 - **BenchmarkDotNet NativeAOT 툴체인**은 쓰지 않았다. NativeAOT 수치는 단순 러너뿐이다.
-- **market-ccg EngineComparison**은 돌리지 않았다.
+- **소비 프로젝트 B의 EngineComparison**은 돌리지 않았다.
 - 아키타입·청크는 지우지 않는다. 아키타입이 계속 생기는 패턴(엔티티마다 다른 태그 조합)에서 메모리는 줄지 않는다. 축소 API는 없다.
 - 무작위 접근 N=100k의 비용 증가는 저장 모델의 결과다. `unsafe` 없이 더 줄일 방법은 찾지 못했다.
 

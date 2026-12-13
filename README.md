@@ -351,19 +351,19 @@ dotnet pack src/Noru.Ecs -c Release -o artifacts
 
 ContractTests는 외부 프레임워크 없는 실행형 assertion suite다. 단위 계약 테스트, 고정 시드 차등 퍼즈 두 가지(4,000 시퀀스 x 80단계, 그리고 1~10행 청크와 `Spawn`을 섞은 아키타입 변형 4,000 x 120단계. Dictionary 기반 참조 모델과 비교하고 매 단계 내부 저장 불변식도 검사, 실패 시 시드와 최근 연산 로그 출력), 미니 게임 루프 통합 시나리오 두 개(직접 루프, 스케줄러·이벤트·용량 성장), 공개 API 스냅샷 비교를 함께 돈다. GeneratorTests는 생성기 단위 시험(입력 소스를 Roslyn 4.3.0·C# 9로 컴파일해 생성 결과, 모든 진단, 증분 캐시, 이름 충돌을 검사)과 생성된 `Run…`을 실제 월드에서 불러 손으로 쓴 `Each().Chunks()` 루프와 상태를 대조하는 실행 계약 시험을 함께 돈다. 패키지에는 생성기가 `analyzers/dotnet/cs/`로 들어간다. 공개 API를 의도적으로 바꿨으면 `NORU_ECS_UPDATE_API=1`로 한 번 실행해 `docs/public-api.txt`를 다시 만들고 함께 커밋한다. `dotnet test` 기반 탐색은 제공하지 않는다.
 
-market-ccg에서 git submodule(`libraries/noru-ecs`)로 소비할 때는 그 저장소 루트에서 `mise run test:ecs`, `mise run pack:ecs`, `mise run test:ecs:compare`, `mise run test:ecs:browser`를 쓴다.
+git submodule로 소비하는 프로젝트는 위 명령을 자기 저장소의 작업으로 감싸 쓴다. 소비 프로젝트 목록과 핀 반영 절차는 [`docs/consumers.md`](docs/consumers.md)에 있다.
 
 package는 `0.1.0-alpha.1`, TFM `net11.0`이다. 버전·명칭은 실험용이며 NuGet 공개 게시 시점과 ID 소유권은 별도 결정이다. 생성된 nupkg가 NuGet 형식이라는 것과 외부 배포 준비가 끝났다는 것은 다르다.
 
 ## 현재 비용과 한계
 
-아키타입 청크 저장(3단계). `Each`/`Chunks`는 일치 아키타입의 청크만 돈다(슬롯 선형 스캔 없음). `Query`/`CopyQuery`는 매칭 수 + 용량/64에 비례한다. 성장 때 슬롯 표만 복사한다(청크는 복사하지 않음). 컴포넌트 추가·제거는 행 복사 이동이고, 아키타입·청크·이동 경로를 처음 만들 때만 할당한다(`Each`, `CopyQuery*`, `CopyEntities`, `Get`, `Spawn`·파괴·추가·제거 반복은 정상 상태에서 할당 없음). `Query*` 결과 배열과 명령 객체는 할당한다. 컴포넌트 타입마다 프로세스에서 한 번 부여하는 정수 번호로 아키타입의 열 위치 표를 직접 인덱싱한다(`Dictionary<Type, ...>` 조회 없음). 수치는 `docs/perf/`에 있다. 리소스 조회는 `Dictionary<Type, object>`라 struct 리소스는 boxing된다. 코어 라이브러리의 trim·AOT 분석기 경고와 NativeAOT·WASM publish 경고는 0건이다(`docs/perf/`). 브라우저 WASM 빌드는 `browser/` 샘플과 tiny-loop-jam에서 통과했다.
+아키타입 청크 저장(3단계). `Each`/`Chunks`는 일치 아키타입의 청크만 돈다(슬롯 선형 스캔 없음). `Query`/`CopyQuery`는 매칭 수 + 용량/64에 비례한다. 성장 때 슬롯 표만 복사한다(청크는 복사하지 않음). 컴포넌트 추가·제거는 행 복사 이동이고, 아키타입·청크·이동 경로를 처음 만들 때만 할당한다(`Each`, `CopyQuery*`, `CopyEntities`, `Get`, `Spawn`·파괴·추가·제거 반복은 정상 상태에서 할당 없음). `Query*` 결과 배열과 명령 객체는 할당한다. 컴포넌트 타입마다 프로세스에서 한 번 부여하는 정수 번호로 아키타입의 열 위치 표를 직접 인덱싱한다(`Dictionary<Type, ...>` 조회 없음). 수치는 `docs/perf/`에 있다. 리소스 조회는 `Dictionary<Type, object>`라 struct 리소스는 boxing된다. 코어 라이브러리의 trim·AOT 분석기 경고와 NativeAOT·WASM publish 경고는 0건이다(`docs/perf/`). 브라우저 WASM 빌드는 `browser/` 샘플과 비공개 소비 프로젝트 하나에서 통과했다.
 
-설계·검증 문서는 market-ccg 저장소의 `docs/ecs/`에 있다. 패키지에는 이 README와 라이선스 파일(NOTICE, LICENSE, LICENSE-CAFFEINEWARE, 이 셋을 합친 LICENSE-PACKAGE.txt)만 포함한다. `browser/`는 별도 실행 샘플이며 core NuGet에 포함되는 런타임/renderer가 아니다.
+설계·검증 기록은 이 저장소의 `docs/`(결정 기록, 성능 측정, 생성기 문서)에 있다. 분리 전 초기 설계 메모는 원래 저장소에 남아 있으며 공개하지 않는다. 패키지에는 이 README와 라이선스 파일(NOTICE, LICENSE, LICENSE-CAFFEINEWARE, 이 셋을 합친 LICENSE-PACKAGE.txt)만 포함한다. `browser/`는 별도 실행 샘플이며 core NuGet에 포함되는 런타임/renderer가 아니다.
 
 ## 이력과 라이선스
 
-- market-ccg 저장소의 `libraries/PresentationEcs`에서 이력을 보존해 분리했다. 작업명 PresentationEcs를 Noru.Ecs로 바꿨다(2026-11-21).
+- 비공개 게임 프로젝트 저장소의 하위 디렉터리(`libraries/PresentationEcs`)에서 이력을 보존해 분리했다. 작업명 PresentationEcs를 Noru.Ecs로 바꿨다(2026-11-21).
 - 라이선스: 아래 "라이선스" 절. 공개 게시 시점과 NuGet ID 소유권은 아직 정하지 않았다.
 - 보안 문제 보고는 [SECURITY.md](SECURITY.md), 이슈와 PR 규칙은 [CONTRIBUTING.md](CONTRIBUTING.md)를 따른다.
 

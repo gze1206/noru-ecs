@@ -33,7 +33,7 @@ analyzers/dotnet/cs/Noru.Ecs.Generators.dll   ← 생성기(C# 프로젝트에�
 
 ### 프로젝트 참조 (`OutputItemType="Analyzer"`)
 
-submodule(예: market-ccg의 `libraries/noru-ecs`)이나 같은 저장소에서 소스로 참조할 때:
+submodule(예: 소비 프로젝트의 `libraries/noru-ecs`)이나 같은 저장소에서 소스로 참조할 때:
 
 ```xml
 <ItemGroup>
