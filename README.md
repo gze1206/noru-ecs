@@ -97,7 +97,7 @@ readonly record struct Expired(Entity Entity);
 - 핸들 스냅샷이 필요하면(순회 중 즉시 구조 변경, 정렬, 다음 프레임까지 보관) 사용자는 `CopyQuery`를 쓴다. 사용자는 버퍼를 한 번 할당해 재사용한다. 반환값이 길이보다 크면 사용자는 `world.Capacity` 크기로 버퍼를 다시 잡는다.
 - `CopyQuery` 결과는 핸들 스냅샷이다. 같은 프레임에 즉시(`world.Destroy`) 파괴했다면 사용자는 이후 원소를 `world.Has`/`IsAlive`로 다시 확인한다. 버퍼에 기록한 변경은 Flush 전까지 월드에 보이지 않는다.
 - 버퍼보다 매칭이 많으면 반환값이 길이보다 크다. 잘린 나머지가 필요하면 사용자는 더 큰 버퍼로 다시 부른다. 매칭 수는 `world.Capacity`를 넘지 않는다. 그래서 `world.Capacity` 크기로 잡은 버퍼에는 한 번에 들어간다.
-- Flush 뒤 새 엔티티 핸들이 필요하면 사용자는 `Resolve(spark)`(`Entity?`)를 다음 Flush/Clear 전에 읽는다. 스케줄러 버퍼는 시스템 끝마다 Flush된다. 그래서 사용자는 다음 시스템에서 `ctx.Commands.Resolve`로 읽는다. 핸들이 더 오래 필요하면 사용자는 직접 만든 버퍼를 쓴다.
+- Flush 뒤 새 엔티티 핸들이 필요하면 사용자는 `Resolve(spark)`(`Entity?`)를 다음 Flush/Clear 전에 읽는다. 스케줄러 버퍼는 시스템 끝마다 Flush된다. 그래서 사용자는 다음 시스템에서 `ctx.Commands.Resolve`로 읽는다. 다음 Flush/Clear 뒤에도 새 엔티티 핸들을 읽어야 하면 사용자는 직접 만든 버퍼를 쓴다.
 - 사용자는 스케줄러 없이 직접 루프를 돌려도 된다. 직접 루프에서 사용자는 `world.CreateCommandBuffer()`로 버퍼를 만들고 원하는 지점에서 `Flush`한다.
 
 **사용 지침(아키타입 저장 기준).**
@@ -110,7 +110,7 @@ readonly record struct Expired(Entity Entity);
 
 **by-ref 수명 경고(3단계에서 좁힘):** `Get<T>`가 돌려준 `ref`(`Each`의 `row.ItemK`, `chunk.ItemK` Span 포함)는 엔티티가 지금 있는 아키타입 청크의 행을 직접 가리킨다.
 - **끊기지 않는 것:** 엔티티 생성(`Create`, `Spawn`, `Flush` 중 생성), 용량 성장, 이미 있는 컴포넌트의 `Set`(덮어쓰기), `ref`/`Span` 쓰기, 이벤트·리소스. 월드는 만든 청크를 옮기거나 다시 할당하지 않는다.
-- **끊길 수 있는 것: 어느 엔티티든** 새 컴포넌트를 추가하는 `Set`, `Remove`, `Destroy`, 앞 변경을 담은 `Flush`, `World.Dispose`. 변경된 엔티티가 다른 아키타입으로 옮겨 갈 수 있다. 같은 아키타입의 다른 엔티티가 빠지면서 마지막 행이 빈자리로 옮겨 올 수도 있다(2단계까지는 변경된 엔티티 자신의 `Remove`/`Destroy`만 `ref`를 끊었다).
+- **끊길 수 있는 것: 어느 엔티티든** 새 컴포넌트를 추가하는 `Set`, `Remove`, `Destroy`, 앞 변경을 담은 `Flush`, `World.Dispose`. `ref`가 가리키는 엔티티가 다른 아키타입으로 옮겨 갈 수 있다. 같은 아키타입의 다른 엔티티가 빠지면서 마지막 행이 빈자리로 옮겨 올 수도 있다(2단계까지는 `ref`가 가리키는 엔티티 자신의 `Remove`/`Destroy`만 `ref`를 끊었다).
 - 끊긴 `ref`에 쓰면 **오류 없이 다른 엔티티 값이나 빈 행을 바꾼다.** 메모리 안전성은 깨지지 않는다(관리 배열).
 - **안전한 패턴:** 구조 변경 뒤에는 사용자가 `Get`으로 `ref`를 다시 얻는다. 사용자는 `ref`를 필드나 컬렉션에 보관하지 않고 루프 한 번 안에서만 쓴다. `Each` 순회 중에는 구조 버전이 구조 변경을 막는다(다음 `MoveNext`에서 예외). 그래서 사용자는 변경을 `CommandBuffer`에 기록한다. 처음부터 가질 컴포넌트를 `Spawn`으로 주면 이동 자체가 줄어든다. 결정 기록: `docs/decisions/2026-11-24-ref-lifetime-narrowing.md`.
 
