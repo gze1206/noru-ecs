@@ -95,7 +95,7 @@ Unity 6의 C# 언어 판은 C# 9.0이다(매뉴얼 "C# compiler"). 생성 코드
 
 - **특성 이름 `EachSystem`, 생성 메서드 `Run{메서드 이름}`**: 코디네이터 요청의 제안 형태 그대로다. `Each`는 같은 조건의 `World.Each`와의 대응을 드러낸다.
 - **확장 메서드 여부**: C#은 확장 메서드를 최상위 비제네릭 static class에만 허용한다. 담는 형식이 최상위 비제네릭 static class면 생성기는 `world.RunMove(dt)` 확장 메서드를 만든다. 다른 형식(중첩 형식, static이 아닌 class·struct·record)이면 생성기는 `Systems.RunMove(world, dt)` 일반 정적 메서드를 만든다. 작성자는 같은 이름 규칙을 유지하려고 다른 이름을 만들지 않았다.
-- **접근성**: 시스템 메서드가 `public`이면 `public`, 아니면 `internal`. 시스템 메서드는 흔히 private이다. 그러나 같은 어셈블리의 루프·스케줄러가 `Run…`을 불러야 한다. 그래서 생성기는 `Run…`을 internal로 올린다. 외부 어셈블리에 내보내려면 사용자는 시스템 메서드를 public으로 쓴다.
+- **접근성**: 시스템 메서드가 `public`이면 `public`, 아니면 `internal`. 시스템 메서드는 흔히 private이다. 그러나 같은 어셈블리의 루프·스케줄러가 `Run…`을 불러야 한다. 그래서 생성기는 public이 아닌 시스템 메서드의 `Run…`을 internal로 올린다. 외부 어셈블리에 내보내려면 사용자는 시스템 메서드를 public으로 쓴다.
 - **제외 필터 `[EachSystem(Without = typeof(Dead))]`, 제외 1개, 그때 컴포넌트 최대 2개**: 대응하는 `World.EachWithout<T, TExclude>`, `EachWithout<T1, T2, TExclude>`가 제외 1개·컴포넌트 최대 2개 조합만 제공한다(README "의도적으로 제공하지 않는 것": 제외 2개 이상 query). 생성 코드는 공개 API만 쓴다. 그래서 더 넓은 조합은 라이브러리 API를 먼저 넓혀야 한다. 제네릭 특성 `[Without<T>]`는 C# 11이라 Unity(C# 9)에서 못 쓴다. 별도 특성보다 한 특성의 속성 하나가 "같은 query"를 한 곳에 둔다.
 - **매개변수 규칙(`ref`/`in` = 컴포넌트)**: 생성기는 위치가 아니라 한정자로 컴포넌트를 가린다. `float dt` 같은 값 인자와 struct 컴포넌트를 형식만으로 구별할 수 없기 때문이다. 값 매개변수가 컴포넌트 앞이나 사이에 오면 NORU004다. 마지막 컴포넌트 뒤의 값 struct(예: 실수로 `Velocity v`)는 추가 인자가 되어 `Run…` 시그니처에 나타난다. 그래서 호출부에서 인자 누락 오류(CS7036)로 드러난다.
 - **진단 문구 영어**: 라이브러리의 예외 메시지가 영어다. README 표가 한국어 설명을 준다.
