@@ -17,6 +17,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      - name: 실패 전파 확인
+        run: exit 1
       - name: 워크플로 계약 검사
         run: python -m unittest tests/ci_workflow_test.py
       - uses: actions/setup-dotnet@v4
