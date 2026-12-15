@@ -29,6 +29,7 @@ Console.WriteLine("PASS array-chunks-equivalence");
 // GH-23 AC-5
 var compareType = typeof(AddRemove10).Assembly.GetType("Noru.Ecs.Bench.CommandSetComparison");
 if (compareType is null) throw new Exception("command Set comparison is missing");
+if (compareType.IsSealed) throw new Exception("benchmark comparison type must not be sealed");
 dynamic compare = Activator.CreateInstance(compareType)!;
 compare.Setup();
 try
