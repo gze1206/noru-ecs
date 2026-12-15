@@ -4,7 +4,7 @@ using Noru.Ecs;
 namespace Noru.Ecs.Bench;
 
 /// <summary>같은 엔티티에 10,000건의 추가 Set을 직접 또는 명령 버퍼로 적용한다.</summary>
-public sealed class CommandSetComparison
+public class CommandSetComparison
 {
     const int Count = 10000;
     World world = null!;
