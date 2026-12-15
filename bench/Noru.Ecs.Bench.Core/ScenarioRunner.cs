@@ -24,7 +24,7 @@ public abstract class BenchScenario
 public sealed record ScenarioResult(
     string Backend, string Scenario, int N, int OpsPerSample, int Samples,
     double MeanMs, double P50Ms, double P95Ms, double MinMs, double MaxMs, double StdDevMs,
-    double AllocBytesPerOp, double Checksum);
+    double AllocBytesPerOp, double Checksum, double[] SampleTimesMs);
 
 /// <summary>
 /// BenchmarkDotNet을 쓸 수 없는 환경(브라우저 WASM, NativeAOT)용 단순 러너.
@@ -73,7 +73,7 @@ public static class ScenarioRunner
         double mean = times.Average();
         double var = times.Sum(t => (t - mean) * (t - mean)) / Math.Max(1, times.Length - 1);
         return new ScenarioResult(backend, name, n, ops, times.Length, mean, Rank(sorted, .5), Rank(sorted, .95),
-            sorted[0], sorted[^1], Math.Sqrt(var), allocPerOp, checksum);
+            sorted[0], sorted[^1], Math.Sqrt(var), allocPerOp, checksum, (double[])times.Clone());
     }
 
     /// <summary>nearest-rank: 정렬 후 ceil(n*p)번째.</summary>
@@ -88,7 +88,8 @@ public static class ScenarioRunner
           .Append(",\"meanMs\":").Append(F(r.MeanMs)).Append(",\"p50Ms\":").Append(F(r.P50Ms))
           .Append(",\"p95Ms\":").Append(F(r.P95Ms)).Append(",\"minMs\":").Append(F(r.MinMs))
           .Append(",\"maxMs\":").Append(F(r.MaxMs)).Append(",\"stdDevMs\":").Append(F(r.StdDevMs))
-          .Append(",\"allocBytesPerOp\":").Append(F(r.AllocBytesPerOp)).Append(",\"checksum\":").Append(F(r.Checksum)).Append('}');
+          .Append(",\"allocBytesPerOp\":").Append(F(r.AllocBytesPerOp)).Append(",\"checksum\":").Append(F(r.Checksum))
+          .Append(",\"sampleTimesMs\":[").Append(string.Join(",", r.SampleTimesMs.Select(F))).Append("]}");
         return sb.ToString();
     }
 }
