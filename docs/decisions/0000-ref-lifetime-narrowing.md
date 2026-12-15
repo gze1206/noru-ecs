@@ -1,3 +1,11 @@
+---
+number: 0000
+title: Get ref 수명 계약을 좁힌다
+status: accepted # proposed | accepted | rejected | superseded by NNNN
+date: 2026-11-24
+related: []
+---
+
 # 결정: `Get` ref 수명 계약을 좁힌다 (2026-11-24)
 
 - 상태: 승인(소유자, 코디네이터를 통해 2026-11-24)
