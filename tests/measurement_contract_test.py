@@ -36,6 +36,10 @@ class MeasurementContractTest(unittest.TestCase):
         self.assertEqual(contract['raw_samples_directory'], 'artifacts/bench/')
         self.assertEqual(contract['baseline_directory'], 'bench/baseline/')
         self.assertEqual(contract['summary_directory'], 'docs/perf/')
+        self.assertEqual(contract['minimum_goal_upper_ratio'], 1.05)
+        self.assertTrue(contract['baseline_change_requires_operator_approval'])
+        self.assertTrue(contract['preserve_failed_missing_and_outlier_results'])
+        self.assertEqual(contract['known_allocation_excess_caps_bytes_per_1000']['set-resource-struct'], 24000)
 
 
 if __name__ == '__main__':
