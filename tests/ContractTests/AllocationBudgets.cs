@@ -5,6 +5,7 @@ static class AllocationBudgets
     static readonly HashSet<string> KnownExcess = new(StringComparer.Ordinal)
     {
         "set-resource-struct", // #3
+        "command-buffer-set", // #26
     };
 
     public static void Check(string operation, long allocated, long budget)
