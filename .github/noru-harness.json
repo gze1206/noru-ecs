@@ -76,6 +76,7 @@
     "docs/spec/**",
     "docs/decisions/**",
     "docs/public-api.txt",
+    "bench/baseline/**",
     "LICENSE*",
     "NOTICE"
   ],
