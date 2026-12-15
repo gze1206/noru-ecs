@@ -164,10 +164,6 @@
       "reason": "같은 실행의 기준 커밋 비교가 필요하다"
     },
     {
-      "name": "명령 버퍼 대 직접 Set",
-      "reason": "별도 비교 러너와 사전 등록이 필요하다"
-    },
-    {
       "name": "NativeAOT와 WASM AOT",
       "reason": "별도 사전 등록과 측정이 필요하다"
     },
@@ -332,6 +328,52 @@
       "B3": "c35b34048afb4147bb5326e79ee51b673d76eecde72467f0ab11dfc185efcc80",
       "B4": "f1ef27b775841d55b2e88f3e24aefede97980b95cc9a012512bd7012beb6521d",
       "B5": "3da4aeb93f56038898466fe4736461093fc7dfab75f02720f6ed03847be3f238"
+    }
+  },
+  "command_comparison": {
+    "runtime": "JIT",
+    "n": 10000,
+    "commit": "ab3ea22",
+    "plan_sha256": "1fea14a7d5497684832ca27ee8b5263958b9bd1d7c5a6d63cfeb44bc2e27e0df",
+    "environment": {
+      "ACLineStatus": 1,
+      "power_plan": "전원 구성표 GUID: 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c  (고성능)\r\n",
+      "hostname": "DESKTOP-GOSNBHS",
+      "edge": "159.0.4402.55",
+      "os": "10.0.26300",
+      "memory_kib": 10702680,
+      "sdk": "11.0.100\r\n"
+    },
+    "ratio_rounds_a": [
+      4.030557314756175,
+      4.344517338331771,
+      5.643562320032908,
+      4.198935968079042,
+      4.162197729889784
+    ],
+    "ratio_rounds_b": [
+      4.237695749440716,
+      3.5424460431654676,
+      4.453497678885865,
+      4.613008661546004,
+      3.383911965282083
+    ],
+    "median_ratio": 4.21831585875988,
+    "noise_boundary": 0.009230857925991636,
+    "target_upper": 1.2,
+    "verdict": "미달",
+    "raw_samples": "artifacts/bench/gh-23/command/retry/",
+    "raw_sha256": {
+      "A1": "9c76c48b7b1a568804b8c178e5311c9efcc94f989554e74c6c6b61a1039982a7",
+      "A2": "ce55f98bb9e83bec2977319ca04866dd8309e9c63adf3b68586ea8bc5ff07314",
+      "A3": "6c840f5c2499ecd338ee95ccc8a16cb11ccd3d5074777a175d7456def3ccc24e",
+      "A4": "d8e90314710d8f650aaceb2b51e68cc8226403ed8ce77890311a1a31ef022726",
+      "A5": "53466febff7a3b931430a8ccf4161d76ad403a0fda01369ff78eb167171cd2a4",
+      "B1": "be868d42d53ff4cc7ef647ee67835fcf8d014e4b81e7bca47077cc5ef03f2de2",
+      "B2": "ce5306e7349a9cde74a8b247a3dd35dcc5d7f9a3bd8a9e0fa8e563b4d0ed7eb0",
+      "B3": "cc5706b20a2a1ca0d23b5071f3b39b5df0cee393e5712a2c23ac897194c2e1df",
+      "B4": "5c16064df7da4c624d3c9452a06b980d6b4e834322279fbb84fe663b0af3c7eb",
+      "B5": "a4f86e819c594ee109f430d34f3c483649d1a3dbfd67daf59c15c3e2e9241418"
     }
   }
 }
