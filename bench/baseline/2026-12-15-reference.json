@@ -1,0 +1,187 @@
+{
+  "status": "partial",
+  "commit": "129da74c1f0f940bf60975fb8aa359af2c2ee559",
+  "benchmark_source_commit": "bb6ddfa",
+  "plan_sha256": "662d6a6e8f870e2f4f3c0f13fca7e3c8704dc7ce050dd951d9ae0d37bd790cb4",
+  "environment": {
+    "hostname": "DESKTOP-GOSNBHS",
+    "cpu": "AMD Ryzen 7 3700X",
+    "memory_gib": 32,
+    "os": "Windows 11 Pro",
+    "os_build": "10.0.26300",
+    "dotnet_sdk": "11.0.100",
+    "dotnet_runtime": "11.0.0",
+    "edge_version_observed_after": "159.0.4402.55",
+    "free_physical_kib_before": 11698184,
+    "same_as_previous_machine": "추정: 과거 측정에 호스트명 기록 없음",
+    "power_plan_observed_after": "고성능",
+    "power_source": "확실하지 않음"
+  },
+  "raw_samples": "artifacts/bench/gh-23/retry/",
+  "raw_sha256": {
+    "A1": "833426c0891308008d1fa5b4cf13b56de021105f1bc90c0f726023b8ade2ca7f",
+    "B1": "385df5fc4ed17a8668d01c626dd4a132e7bc101cd4f63b3bb4710ca17d86a497",
+    "A2": "f08f99872a2f2babd95940f6deefaae92b50cb14496794cb93262d509d116742",
+    "B2": "4f8e61415167f2d0803367147cc4a0f2d2cb5e94338caa49b65240038a124add",
+    "A3": "e60a030f11ada01dc2e795e4970cbe174f40c36093a33327bbcb587994c1adf3",
+    "B3": "075f28c19d78886ecacbcddedcf3684ecbdd26cc5b2da0e881f1c32a97649c50",
+    "A4": "20272ad840dd32e512492c27eeba90cb89097b1d961ad534484b8eda334c51a8",
+    "B4": "2fa11b21b29419a0941d576872d36a674af989067f8437eeda0ef8d95e21dd66",
+    "A5": "2efe0881fe7c3786fc577433e62e7cfac572c63c2ab6fad4342ade1d3a9a3eb5",
+    "B5": "87d501981faf752b09984d212f76e759e4665562c586a3c0f2e283d7db567f6a"
+  },
+  "measurements": [
+    {
+      "scenario": "lifecycle/spawn",
+      "n": 10000,
+      "rounds_a_ms": [
+        0.69616,
+        0.6363785714285715,
+        0.5787692307692308,
+        0.7447066666666667,
+        0.6757833333333334
+      ],
+      "rounds_b_ms": [
+        0.8539307692307693,
+        0.5301533333333334,
+        0.6718736842105263,
+        0.53589,
+        0.5546736842105263
+      ],
+      "median_ms": 0.6541261278195489,
+      "noise_boundary": 0.17921372598141477,
+      "noise_definition": "abs(B_median-A_median)/A_median"
+    },
+    {
+      "scenario": "move/chunks",
+      "n": 100000,
+      "rounds_a_ms": [
+        0.338975,
+        0.3462125,
+        0.3118121212121212,
+        0.34628214285714287,
+        0.4242666666666667
+      ],
+      "rounds_b_ms": [
+        0.46,
+        0.39466086956521734,
+        0.2956206896551724,
+        0.3032757575757576,
+        0.31664444444444445
+      ],
+      "median_ms": 0.34259375000000003,
+      "noise_boundary": 0.08540435586686075,
+      "noise_definition": "abs(B_median-A_median)/A_median"
+    },
+    {
+      "scenario": "move/sys-hand",
+      "n": 100000,
+      "rounds_a_ms": [
+        0.33958387096774195,
+        0.33799999999999997,
+        0.3203054054054054,
+        0.34424516129032257,
+        0.37825151515151517
+      ],
+      "rounds_b_ms": [
+        0.37601851851851853,
+        0.3091457142857143,
+        0.3200967741935484,
+        0.30505454545454547,
+        0.38032962962962963
+      ],
+      "median_ms": 0.338791935483871,
+      "noise_boundary": 0.057385224800752435,
+      "noise_definition": "abs(B_median-A_median)/A_median"
+    },
+    {
+      "scenario": "move/sys-each",
+      "n": 100000,
+      "rounds_a_ms": [
+        0.4600941176470588,
+        0.4224,
+        0.44442916666666665,
+        0.3943037037037037,
+        0.49066956521739125
+      ],
+      "rounds_b_ms": [
+        0.4770722222222223,
+        0.40828928571428574,
+        0.4018285714285715,
+        0.4162444444444444,
+        0.3931192307692308
+      ],
+      "median_ms": 0.4193222222222222,
+      "noise_boundary": 0.08131752743286255,
+      "noise_definition": "abs(B_median-A_median)/A_median"
+    },
+    {
+      "scenario": "move/sys-gen",
+      "n": 100000,
+      "rounds_a_ms": [
+        0.41946451612903224,
+        0.5452130434782608,
+        0.29419411764705883,
+        0.3337375,
+        0.32328387096774197
+      ],
+      "rounds_b_ms": [
+        0.376556,
+        0.32639714285714283,
+        0.35551249999999995,
+        0.3180192307692308,
+        0.3299451612903226
+      ],
+      "median_ms": 0.3318413306451613,
+      "noise_boundary": 0.011363238202711514,
+      "noise_definition": "abs(B_median-A_median)/A_median"
+    },
+    {
+      "scenario": "access/get3-shuffled",
+      "n": 100000,
+      "rounds_a_ms": [
+        15.0485,
+        7.42395,
+        19.3227,
+        6.6709,
+        10.6777
+      ],
+      "rounds_b_ms": [
+        18.7421,
+        4.7191,
+        11.8049,
+        14.9801,
+        8.55625
+      ],
+      "median_ms": 11.241299999999999,
+      "noise_boundary": 0.10556580537007035,
+      "noise_definition": "abs(B_median-A_median)/A_median"
+    }
+  ],
+  "unmeasured": [
+    {
+      "name": "Friflo 대비 무작위 추가·제거",
+      "reason": "별도 비교 러너와 사전 등록이 필요하다"
+    },
+    {
+      "name": "기준선 커밋 대비 Spawn",
+      "reason": "같은 실행의 기준 커밋 비교가 필요하다"
+    },
+    {
+      "name": "명령 버퍼 대 직접 Set",
+      "reason": "별도 비교 러너와 사전 등록이 필요하다"
+    },
+    {
+      "name": "배열 루프 대 Chunks",
+      "reason": "같은 실행의 배열 비교가 필요하다"
+    },
+    {
+      "name": "NativeAOT와 WASM AOT",
+      "reason": "별도 사전 등록과 측정이 필요하다"
+    },
+    {
+      "name": "소유 스레드 검사·병렬 순회·확장 쿼리",
+      "reason": "기능 미구현"
+    }
+  ]
+}
