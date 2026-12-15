@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  contract:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: YAML 검사 의존성 설치
+        run: python -m pip install PyYAML==6.0.3
+      - name: 워크플로 계약 검사
+        run: python -m unittest tests/ci_workflow_test.py
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            11.0.100
+      - name: net11.0 계약과 공개 API 검사
+        run: dotnet run --project tests/ContractTests -c Release
+      - name: netstandard2.1 계약과 공개 API 검사
+        run: dotnet run --project tests/ContractTests -c Release -p:TestTfm=net8.0 -p:NoruEcsTfm=netstandard2.1
+      - name: 생성기 검사
+        run: dotnet run --project tests/GeneratorTests -c Release
+      - name: trim 및 AOT 분석기 검사
+        run: dotnet build src/Noru.Ecs/Noru.Ecs.csproj -c Release -f net11.0 -p:NoruEcsAnalyze=true -warnaserror
