@@ -78,7 +78,7 @@ static class AllocationCases
         Measure("remove", () => w.Remove<int>(entity), before: () => w.Set(entity, 1));
         Measure("send-event", () => w.SendEvent(1), after: () => w.AdvanceEvents());
         Measure("read-events", () => { int count = 0; foreach (var value in w.ReadEvents<int>()) count++; if (count != 1) throw new Exception($"expected one event, got {count}"); });
-        Measure("advance-events", () => w.AdvanceEvents(), after: () => { int count = 0; foreach (var value in w.ReadEvents<int>()) count++; if (count != 1) throw new Exception($"expected one advanced event, got {count}"); });
+        Measure("advance-events", () => w.AdvanceEvents(), before: () => w.SendEvent(1), after: () => { int count = 0; foreach (var value in w.ReadEvents<int>()) count++; if (count != 1) throw new Exception($"expected one advanced event, got {count}"); });
 
     }
 
