@@ -245,6 +245,20 @@ var tests = new (string, Action)[] {
     // GH-23 AC-7
     // GH-23 AC-8
     // GH-23 AC-9
+    ("allocation-budget-command-buffer-set", () =>
+    {
+        using var world = new World(1);
+        var entity = world.Create();
+        using var buffer = world.CreateCommandBuffer();
+        for (int i = 0; i < 100; i++) { buffer.Set(entity, 1); buffer.Clear(); }
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 1000; i++) { buffer.Set(entity, 1); buffer.Clear(); }
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        AllocationBudgets.Check("command-buffer-set", allocated, 0);
+    }),
+    // GH-23 AC-7
+    // GH-23 AC-8
+    // GH-23 AC-9
     ("allocation-budget-set-resource", () =>
     {
         using var world = new World(1);
