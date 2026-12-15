@@ -15,7 +15,8 @@
     "free_physical_kib_before": 11698184,
     "same_as_previous_machine": "추정: 과거 측정에 호스트명 기록 없음",
     "power_plan_observed_after": "고성능",
-    "power_source": "확실하지 않음"
+    "power_source": "확실하지 않음",
+    "reference_machine_identical_to_previous": "확실하지 않음: 과거 기록에 호스트명이 없어 동일 기기라는 판단은 추정이다"
   },
   "raw_samples": "artifacts/bench/gh-23/retry/",
   "raw_sha256": {
@@ -170,6 +171,14 @@
     {
       "name": "WASM AOT 순회 비교",
       "reason": "A1 뒤 메모리 부족으로 중단해 다섯 쌍을 채우지 못했다"
+    },
+    {
+      "name": "JIT 열거자 대 청크",
+      "reason": "비율 비교의 사전 등록과 판정은 #33에서 한다"
+    },
+    {
+      "name": "JIT 생성 루프 대 손 루프",
+      "reason": "비율 비교의 사전 등록과 판정은 #33에서 한다"
     }
   ],
   "friflo_comparisons": [
@@ -483,5 +492,6 @@
       "edge": "159.0.4402.55",
       "sdk": "11.0.100\r\n"
     }
-  }
+  },
+  "formal_baseline_eligibility": "확실하지 않음: 기존 측정과 동일 기기임을 확인하지 못했다"
 }
