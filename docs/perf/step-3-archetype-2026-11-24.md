@@ -9,7 +9,7 @@
 
 아키타입 저장에서 2는 설계상 예상된 비용이다(아래 [추가·제거 비용](#추가제거-비용과-수용-근거)). 1은 원인을 좁히지 못했다. 나머지 게이트(A4 ≤ 이전, 파편화에서 A4 ≤ A2, 순회 할당 0, 테스트, 경고)는 세 플랫폼 모두 통과했다.
 
-브랜치는 `feature/archetype-backend`다. 로컬 커밋만 했고 푸시하지 않았다. ref 수명 계약을 좁힌 일은 소유자가 승인했다([결정 기록](../decisions/2026-11-24-ref-lifetime-narrowing.md)).
+브랜치는 `feature/archetype-backend`다. 로컬 커밋만 했고 푸시하지 않았다. ref 수명 계약을 좁힌 일은 소유자가 승인했다([결정 기록](../decisions/0000-ref-lifetime-narrowing.md)).
 
 ## 요약
 
@@ -447,7 +447,7 @@ NativeAOT와 WASM은 단순 러너 값이다(`compare-all.md`의 `access*`).
   - 새로 만듦: `Archetype.cs`, `ComponentTypes.cs`(`ComponentStore.cs` 대체), `Spawn.cs`(생성), `StorageCheck.cs`
   - 생성 스크립트: `scripts/gen-each.py`
 - **테스트**: `tests/ContractTests/ArchetypeTests.cs`(새로 만듦), `EachTests.cs`, `Fuzz.cs`, `Program.cs`
-- **문서**: `docs/public-api.txt`, `README.md`, `docs/decisions/2026-11-24-ref-lifetime-narrowing.md`, 이 보고서
+- **문서**: `docs/public-api.txt`, `README.md`, `docs/decisions/0000-ref-lifetime-narrowing.md`, 이 보고서
 - **벤치**
   - 이전 백엔드 사본(측정 뒤 지움): `bench/Noru.Ecs.Legacy/*`, `bench/Noru.Ecs.Bench.Scenarios.Legacy/*`, 이전 백엔드 전용 `ProtoScenarios.cs`, `ChunkDiag.cs`
   - 공용 부분 분리: `bench/Noru.Ecs.Bench.Core/*`
