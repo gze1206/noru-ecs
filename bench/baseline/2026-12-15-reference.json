@@ -168,10 +168,6 @@
       "reason": "별도 비교 러너와 사전 등록이 필요하다"
     },
     {
-      "name": "배열 루프 대 Chunks",
-      "reason": "같은 실행의 배열 비교가 필요하다"
-    },
-    {
       "name": "NativeAOT와 WASM AOT",
       "reason": "별도 사전 등록과 측정이 필요하다"
     },
@@ -291,5 +287,51 @@
     }
   ],
   "friflo_plan_sha256": "67504389994a39e114ac166ef8b31b8ddf2b7548f4221f86ee5aaca10a236c23",
-  "friflo_benchmark_commit": "82f76e2"
+  "friflo_benchmark_commit": "82f76e2",
+  "array_comparison": {
+    "runtime": "JIT",
+    "n": 100000,
+    "commit": "dca7ad1",
+    "plan_sha256": "4cd1d3d5fd0725e23aafca9f4d5a1262796a0d3f7b092d0ae9e142cf5fb46e5d",
+    "environment": {
+      "ACLineStatus": 1,
+      "os": "10.0.26300",
+      "power_plan": "전원 구성표 GUID: 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c  (고성능)\r\n",
+      "edge": "159.0.4402.55",
+      "memory_kib": 12321092,
+      "hostname": "DESKTOP-GOSNBHS",
+      "sdk": "11.0.100\r\n"
+    },
+    "ratio_rounds_a": [
+      0.5297998578506607,
+      0.6336269955683699,
+      0.6178559272209674,
+      0.6810658636831529,
+      0.6390192699659866
+    ],
+    "ratio_rounds_b": [
+      0.5958231191533875,
+      0.6572383356716539,
+      0.6105348453081911,
+      0.5851557628801699,
+      0.6159593566701945
+    ],
+    "median_ratio": 0.616907641945581,
+    "noise_boundary": 0.03644439145062759,
+    "target_upper": 1.1,
+    "verdict": "합격",
+    "raw_samples": "artifacts/bench/gh-23/array/",
+    "raw_sha256": {
+      "A1": "2303085c01fcaf6944074b09919f773eabbb921a142fc6d961f0772afb07fe9c",
+      "A2": "11a0242139a1b5b1474db59a2590a5536cb7a2b89743856679c1e14d74c9e128",
+      "A3": "188155172adc4b3d3d21be08593f9eea6b26d704b4f8cc10a8a2b9f3a5bb1240",
+      "A4": "7e7e129490e1fe10869822a9b22af46d78e555f56e1cc2e19779a5a5b746b1e3",
+      "A5": "a1e3ec54305f0703915a2282813fb240843dd4337172a306f160bced27485908",
+      "B1": "5c223a1a26d2883f38d7284fed80c9a42ccddd444d1aca90b4ecdcee9cfe7c35",
+      "B2": "c902214511b9429df00056767b1a09c90f76c438436c788bae9c27f0bf4e275e",
+      "B3": "c35b34048afb4147bb5326e79ee51b673d76eecde72467f0ab11dfc185efcc80",
+      "B4": "f1ef27b775841d55b2e88f3e24aefede97980b95cc9a012512bd7012beb6521d",
+      "B5": "3da4aeb93f56038898466fe4736461093fc7dfab75f02720f6ed03847be3f238"
+    }
+  }
 }

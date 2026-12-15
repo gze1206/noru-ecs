@@ -21,6 +21,11 @@ class MeasurementContractTest(unittest.TestCase):
             self.assertEqual(len(metric['rounds_b_ms']), 5)
             self.assertGreater(metric['median_ms'], 0)
             self.assertGreaterEqual(metric['noise_boundary'], 0)
+        array = data['array_comparison']
+        self.assertEqual(array['environment']['ACLineStatus'], 1)
+        self.assertEqual(len(array['ratio_rounds_a']), 5)
+        self.assertEqual(len(array['ratio_rounds_b']), 5)
+        self.assertLessEqual(array['noise_boundary'], 0.05)
 
     def test_contract_specifies_measurement_rules(self):
         # GH-23 AC-1
