@@ -17,6 +17,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      - name: YAML 검사 의존성 설치
+        run: python -m pip install PyYAML==6.0.3
       - name: 워크플로 계약 검사
         run: python -m unittest tests/ci_workflow_test.py
       - uses: actions/setup-dotnet@v4
