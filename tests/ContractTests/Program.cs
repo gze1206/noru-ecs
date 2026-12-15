@@ -242,6 +242,19 @@ var tests = new (string, Action)[] {
         world.Dispose();
         Check((bool)property.GetValue(world)! == true);
     }),
+    // GH-23 AC-7
+    // GH-23 AC-8
+    // GH-23 AC-9
+    ("allocation-budget-set-resource", () =>
+    {
+        using var world = new World(1);
+        world.SetResource(1);
+        for (int i = 0; i < 100; i++) world.SetResource(i);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 1000; i++) world.SetResource(i);
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        if (allocated != 0) throw new Exception($"SetResource 목표 0B, 측정 {allocated}B / 1000회");
+    }),
     ("copy-query-and-intersection",() =>
     {
         using var w = new World(4);
