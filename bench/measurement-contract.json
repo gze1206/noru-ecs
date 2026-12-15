@@ -1,0 +1,25 @@
+{
+  "reference_machine": {
+    "processor": "AMD Ryzen 7 3700X",
+    "memory_gib": 32,
+    "os": "Windows 11 Pro",
+    "identity": "docs/perf/의 기존 측정에 사용한 Windows PC"
+  },
+  "minimum_free_memory_gib": 8,
+  "preregister_plan_sha256": true,
+  "plan_fields": ["comparison_groups", "warmup", "rounds", "order", "noise_boundary", "minimum_gain", "exclusion_rules"],
+  "minimum_rounds_per_group": 5,
+  "rounds_use_separate_processes": true,
+  "comparison_order": "ABAB; 군이 셋 이상이면 모든 순열",
+  "statistic": "median_of_rounds",
+  "aa_noise_boundary": true,
+  "relative_change_floor": 0.05,
+  "time_regression_warning": 0.10,
+  "counted_metrics": "예산을 초과하면 CI가 실패한다. 기준선이 0이면 허용치도 0이다.",
+  "time_metrics": "정식 측정으로 판정한다. 잡음 경계가 목표 상한과 1.00의 차이보다 크면 라운드를 두 배로 늘린다. 그래도 크면 판정 불가다.",
+  "environment_fields": ["commit", "os_build", "dotnet_sdk", "dotnet_runtime", "browser", "power", "power_plan", "user_processes", "free_physical_memory"],
+  "raw_samples_directory": "artifacts/bench/",
+  "baseline_directory": "bench/baseline/",
+  "summary_directory": "docs/perf/",
+  "reference": "docs/decisions/0001-measurement-contract.md"
+}
