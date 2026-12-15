@@ -43,5 +43,7 @@ jobs:
           Write-Host "World image SHA-256: $jit"
       - name: 생성기 검사
         run: dotnet run --project tests/GeneratorTests -c Release
+      - name: 벤치 표본 계약 검사
+        run: dotnet run --project tests/BenchContractTests -c Release
       - name: trim 및 AOT 분석기 검사
         run: dotnet build src/Noru.Ecs/Noru.Ecs.csproj -c Release -f net11.0 -p:NoruEcsAnalyze=true -warnaserror
