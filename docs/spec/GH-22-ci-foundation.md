@@ -1,7 +1,7 @@
 ---
 issue: GH-22
 title: 'CI 워크플로: Windows·Ubuntu에서 두 타깃 계약과 분석기 경고를 지킨다'
-status: in-progress
+status: done
 decisions: []
 ---
 
