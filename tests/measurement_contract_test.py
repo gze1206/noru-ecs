@@ -4,6 +4,24 @@ import unittest
 
 
 class MeasurementContractTest(unittest.TestCase):
+    def test_recorded_baseline_preserves_partial_status_and_rounds(self):
+        # GH-23 AC-4
+        # GH-23 AC-5
+        # GH-23 AC-6
+        path = Path('bench/baseline/2026-12-15-reference.json')
+        self.assertTrue(path.is_file(), '기준선 기록이 없다')
+        data = json.loads(path.read_text(encoding='utf-8'))
+        self.assertEqual(data['status'], 'partial')
+        self.assertEqual(data['environment']['hostname'], 'DESKTOP-GOSNBHS')
+        self.assertTrue(data['commit'])
+        self.assertTrue(data['unmeasured'])
+        self.assertEqual(len(data['measurements']), 6)
+        for metric in data['measurements']:
+            self.assertEqual(len(metric['rounds_a_ms']), 5)
+            self.assertEqual(len(metric['rounds_b_ms']), 5)
+            self.assertGreater(metric['median_ms'], 0)
+            self.assertGreaterEqual(metric['noise_boundary'], 0)
+
     def test_contract_specifies_measurement_rules(self):
         # GH-23 AC-1
         path = Path('bench/measurement-contract.json')
