@@ -17,10 +17,30 @@ var chunks = Catalog.Create(Catalog.Archetype, "move/chunks");
 array.Setup(32); chunks.Setup(32);
 try
 {
+    var arraySnapshot = array.GetType().GetMethod("SnapshotPositions")
+        ?? throw new Exception("array position snapshot is missing");
+    var chunkSnapshot = chunks.GetType().GetMethod("SnapshotPositions")
+        ?? throw new Exception("chunk position snapshot is missing");
+    Position[] ReadPositions(object instance, System.Reflection.MethodInfo method) =>
+        (Position[])method.Invoke(instance, null)!;
+    void ComparePositions(Position[] a, Position[] b)
+    {
+        if (a.Length != b.Length) throw new InvalidOperationException("position count differs");
+        for (int j = 0; j < a.Length; j++)
+            if (a[j].X != b[j].X || a[j].Y != b[j].Y)
+                throw new InvalidOperationException($"position {j} differs: ({a[j].X}, {a[j].Y}) != ({b[j].X}, {b[j].Y})");
+    }
+    ComparePositions(ReadPositions(array, arraySnapshot), ReadPositions(chunks, chunkSnapshot));
     for (int i = 0; i < 4; i++)
     {
-        double a = array.Run(), b = chunks.Run();
-        if (Math.Abs(a - b) > 1e-5) throw new Exception($"array/chunks mismatch: {a} != {b}");
+        array.Run(); chunks.Run();
+        var a = ReadPositions(array, arraySnapshot);
+        var b = ReadPositions(chunks, chunkSnapshot);
+        ComparePositions(a, b);
+        b[0].Y += 1;
+        bool rejected = false;
+        try { ComparePositions(a, b); } catch (InvalidOperationException) { rejected = true; }
+        if (!rejected) throw new Exception("Y mismatch was not detected");
     }
 }
 finally { array.Cleanup(); chunks.Cleanup(); }
@@ -34,9 +54,15 @@ dynamic compare = Activator.CreateInstance(compareType)!;
 compare.Setup();
 try
 {
-    compare.Reset(); compare.Direct(); int direct = compare.Sum();
-    compare.Reset(); compare.Buffered(); int buffered = compare.Sum();
-    if (direct != buffered || direct != 10000) throw new Exception($"command Set mismatch: {direct}, {buffered}");
+    var valuesMethod = compareType.GetMethod("SnapshotValues")
+        ?? throw new Exception("command value snapshot is missing");
+    compare.Reset(); compare.Direct();
+    var direct = (int[])valuesMethod.Invoke(compare, null)!;
+    compare.Reset(); compare.Buffered();
+    var buffered = (int[])valuesMethod.Invoke(compare, null)!;
+    if (direct.Length != 10000 || buffered.Length != direct.Length) throw new Exception("command Set count differs");
+    for (int i = 0; i < direct.Length; i++)
+        if (direct[i] != 1 || buffered[i] != direct[i]) throw new Exception($"command Set mismatch at {i}: {direct[i]}, {buffered[i]}");
 }
 finally { compare.Cleanup(); }
 Console.WriteLine("PASS command-set-equivalence");
