@@ -253,7 +253,13 @@ var tests = new (string, Action)[] {
         long before = GC.GetAllocatedBytesForCurrentThread();
         for (int i = 0; i < 1000; i++) world.SetResource(i);
         long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-        if (allocated != 0) throw new Exception($"SetResource 목표 0B, 측정 {allocated}B / 1000회");
+        AllocationBudgets.Check("set-resource-struct", allocated, 0);
+    }),
+    // GH-23 AC-8
+    ("allocation-budget-rejects-excess", () =>
+    {
+        AllocationBudgets.Check("test-within-budget", 0, 0);
+        Throws<InvalidOperationException>(() => AllocationBudgets.Check("test-over-budget", 1, 0));
     }),
     ("copy-query-and-intersection",() =>
     {
