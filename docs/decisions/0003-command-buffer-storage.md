@@ -1,7 +1,7 @@
 ---
 number: 0003
 title: 명령 버퍼의 할당 없는 기록
-status: proposed # proposed | accepted | rejected | superseded by NNNN
+status: accepted # proposed | accepted | rejected | superseded by NNNN
 date: 2026-12-15
 related: ['#21', 'GH-21']
 ---
@@ -25,12 +25,12 @@ related: ['#21', 'GH-21']
 
 ## 결정
 
-안 B를 제안한다. 운영자가 채택하기 전까지 이 ADR은 초안이다.
+운영자가 안 B를 채택했다.
 
 1. 버퍼는 명령 코드 배열과 컴포넌트 타입별 값 배열을 가진다. 배열은 `Flush`와 `Clear` 뒤에도 크기를 유지한다.
 2. `Flush`와 `Clear`는 참조 필드를 가진 값 배열의 사용한 칸을 기본값으로 지운다. 그래서 저장소에 참조가 남지 않는다(README의 기존 계약).
 3. 공개 API와 관측 동작(FIFO 순서, `FlushReport`, 토큰 규칙, 예외 전파, 부분 적용)은 바꾸지 않는다. 기존 계약 테스트와 차등 퍼즈가 오라클이다.
-4. 작업 전용 명령 기록기(ADR 0002 초안)도 같은 저장 방식을 쓴다.
+4. 작업 전용 명령 기록기(ADR 0002)도 같은 저장 방식을 쓴다.
 
 ## 근거
 

@@ -1,7 +1,7 @@
 ---
 number: 0001
 title: 성능 측정 계약
-status: proposed # proposed | accepted | rejected | superseded by NNNN
+status: accepted # proposed | accepted | rejected | superseded by NNNN
 date: 2026-12-15
 related: ['#21', 'GH-21']
 ---
@@ -23,7 +23,7 @@ related: ['#21', 'GH-21']
 
 ## 결정
 
-안 C를 제안한다. 운영자가 채택하기 전까지 이 ADR은 초안이다.
+운영자가 안 C를 채택했다.
 
 1. **기준 기기**: `docs/perf/`의 기존 측정에 쓴 Windows PC 한 대(AMD Ryzen 7 3700X, 32GB, Windows 11 Pro)를 기준 기기로 둔다. 작업자는 측정마다 OS 빌드 번호, .NET SDK·런타임 판, 브라우저 판을 기록한다. 다른 기기의 수치는 참고 값이다.
 2. **측정 전 점검**: 작업자가 남은 물리 메모리를 확인한다. 남은 메모리가 8GB보다 적으면 작업자가 측정을 미룬다. 작업자가 전원 연결 상태, 전원 계획, 측정 중 돈 사용자 프로세스를 기록한다.
