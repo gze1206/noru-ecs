@@ -274,6 +274,7 @@ var tests = new (string, Action)[] {
     {
         AllocationBudgets.Check("test-within-budget", 0, 0);
         Throws<InvalidOperationException>(() => AllocationBudgets.Check("test-over-budget", 1, 0));
+        Throws<InvalidOperationException>(() => AllocationBudgets.Check("set-resource-struct", 24001, 0));
     }),
     ("copy-query-and-intersection",() =>
     {
