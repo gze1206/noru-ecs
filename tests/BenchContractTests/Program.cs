@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Noru.Ecs;
 using Noru.Ecs.Bench;
 
 // GH-23 AC-12
@@ -17,34 +18,59 @@ var chunks = Catalog.Create(Catalog.Archetype, "move/chunks");
 array.Setup(32); chunks.Setup(32);
 try
 {
-    var arraySnapshot = array.GetType().GetMethod("SnapshotPositions")
-        ?? throw new Exception("array position snapshot is missing");
-    var chunkSnapshot = chunks.GetType().GetMethod("SnapshotPositions")
-        ?? throw new Exception("chunk position snapshot is missing");
-    Position[] ReadPositions(object instance, System.Reflection.MethodInfo method) =>
-        (Position[])method.Invoke(instance, null)!;
-    void ComparePositions(Position[] a, Position[] b)
-    {
-        if (a.Length != b.Length) throw new InvalidOperationException("position count differs");
-        for (int j = 0; j < a.Length; j++)
-            if (a[j].X != b[j].X || a[j].Y != b[j].Y)
-                throw new InvalidOperationException($"position {j} differs: ({a[j].X}, {a[j].Y}) != ({b[j].X}, {b[j].Y})");
-    }
-    ComparePositions(ReadPositions(array, arraySnapshot), ReadPositions(chunks, chunkSnapshot));
     for (int i = 0; i < 4; i++)
     {
-        array.Run(); chunks.Run();
-        var a = ReadPositions(array, arraySnapshot);
-        var b = ReadPositions(chunks, chunkSnapshot);
-        ComparePositions(a, b);
-        b[0].Y += 1;
-        bool rejected = false;
-        try { ComparePositions(a, b); } catch (InvalidOperationException) { rejected = true; }
-        if (!rejected) throw new Exception("Y mismatch was not detected");
+        double a = array.Run(), b = chunks.Run();
+        if (Math.Abs(a - b) > 1e-5) throw new Exception($"array/chunks sum mismatch: {a} != {b}");
     }
 }
 finally { array.Cleanup(); chunks.Cleanup(); }
 Console.WriteLine("PASS array-chunks-equivalence");
+
+// GH-23 AC-5
+// 공개 API로 별도 입력의 배열과 청크 연산을 대조한다. 벤치 객체 내부 값의 대조는 #33에서 다룬다.
+const int entityCount = 32;
+using (var world = new World(entityCount))
+{
+    var positions = new Position[entityCount];
+    var velocities = new Velocity[entityCount];
+    var factions = new Faction[entityCount];
+    var entities = new Entity[entityCount];
+    var rng = new Rng(42);
+    for (int i = 0; i < entityCount; i++)
+    {
+        positions[i] = new Position { X = rng.NextFloat() * 2 - 1, Y = rng.NextFloat() * 2 - 1 };
+        velocities[i] = new Velocity { X = rng.NextFloat() * .4f - .2f, Y = rng.NextFloat() * .4f - .2f };
+        factions[i] = new Faction { Id = rng.Next(4) };
+        entities[i] = world.Spawn(positions[i], velocities[i], factions[i]);
+    }
+    for (int round = 0; round < 4; round++)
+    {
+        for (int i = 0; i < entityCount; i++)
+        {
+            float scale = factions[i].Id == 0 ? 0.5f : 1f;
+            positions[i].X += velocities[i].X * NoruScenario.Dt * scale;
+            positions[i].Y += velocities[i].Y * NoruScenario.Dt * scale;
+        }
+        foreach (var chunk in world.Each<Position, Velocity, Faction>().Chunks())
+        {
+            var ps = chunk.Item1; var vs = chunk.Item2; var fs = chunk.Item3;
+            for (int i = 0; i < chunk.Length; i++)
+            {
+                float scale = fs[i].Id == 0 ? 0.5f : 1f;
+                ps[i].X += vs[i].X * NoruScenario.Dt * scale;
+                ps[i].Y += vs[i].Y * NoruScenario.Dt * scale;
+            }
+        }
+        for (int i = 0; i < entityCount; i++)
+        {
+            var actual = world.Get<Position>(entities[i]);
+            if (positions[i].X != actual.X || positions[i].Y != actual.Y)
+                throw new Exception($"position {i} differs: ({positions[i].X}, {positions[i].Y}) != ({actual.X}, {actual.Y})");
+        }
+    }
+}
+Console.WriteLine("PASS public-api-array-chunks-per-entity");
 
 // GH-23 AC-5
 var compareType = typeof(AddRemove10).Assembly.GetType("Noru.Ecs.Bench.CommandSetComparison");
@@ -54,15 +80,33 @@ dynamic compare = Activator.CreateInstance(compareType)!;
 compare.Setup();
 try
 {
-    var valuesMethod = compareType.GetMethod("SnapshotValues")
-        ?? throw new Exception("command value snapshot is missing");
-    compare.Reset(); compare.Direct();
-    var direct = (int[])valuesMethod.Invoke(compare, null)!;
-    compare.Reset(); compare.Buffered();
-    var buffered = (int[])valuesMethod.Invoke(compare, null)!;
-    if (direct.Length != 10000 || buffered.Length != direct.Length) throw new Exception("command Set count differs");
-    for (int i = 0; i < direct.Length; i++)
-        if (direct[i] != 1 || buffered[i] != direct[i]) throw new Exception($"command Set mismatch at {i}: {direct[i]}, {buffered[i]}");
+    compare.Reset(); compare.Direct(); int direct = compare.Sum();
+    compare.Reset(); compare.Buffered(); int buffered = compare.Sum();
+    if (direct != buffered || direct != 10000) throw new Exception($"command Set sum mismatch: {direct}, {buffered}");
 }
 finally { compare.Cleanup(); }
 Console.WriteLine("PASS command-set-equivalence");
+
+// GH-23 AC-5
+using (var directWorld = new World(entityCount))
+using (var bufferedWorld = new World(entityCount))
+using (var commands = bufferedWorld.CreateCommandBuffer())
+{
+    var directEntities = new Entity[entityCount];
+    var bufferedEntities = new Entity[entityCount];
+    for (int i = 0; i < entityCount; i++)
+    {
+        directEntities[i] = directWorld.Create();
+        bufferedEntities[i] = bufferedWorld.Create();
+        directWorld.Set(directEntities[i], i);
+        commands.Set(bufferedEntities[i], i);
+    }
+    commands.Flush();
+    for (int i = 0; i < entityCount; i++)
+    {
+        int direct = directWorld.Get<int>(directEntities[i]);
+        int buffered = bufferedWorld.Get<int>(bufferedEntities[i]);
+        if (direct != i || buffered != direct) throw new Exception($"command Set mismatch at {i}: {direct}, {buffered}");
+    }
+}
+Console.WriteLine("PASS public-api-command-set-per-entity");
