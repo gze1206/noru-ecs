@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../bench/Noru.Ecs.Bench.Core/Noru.Ecs.Bench.Core.csproj" />
+    <ProjectReference Include="../../bench/Noru.Ecs.Bench.Scenarios/Noru.Ecs.Bench.Scenarios.csproj" />
   </ItemGroup>
 </Project>

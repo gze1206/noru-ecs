@@ -10,3 +10,18 @@ if (!json.RootElement.TryGetProperty("sampleTimesMs", out var samples))
 if (!samples.EnumerateArray().Select(x => x.GetDouble()).SequenceEqual(raw))
     throw new Exception("측정 JSON의 원시 시간 표본이 원본과 다르다");
 Console.WriteLine("PASS raw-samples");
+
+// GH-23 AC-5
+var array = Catalog.Create(Catalog.Archetype, "move/array");
+var chunks = Catalog.Create(Catalog.Archetype, "move/chunks");
+array.Setup(32); chunks.Setup(32);
+try
+{
+    for (int i = 0; i < 4; i++)
+    {
+        double a = array.Run(), b = chunks.Run();
+        if (Math.Abs(a - b) > 1e-5) throw new Exception($"array/chunks mismatch: {a} != {b}");
+    }
+}
+finally { array.Cleanup(); chunks.Cleanup(); }
+Console.WriteLine("PASS array-chunks-equivalence");
