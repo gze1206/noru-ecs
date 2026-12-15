@@ -25,3 +25,17 @@ try
 }
 finally { array.Cleanup(); chunks.Cleanup(); }
 Console.WriteLine("PASS array-chunks-equivalence");
+
+// GH-23 AC-5
+var compareType = typeof(AddRemove10).Assembly.GetType("Noru.Ecs.Bench.CommandSetComparison");
+if (compareType is null) throw new Exception("command Set comparison is missing");
+dynamic compare = Activator.CreateInstance(compareType)!;
+compare.Setup();
+try
+{
+    compare.Reset(); compare.Direct(); int direct = compare.Sum();
+    compare.Reset(); compare.Buffered(); int buffered = compare.Sum();
+    if (direct != buffered || direct != 10000) throw new Exception($"command Set mismatch: {direct}, {buffered}");
+}
+finally { compare.Cleanup(); }
+Console.WriteLine("PASS command-set-equivalence");
