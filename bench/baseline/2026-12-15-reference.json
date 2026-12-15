@@ -160,10 +160,6 @@
   ],
   "unmeasured": [
     {
-      "name": "Friflo 대비 무작위 추가·제거",
-      "reason": "별도 비교 러너와 사전 등록이 필요하다"
-    },
-    {
       "name": "기준선 커밋 대비 Spawn",
       "reason": "같은 실행의 기준 커밋 비교가 필요하다"
     },
@@ -183,5 +179,117 @@
       "name": "소유 스레드 검사·병렬 순회·확장 쿼리",
       "reason": "기능 미구현"
     }
-  ]
+  ],
+  "friflo_comparisons": [
+    {
+      "n": 10000,
+      "ratio_rounds_a": [
+        1.0891372845006335,
+        1.2600311170828473,
+        1.311361763717756,
+        1.2320364990310773,
+        1.194776500975658,
+        1.1784076824881324,
+        1.0468962879684756,
+        1.1752585884267446,
+        1.2160309820515431,
+        1.2732868917463445
+      ],
+      "ratio_rounds_b": [
+        1.3814143185689363,
+        1.1481130916620368,
+        1.122683188968269,
+        1.2344210651553225,
+        1.280048440131958,
+        1.1835632955151107,
+        1.3173578336704415,
+        1.2483677967512588,
+        1.1627995448154518,
+        1.2300133088600207
+      ],
+      "median_ratio": 1.223022145455782,
+      "noise_boundary": 0.022244368895356054,
+      "target_upper": 1.1,
+      "verdict": "미달",
+      "raw_samples": "artifacts/bench/gh-23/friflo/",
+      "raw_sha256": {
+        "A1": "72bf153ab16eafe4305ae9d93de1aa48ef8a587924bd77bc863df291a19a121a",
+        "A2": "a05bc6a367027a942fbd2cda101a7f2ab81ca19351f53f9dc4cc945324413810",
+        "A3": "b1499c0a3c0c394e36cc44aae9576fdb9b7606cb538e5b5fba788861bf0d3bbc",
+        "A4": "2be14a2c0596266f666a7beeed2157d5571fd1c93fd6e77d801d4d70d1d3cd73",
+        "A5": "3d52e099115a7769186d3affa6a36527359a3b4b6b488433af6a8b7c2cb10dbb",
+        "A6": "73c932ecdc6d92e66ff919884faa1c98dc9bb38d109d5b020e446edeb84a3a02",
+        "A7": "e9243f8fb60e7b92ea6ee66f7f58e7dec09804d287937d3534f3ca7243a7403d",
+        "A8": "c83567f06271b42a8f4ef9a6acc666392d582ec6c3563a598b44d164dbf9780e",
+        "A9": "392af321c24493b96875ba73b3b5b6dc42cb2e147ae3e092b5b2efd472d189c4",
+        "A10": "b6a76f0de62d5b20b84af935583d23d4114f42665d5b4aeb4548309d791a34dd",
+        "B1": "a6a832775800c91704f23414e5fdea13783966aa9df446115d42b63b95f6afc4",
+        "B2": "dd9b565a024097aafba73266e394f588fd9803f5f2dafe024f33e595b6eafa50",
+        "B3": "24ee2f87a850f67fdc33b411ee9d2b8255c75af95643ad470f31f6e648a35eb4",
+        "B4": "8e4b1ed2cbe20ccd7231df8afef3c5ba74f04bbe94455a7b758f03543eeccd68",
+        "B5": "15770520ebf4a2b6cf0261c3d7c531b16b1087e9a8c01d00184ac98a0c754edd",
+        "B6": "faf3b8a202a65bc93647a6fc7cdd18f156e4bb6bf04da5bb5bb5da6c318f4280",
+        "B7": "69261fb4c3c5b8a9ee831412d1f9d224830b4e006f74571dd8ee37db31caec5b",
+        "B8": "501a70b6dc8298c26f04e22603d4b5958b21c9a7bbf47d30ec5de592f7314e27",
+        "B9": "369f5679f49f554e1e6ce9dc7d01efa23c937e63b4a72074e52c2abcac1ddb59",
+        "B10": "f19814fc624ed50a35dae06a3b85551fdcf0c36b5d70a6a6a5224364fa532915"
+      }
+    },
+    {
+      "n": 100000,
+      "ratio_rounds_a": [
+        1.1788354430859571,
+        1.5464243043949921,
+        1.9418870716980539,
+        1.3135654070902074,
+        0.984722632386398,
+        1.2895617130951174,
+        1.6362717381646648,
+        1.45720695796527,
+        0.8757125723915626,
+        1.7279590692376916
+      ],
+      "ratio_rounds_b": [
+        1.542243460717786,
+        1.8526637551762457,
+        1.300980606427805,
+        1.2365480621193612,
+        1.667318652167377,
+        1.1541247925148042,
+        1.3129210089157326,
+        2.0152209489524195,
+        1.1954122194438423,
+        1.1326088556299565
+      ],
+      "median_ratio": 1.31324320800297,
+      "noise_boundary": 0.05661625317560101,
+      "target_upper": 1.1,
+      "verdict": "판정 불가",
+      "raw_samples": "artifacts/bench/gh-23/friflo/",
+      "raw_sha256": {
+        "A1": "72bf153ab16eafe4305ae9d93de1aa48ef8a587924bd77bc863df291a19a121a",
+        "A2": "a05bc6a367027a942fbd2cda101a7f2ab81ca19351f53f9dc4cc945324413810",
+        "A3": "b1499c0a3c0c394e36cc44aae9576fdb9b7606cb538e5b5fba788861bf0d3bbc",
+        "A4": "2be14a2c0596266f666a7beeed2157d5571fd1c93fd6e77d801d4d70d1d3cd73",
+        "A5": "3d52e099115a7769186d3affa6a36527359a3b4b6b488433af6a8b7c2cb10dbb",
+        "A6": "73c932ecdc6d92e66ff919884faa1c98dc9bb38d109d5b020e446edeb84a3a02",
+        "A7": "e9243f8fb60e7b92ea6ee66f7f58e7dec09804d287937d3534f3ca7243a7403d",
+        "A8": "c83567f06271b42a8f4ef9a6acc666392d582ec6c3563a598b44d164dbf9780e",
+        "A9": "392af321c24493b96875ba73b3b5b6dc42cb2e147ae3e092b5b2efd472d189c4",
+        "A10": "b6a76f0de62d5b20b84af935583d23d4114f42665d5b4aeb4548309d791a34dd",
+        "B1": "a6a832775800c91704f23414e5fdea13783966aa9df446115d42b63b95f6afc4",
+        "B2": "dd9b565a024097aafba73266e394f588fd9803f5f2dafe024f33e595b6eafa50",
+        "B3": "24ee2f87a850f67fdc33b411ee9d2b8255c75af95643ad470f31f6e648a35eb4",
+        "B4": "8e4b1ed2cbe20ccd7231df8afef3c5ba74f04bbe94455a7b758f03543eeccd68",
+        "B5": "15770520ebf4a2b6cf0261c3d7c531b16b1087e9a8c01d00184ac98a0c754edd",
+        "B6": "faf3b8a202a65bc93647a6fc7cdd18f156e4bb6bf04da5bb5bb5da6c318f4280",
+        "B7": "69261fb4c3c5b8a9ee831412d1f9d224830b4e006f74571dd8ee37db31caec5b",
+        "B8": "501a70b6dc8298c26f04e22603d4b5958b21c9a7bbf47d30ec5de592f7314e27",
+        "B9": "369f5679f49f554e1e6ce9dc7d01efa23c937e63b4a72074e52c2abcac1ddb59",
+        "B10": "f19814fc624ed50a35dae06a3b85551fdcf0c36b5d70a6a6a5224364fa532915"
+      }
+    }
+  ],
+  "friflo_plan_sha256": "67504389994a39e114ac166ef8b31b8ddf2b7548f4221f86ee5aaca10a236c23",
+  "friflo_benchmark_commit": "82f76e2"
 }
