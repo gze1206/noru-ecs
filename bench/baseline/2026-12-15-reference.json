@@ -164,12 +164,12 @@
       "reason": "같은 실행의 기준 커밋 비교가 필요하다"
     },
     {
-      "name": "NativeAOT와 WASM AOT",
-      "reason": "별도 사전 등록과 측정이 필요하다"
-    },
-    {
       "name": "소유 스레드 검사·병렬 순회·확장 쿼리",
       "reason": "기능 미구현"
+    },
+    {
+      "name": "WASM AOT 순회 비교",
+      "reason": "A1 뒤 메모리 부족으로 중단해 다섯 쌍을 채우지 못했다"
     }
   ],
   "friflo_comparisons": [
@@ -374,6 +374,114 @@
       "B3": "cc5706b20a2a1ca0d23b5071f3b39b5df0cee393e5712a2c23ac897194c2e1df",
       "B4": "5c16064df7da4c624d3c9452a06b980d6b4e834322279fbb84fe663b0af3c7eb",
       "B5": "a4f86e819c594ee109f430d34f3c483649d1a3dbfd67daf59c15c3e2e9241418"
+    }
+  },
+  "nativeaot_comparisons": {
+    "n": 100000,
+    "benchmark_commit": "a915c70",
+    "plan_sha256": "515338e559b393e2ade3781d7138bdb422a7bc0faa9f96e72918175fa41d8d9a",
+    "executable_sha256": "247cbb13fd4a2a63bdc179d726773c985f52d91dfd3866575cb12a642f7d377f",
+    "environment": {
+      "os": "10.0.26300",
+      "memory_kib": 11482080,
+      "sdk": "11.0.100\r\n",
+      "power_plan": "전원 구성표 GUID: 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c  (고성능)\r\n",
+      "ACLineStatus": 1,
+      "hostname": "DESKTOP-GOSNBHS",
+      "edge": "159.0.4402.55"
+    },
+    "raw_sha256": {
+      "A1": "3a2549fb9ae59eea9aec28fbe1f3270d1c836746e72d69148c85d65d1704ab8d",
+      "A2": "a64702ea504ef2d32f2cf7d8a45fe05b8521a625719b5e2d4b16c427f0c74e53",
+      "A3": "820626af6fdbf867a20a54dadf6e81f3c3636222590ca0188da73b745a3e4d01",
+      "A4": "3303e3a8c2d52695dff2de0e2b125d659410e321f2c5883cc7b257cd0886b511",
+      "A5": "a15caee945af87359f5d2ea4735ff1a9daef0e31341532e6197b463d290fb7ec",
+      "B1": "2681f359b96717d6fae0195cb312cadd3f3a500ccf544dc29132bc024f530cf6",
+      "B2": "b7d56d1b766d4124317fb845eb458f2be4379abc63502bda0fa58450eda63489",
+      "B3": "8c4a3fb0cad1d6198ffcaa5f198982ffa10f28905e4d378bbd7452e16f68810b",
+      "B4": "6abe62fce0e8ed68a68fd541c866a50c5a18285d934cff4dac5f4e868504f93b",
+      "B5": "16752b7799f76f2ee02124b9bf4ff45b79b0a31be90d8aed30fa7156bbc7e9c5"
+    },
+    "raw_samples": "artifacts/bench/gh-23/aot/",
+    "comparisons": [
+      {
+        "comparison": "chunks-array",
+        "ratio_rounds_a": [
+          0.6778342862083094,
+          0.6010604017159521,
+          0.5572717901093514,
+          0.617491810810532,
+          0.6176150442328301
+        ],
+        "ratio_rounds_b": [
+          0.6854192711242227,
+          0.5581879855194292,
+          0.5904406356740565,
+          0.6309269724977634,
+          0.6213960268694687
+        ],
+        "median_ratio": 0.617553427521681,
+        "noise_boundary": 0.00632270095017456,
+        "target_upper": 1.1,
+        "verdict": "합격"
+      },
+      {
+        "comparison": "each-chunks",
+        "ratio_rounds_a": [
+          1.7849014856179541,
+          1.9805552567319182,
+          2.088649311075782,
+          1.938853170958488,
+          1.9878566552969845
+        ],
+        "ratio_rounds_b": [
+          1.9384581443418103,
+          2.106159811836501,
+          2.1655474643526795,
+          1.843011246907392,
+          1.9848813225037771
+        ],
+        "median_ratio": 1.9827182896178477,
+        "noise_boundary": 0.0021842691624758153,
+        "target_upper": 1.5,
+        "verdict": "미달"
+      },
+      {
+        "comparison": "gen-hand",
+        "ratio_rounds_a": [
+          1.054068547348509,
+          1.003637228476296,
+          1.031980202731642,
+          0.9534283128393984,
+          0.9750410104392405
+        ],
+        "ratio_rounds_b": [
+          0.8277603083149957,
+          1.0505589210142485,
+          0.9789046764006617,
+          0.9769212087568955,
+          0.9524306312086629
+        ],
+        "median_ratio": 0.9779129425787786,
+        "noise_boundary": 0.02661919960856803,
+        "target_upper": 1.1,
+        "verdict": "합격"
+      }
+    ]
+  },
+  "wasm_aot_status": {
+    "status": "unmeasured",
+    "reason": "A1 뒤 여유 메모리가 8GiB 미만으로 내려가 중단했다. 다섯 쌍 미완료.",
+    "partial_raw_samples": "artifacts/bench/wasm/gh23-array-A-1/gh23-aot.json",
+    "partial_raw_sha256": "95c0efa87ed0d91917fcbfa97725c02d8a1e98d411d02cebe003de50f75757c8",
+    "environment": {
+      "os": "10.0.26300",
+      "power_plan": "전원 구성표 GUID: 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c  (고성능)\r\n",
+      "hostname": "DESKTOP-GOSNBHS",
+      "memory_kib": 11746564,
+      "ACLineStatus": 1,
+      "edge": "159.0.4402.55",
+      "sdk": "11.0.100\r\n"
     }
   }
 }
