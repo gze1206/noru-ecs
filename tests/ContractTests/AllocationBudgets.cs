@@ -6,6 +6,11 @@ static class AllocationBudgets
     {
         "set-resource-struct", // #3
         "command-buffer-set", // #26
+        "command-create", // #26
+        "command-spawn", // #26
+        "command-remove", // #26
+        "command-destroy", // #26
+        "scheduler-update", // #26
     };
 
     public static void Check(string operation, long allocated, long budget)
