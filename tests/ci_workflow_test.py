@@ -22,6 +22,16 @@ class WorkflowContract(unittest.TestCase):
         self.assertIn('-p:IsAotCompatible=true', content)
         self.assertIn('-warnaserror', content)
 
+    def test_analyzers_are_limited_to_library_target(self):
+        # GH-22 AC-5
+        content = pathlib.Path('.github/workflows/ci.yml').read_text(encoding='utf-8')
+        project = pathlib.Path('src/Noru.Ecs/Noru.Ecs.csproj').read_text(encoding='utf-8')
+        self.assertIn('-p:NoruEcsAnalyze=true', content)
+        self.assertNotIn('-p:IsAotCompatible=true', content)
+        self.assertIn("'$(NoruEcsAnalyze)' == 'true' and '$(TargetFramework)' == 'net11.0'", project)
+        self.assertIn('<IsAotCompatible>true</IsAotCompatible>', project)
+        self.assertIn('<IsTrimmable>true</IsTrimmable>', project)
+
 
 if __name__ == '__main__':
     unittest.main()
