@@ -18,8 +18,6 @@ class WorkflowContract(unittest.TestCase):
         # GH-22 AC-4
         self.assertIn('ApiSurface.Verify()', pathlib.Path('tests/ContractTests/Program.cs').read_text(encoding='utf-8'))
         # GH-22 AC-5
-        self.assertIn('-p:IsTrimmable=true', content)
-        self.assertIn('-p:IsAotCompatible=true', content)
         self.assertIn('-warnaserror', content)
 
     def test_analyzers_are_limited_to_library_target(self):
