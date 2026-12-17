@@ -1,5 +1,17 @@
 using Noru.Ecs;
 var tests = new (string, Action)[] {
+    // GH-21 AC-21, GH-21 AC-22
+    ("entity-size-and-handle-isolation", () =>
+    {
+        int size = System.Runtime.CompilerServices.Unsafe.SizeOf<Entity>();
+        if (size != 12) throw new Exception($"Expected Entity size 12, got {size}");
+        using var world = new World(2);
+        using var other = new World(2);
+        var stale = world.Create();
+        Check(world.Destroy(stale));
+        var fresh = world.Create();
+        Check(!world.IsAlive(default) && !world.IsAlive(stale) && !world.IsAlive(other.Create()) && world.IsAlive(fresh));
+    }),
     // GH-21 AC-15, GH-21 AC-16
     ("command-buffer-value-references-released", () =>
     {
