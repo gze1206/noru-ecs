@@ -89,7 +89,7 @@ public sealed partial class World : IDisposable
     /// <summary>현재 할당된 슬롯 수. 처음에는 생성자의 capacity이고 성장할 때만 늘며 줄지 않는다. 슬롯순 query 버퍼 크기의 상한이다.</summary>
     public int Capacity { get { EnsureUsable(); return locations.Length; } }
 
-    /// <summary>소유 스레드에서 호출해 월드와 그 버퍼·스케줄러의 소유권을 지정한 관리 스레드로 넘긴다.</summary>
+    /// <summary>소유 스레드에서 호출해 월드와 그 버퍼·스케줄러의 소유권을 지정한 관리 스레드로 넘긴다. 관리 스레드 ID는 스레드 종료 뒤 재사용될 수 있다.</summary>
     public void TransferOwnership(int managedThreadId)
     {
         EnsureUsable();
@@ -761,11 +761,12 @@ public sealed partial class World : IDisposable
     private Chunk BeginSpawn(SpawnPlan plan, out int index, out int row)
     {
         index = AllocateSlot();
-        return plan.Archetype.Append(new EntityRef(index, locations[index].Generation), out row);
+        try { return plan.Archetype.Append(new EntityRef(index, locations[index].Generation), out row); }
+        catch { free.Push(index); throw; }
     }
 
     internal int StructureVersion => structureVersion;
-    /// <summary>월드가 폐기됐는지 나타낸다. 폐기 뒤에도 읽을 수 있다.</summary>
+    /// <summary>월드가 폐기됐는지 나타낸다. 소유 스레드는 폐기 뒤에도 읽을 수 있다.</summary>
     public bool IsDisposed { get { EnsureOwnerThread(); return disposed; } }
     internal Guid Id => id;
     internal List<Archetype> Archetypes => archetypes;
