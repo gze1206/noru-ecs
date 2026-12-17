@@ -26,9 +26,10 @@ public readonly ref struct ParallelChunk<T> where T : struct
     private readonly World world;
     private readonly Chunk chunk;
     private readonly CommandBuffer commands;
-    internal ParallelChunk(World world, Chunk chunk, CommandBuffer commands) { this.world = world; this.chunk = chunk; this.commands = commands; }
+    private readonly Span<T> items;
+    internal ParallelChunk(World world, Chunk chunk, CommandBuffer commands) { this.world = world; this.chunk = chunk; this.commands = commands; items = ((T[])chunk.Columns[chunk.Archetype.Column(ComponentId<T>.Value)]).AsSpan(0, chunk.Count); }
     /// <summary>현재 청크의 포함 컴포넌트 열이다.</summary>
-    public Span<T> Items => ((T[])chunk.Columns[chunk.Archetype.Column(ComponentId<T>.Value)]).AsSpan(0, chunk.Count);
+    public Span<T> Items => items;
     /// <summary>청크의 해당 행에 있는 엔티티 핸들이다.</summary>
     public Entity EntityAt(int row) { if ((uint)row >= (uint)chunk.Count) throw new ArgumentOutOfRangeException(nameof(row)); var e = chunk.Entities[row]; return new Entity(world.Id, e.Index, e.Generation); }
     /// <summary>핸들의 생존 여부를 조회한다.</summary>
