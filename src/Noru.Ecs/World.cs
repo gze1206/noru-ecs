@@ -97,8 +97,16 @@ public sealed partial class World : IDisposable
     {
         EnsureUsable();
         int index = AllocateSlot();
-        var chunk = emptyArchetype.Append(new EntityRef(index, locations[index].Generation), out int row);
-        return Commit(index, chunk, row);
+        try
+        {
+            var chunk = emptyArchetype.Append(new EntityRef(index, locations[index].Generation), out int row);
+            return Commit(index, chunk, row);
+        }
+        catch
+        {
+            free.Push(index);
+            throw;
+        }
     }
 
     /// <summary>현재 월드에 살아 있는 동일 세대 핸들인지 확인한다.</summary>
