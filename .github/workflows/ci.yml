@@ -23,6 +23,8 @@ jobs:
         run: python -m unittest tests/ci_workflow_test.py
       - name: 측정 계약 검사
         run: python -m unittest tests/measurement_contract_test.py
+      - name: 성능 비교 판정 검사
+        run: python -m unittest tests/quality_decision_test.py
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: |

@@ -1,6 +1,10 @@
 import importlib.util
+import json
 import math
 import pathlib
+import subprocess
+import sys
+import tempfile
 import unittest
 
 PATH = pathlib.Path(__file__).resolve().parents[1] / "bench/scripts/quality_decision.py"
@@ -10,7 +14,7 @@ SPEC.loader.exec_module(quality)
 
 
 def pairs(n=5, reference=100.0, candidate=105.0):
-    return [{"order": "AB" if i % 2 == 0 else "BA", "reference": reference,
+    return [{"order": "AB", "reference": reference,
              "candidate": candidate} for i in range(n)]
 
 
@@ -49,17 +53,29 @@ class QualityDecisionTests(unittest.TestCase):
             with self.subTest(data=data), self.assertRaises(ValueError):
                 quality.evaluate(data)
         data = sample()
-        data["ab"][1]["order"] = "AB"
+        data["ab"][1]["order"] = "BA"
         with self.assertRaises(ValueError):
             quality.evaluate(data)
 
     def test_median_is_pairwise_and_all_rounds_preserved(self):
         data = sample()
-        data["ab"] = [{"order": "AB" if i % 2 == 0 else "BA", "reference": a, "candidate": b}
+        data["ab"] = [{"order": "AB", "reference": a, "candidate": b}
                       for i, (a, b) in enumerate([(10, 11), (100, 101), (1000, 1020), (10000, 10300), (100000, 104000)])]
         result = quality.evaluate(data)
         self.assertAlmostEqual(1.03, result["ratio"])
         self.assertEqual(5, result["rounds"])
+
+    def test_cli_accepts_json_and_rejects_invalid_input(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = pathlib.Path(folder) / "rounds.json"
+            path.write_text(json.dumps(sample()), encoding="utf-8")
+            result = subprocess.run([sys.executable, str(PATH), str(path)], capture_output=True, text=True)
+            self.assertEqual(0, result.returncode, result.stderr)
+            self.assertEqual("below_target", json.loads(result.stdout)["status"])
+            path.write_text("{}", encoding="utf-8")
+            invalid = subprocess.run([sys.executable, str(PATH), str(path)], capture_output=True, text=True)
+            self.assertEqual(2, invalid.returncode)
+            self.assertFalse(invalid.stdout)
 
 
 if __name__ == "__main__":
