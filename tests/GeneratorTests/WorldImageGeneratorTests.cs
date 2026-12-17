@@ -8,6 +8,7 @@ static class WorldImageGeneratorTests
     public static IEnumerable<(string, Action)> All() => new (string, Action)[]
     {
         ("world-image-layout-diagnostics", Diagnostics),
+        ("world-image-type-list-generation", TypeList),
     };
 
     // GH-21 AC-35, GH-21 AC-48
@@ -49,5 +50,28 @@ static class WorldImageGeneratorTests
             True(errors.Any(d => d.GetMessage().Contains(name, StringComparison.Ordinal)), name);
         True(!errors.Any(d => d.GetMessage().Contains("Good", StringComparison.Ordinal)));
         True(!errors.Any(d => d.GetMessage().Contains("Pair", StringComparison.Ordinal)));
+    }
+
+    // GH-21 AC-34, GH-21 AC-53
+    static void TypeList()
+    {
+        var type = typeof(EachSystemGenerator).Assembly.GetType("Noru.Ecs.Generators.WorldImageGenerator")!;
+        var generator = (IIncrementalGenerator)Activator.CreateInstance(type)!;
+        var compilation = Harness.Compilation(@"using Noru.Ecs;
+            namespace Game {
+                public struct Position { public int X; }
+                public struct Marker { public int Value; }
+                [WorldImageComponent(typeof(Position), ""position"")]
+                [WorldImageComponent(typeof(Marker), ""marker"", false)]
+                public static partial class ImageTypes { }
+            }");
+        var driver = CSharpGeneratorDriver.Create(new[] { generator.AsSourceGenerator() }, parseOptions: Harness.Parse);
+        driver = (CSharpGeneratorDriver)driver.RunGeneratorsAndUpdateCompilation(compilation, out var output, out var diagnostics);
+        True(!diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error));
+        var generated = driver.GetRunResult().Results.Single().GeneratedSources;
+        Equal(1, generated.Length);
+        var source = generated[0].SourceText.ToString();
+        Contains(source, "position"); Contains(source, "marker");
+        True(!output.GetDiagnostics().Any(d => d.Severity == DiagnosticSeverity.Error), "generated registry must compile");
     }
 }
