@@ -1,0 +1,49 @@
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Noru.Ecs.Generators;
+using static Check;
+
+static class WorldImageGeneratorTests
+{
+    const string Attribute = @"namespace Noru.Ecs {
+        [System.AttributeUsage(System.AttributeTargets.Class, AllowMultiple = true)]
+        public sealed class WorldImageComponentAttribute : System.Attribute {
+            public WorldImageComponentAttribute(System.Type type, string name) { }
+        }
+    }";
+
+    public static IEnumerable<(string, Action)> All() => new (string, Action)[]
+    {
+        ("world-image-layout-diagnostics", Diagnostics),
+    };
+
+    // GH-21 AC-35, GH-21 AC-48
+    static void Diagnostics()
+    {
+        var type = typeof(EachSystemGenerator).Assembly.GetType("Noru.Ecs.Generators.WorldImageGenerator");
+        if (type == null) throw new Exception("WorldImageGenerator is missing");
+        var generator = (IIncrementalGenerator)Activator.CreateInstance(type)!;
+        string input = @"using System; using System.Runtime.InteropServices; using Noru.Ecs;
+            struct Good { public int A; public int B; }
+            struct Reference { public object Value; }
+            struct Padded { public byte A; public int B; }
+            struct External { public Guid Value; }
+            [StructLayout(LayoutKind.Sequential, Pack = 1)] struct Packed { public int A; }
+            [StructLayout(LayoutKind.Explicit, Size = 4)] struct Explicit { [FieldOffset(0)] public int A; }
+            [WorldImageComponent(typeof(Good), ""good"")]
+            [WorldImageComponent(typeof(Reference), ""reference"")]
+            [WorldImageComponent(typeof(Padded), ""padded"")]
+            [WorldImageComponent(typeof(External), ""external"")]
+            [WorldImageComponent(typeof(Packed), ""packed"")]
+            [WorldImageComponent(typeof(Explicit), ""explicit"")]
+            static partial class Types { }";
+        var compilation = Harness.Compilation(Attribute, input);
+        var driver = CSharpGeneratorDriver.Create(new[] { generator.AsSourceGenerator() }, parseOptions: Harness.Parse);
+        driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out var diagnostics);
+        var errors = diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).ToArray();
+        Equal(5, errors.Length);
+        foreach (var name in new[] { "Reference", "Padded", "External", "Packed", "Explicit" })
+            True(errors.Any(d => d.GetMessage().Contains(name, StringComparison.Ordinal)), name);
+        True(!errors.Any(d => d.GetMessage().Contains("Good", StringComparison.Ordinal)));
+    }
+}
