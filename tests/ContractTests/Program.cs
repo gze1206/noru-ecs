@@ -16,6 +16,18 @@ var tests = new (string, Action)[] {
             Check(world.Count == world.Capacity);
         }
     }),
+    // GH-21 AC-15
+    ("allocation-budget-command-buffer-set-zero", () =>
+    {
+        using var world = new World(1);
+        using var buffer = world.CreateCommandBuffer();
+        var entity = world.Create();
+        for (int i = 0; i < 100; i++) { buffer.Set(entity, i); buffer.Clear(); }
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 1000; i++) { buffer.Set(entity, i); buffer.Clear(); }
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        if (allocated != 0) throw new Exception($"Expected 0 bytes, got {allocated} bytes");
+    }),
     // GH-21 AC-11, GH-21 AC-12
     ("owner-thread-transfer", () =>
     {
