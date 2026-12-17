@@ -107,10 +107,10 @@ readonly struct Noru.Ecs.Entity : IEquatable<Entity>
   Boolean Equals(Object obj)
   Int32 GetHashCode()
   String ToString()
-  Void Deconstruct(out Guid WorldId, out Int32 Index, out UInt32 Generation)
-  ctor(Guid WorldId, Int32 Index, UInt32 Generation)
-  property Guid WorldId { get; init; }
+  Void Deconstruct(out Int32 WorldId, out Int32 Index, out UInt32 Generation)
+  ctor(Int32 WorldId, Int32 Index, UInt32 Generation)
   property Int32 Index { get; init; }
+  property Int32 WorldId { get; init; }
   property UInt32 Generation { get; init; }
   static Boolean op_Equality(Entity left, Entity right)
   static Boolean op_Inequality(Entity left, Entity right)
@@ -132,9 +132,9 @@ readonly struct Noru.Ecs.PendingEntity : IEquatable<PendingEntity>
   Boolean Equals(PendingEntity other)
   Int32 GetHashCode()
   String ToString()
-  Void Deconstruct(out Guid BufferId, out UInt64 Epoch, out Int32 Index)
-  ctor(Guid BufferId, UInt64 Epoch, Int32 Index)
-  property Guid BufferId { get; init; }
+  Void Deconstruct(out Int32 BufferId, out UInt64 Epoch, out Int32 Index)
+  ctor(Int32 BufferId, UInt64 Epoch, Int32 Index)
+  property Int32 BufferId { get; init; }
   property Int32 Index { get; init; }
   property UInt64 Epoch { get; init; }
   static Boolean op_Equality(PendingEntity left, PendingEntity right)

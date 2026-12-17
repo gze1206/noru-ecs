@@ -12,6 +12,23 @@ var tests = new (string, Action)[] {
         var fresh = world.Create();
         Check(!world.IsAlive(default) && !world.IsAlive(stale) && !world.IsAlive(other.Create()) && world.IsAlive(fresh));
     }),
+    // GH-21 AC-21, GH-21 AC-22
+    ("handle-identity-allocation", () =>
+    {
+        long counter = 0;
+        var ids = new int[1000];
+        Parallel.For(0, ids.Length, i => ids[i] = World.AllocateIdentity(ref counter));
+        Check(ids.All(id => id != 0) && ids.Distinct().Count() == ids.Length);
+        counter = uint.MaxValue - 1L;
+        Check(World.AllocateIdentity(ref counter) == -1);
+        Throws<InvalidOperationException>(() => World.AllocateIdentity(ref counter));
+        using var world = new World(1);
+        using var first = world.CreateCommandBuffer();
+        using var second = world.CreateCommandBuffer();
+        var a = first.Create(); var b = second.Create();
+        Check(a.BufferId != 0 && b.BufferId != 0 && a.BufferId != b.BufferId);
+        Throws<ArgumentException>(() => second.Set(a, 1));
+    }),
     // GH-21 AC-15, GH-21 AC-16
     ("command-buffer-value-references-released", () =>
     {

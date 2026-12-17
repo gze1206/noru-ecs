@@ -4,12 +4,13 @@ namespace Noru.Ecs;
 /// <param name="BufferId">발급한 버퍼 식별자.</param>
 /// <param name="Epoch">발급 시점의 버퍼 배치 번호. Flush/Clear마다 증가하며 되돌아가지 않는다.</param>
 /// <param name="Index">배치 안의 생성 순번.</param>
-public readonly record struct PendingEntity(Guid BufferId, ulong Epoch, int Index);
+public readonly record struct PendingEntity(int BufferId, ulong Epoch, int Index);
 
 /// <summary>월드 귀속 FIFO 명령 버퍼. 단일 스레드 전용이며 콜백은 지원하지 않는다.</summary>
 public sealed partial class CommandBuffer : IDisposable
 {
-    private readonly Guid id = Guid.NewGuid();
+    private static long nextBufferId;
+    private readonly int id = World.AllocateIdentity(ref nextBufferId);
     private readonly World world;
     private readonly List<Command> commands = new();
     private IValues?[] values = Array.Empty<IValues?>();
