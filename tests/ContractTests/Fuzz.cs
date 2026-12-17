@@ -33,7 +33,7 @@ sealed class DifferentialFuzz
     readonly CommandBuffer buffer;
     readonly CommandBuffer otherBuffer;
     readonly PendingEntity otherToken;
-    Guid worldId;
+    int worldId;
     readonly bool archetypeMode;
 
     // 참조 모델
@@ -114,7 +114,7 @@ sealed class DifferentialFuzz
         valid = false;
         if (roll < 8 && staleTokens.Count > 0) return staleTokens[rng.Next(staleTokens.Count)];
         if (currentTokens.Count > 0 && rng.Next(2) == 0) return currentTokens[0] with { Index = currentTokens.Count + rng.Next(3) };
-        return rng.Next(3) switch { 0 => default, 1 => otherToken, _ => new PendingEntity(Guid.NewGuid(), 1, 0) };
+        return rng.Next(3) switch { 0 => default, 1 => otherToken, _ => new PendingEntity(1, int.MaxValue, 0) };
     }
 
     void Step()
@@ -186,7 +186,7 @@ sealed class DifferentialFuzz
 
     void ModelCreate(Entity e, string what)
     {
-        if (worldId == Guid.Empty) worldId = e.WorldId;
+        if (worldId == 0) worldId = e.WorldId;
         // 성장 모델: 할당된 슬롯이 모두 살아 있거나 은퇴했으면 두 배(최대 한도까지)로 늘어난다.
         if (alive.Count + retired.Count == modelCapacity) modelCapacity = Math.Min(maxCapacity, modelCapacity * 2);
         Expect(e.WorldId == worldId && e.WorldId != foreignEntity.WorldId, what + " world id");
@@ -222,7 +222,7 @@ sealed class DifferentialFuzz
         int kind = rng.Next(14);
         int length = rng.Next(modelCapacity + 2);
         var span = new Entity[length + 1];
-        var sentinel = new Entity(Guid.NewGuid(), 99, 99);
+        var sentinel = new Entity(0, 99, 99);
         Array.Fill(span, sentinel);
         log.Add($"Query kind {kind} length {length}");
         Func<int?[], bool> match = kind switch

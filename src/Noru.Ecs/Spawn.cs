@@ -185,7 +185,7 @@ public sealed partial class CommandBuffer
     public PendingEntity Spawn<T1>(in T1 component1) where T1 : struct
     {
         EnsureUsable();
-        var token = new PendingEntity(id, epoch, pending.Count);
+        var token = new PendingEntity(epoch, id, pending.Count);
         pending.Add(default);
         commands.Add(new Command(SpawnHandler<T1>.Instance, default, token.Index) { I0 = Store(component1) });
         return token;
@@ -198,7 +198,7 @@ public sealed partial class CommandBuffer
     public PendingEntity Spawn<T1, T2>(in T1 component1, in T2 component2) where T1 : struct where T2 : struct
     {
         EnsureUsable();
-        var token = new PendingEntity(id, epoch, pending.Count);
+        var token = new PendingEntity(epoch, id, pending.Count);
         pending.Add(default);
         commands.Add(new Command(SpawnHandler<T1, T2>.Instance, default, token.Index) { I0 = Store(component1), I1 = Store(component2) });
         return token;
@@ -211,7 +211,7 @@ public sealed partial class CommandBuffer
     public PendingEntity Spawn<T1, T2, T3>(in T1 component1, in T2 component2, in T3 component3) where T1 : struct where T2 : struct where T3 : struct
     {
         EnsureUsable();
-        var token = new PendingEntity(id, epoch, pending.Count);
+        var token = new PendingEntity(epoch, id, pending.Count);
         pending.Add(default);
         commands.Add(new Command(SpawnHandler<T1, T2, T3>.Instance, default, token.Index) { I0 = Store(component1), I1 = Store(component2), I2 = Store(component3) });
         return token;
@@ -224,7 +224,7 @@ public sealed partial class CommandBuffer
     public PendingEntity Spawn<T1, T2, T3, T4>(in T1 component1, in T2 component2, in T3 component3, in T4 component4) where T1 : struct where T2 : struct where T3 : struct where T4 : struct
     {
         EnsureUsable();
-        var token = new PendingEntity(id, epoch, pending.Count);
+        var token = new PendingEntity(epoch, id, pending.Count);
         pending.Add(default);
         commands.Add(new Command(SpawnHandler<T1, T2, T3, T4>.Instance, default, token.Index) { I0 = Store(component1), I1 = Store(component2), I2 = Store(component3), I3 = Store(component4) });
         return token;
@@ -237,7 +237,7 @@ public sealed partial class CommandBuffer
     public PendingEntity Spawn<T1, T2, T3, T4, T5>(in T1 component1, in T2 component2, in T3 component3, in T4 component4, in T5 component5) where T1 : struct where T2 : struct where T3 : struct where T4 : struct where T5 : struct
     {
         EnsureUsable();
-        var token = new PendingEntity(id, epoch, pending.Count);
+        var token = new PendingEntity(epoch, id, pending.Count);
         pending.Add(default);
         commands.Add(new Command(SpawnHandler<T1, T2, T3, T4, T5>.Instance, default, token.Index) { I0 = Store(component1), I1 = Store(component2), I2 = Store(component3), I3 = Store(component4), I4 = Store(component5) });
         return token;
@@ -250,7 +250,7 @@ public sealed partial class CommandBuffer
     public PendingEntity Spawn<T1, T2, T3, T4, T5, T6>(in T1 component1, in T2 component2, in T3 component3, in T4 component4, in T5 component5, in T6 component6) where T1 : struct where T2 : struct where T3 : struct where T4 : struct where T5 : struct where T6 : struct
     {
         EnsureUsable();
-        var token = new PendingEntity(id, epoch, pending.Count);
+        var token = new PendingEntity(epoch, id, pending.Count);
         pending.Add(default);
         commands.Add(new Command(SpawnHandler<T1, T2, T3, T4, T5, T6>.Instance, default, token.Index) { I0 = Store(component1), I1 = Store(component2), I2 = Store(component3), I3 = Store(component4), I4 = Store(component5), I5 = Store(component6) });
         return token;
@@ -263,7 +263,7 @@ public sealed partial class CommandBuffer
     public PendingEntity Spawn<T1, T2, T3, T4, T5, T6, T7>(in T1 component1, in T2 component2, in T3 component3, in T4 component4, in T5 component5, in T6 component6, in T7 component7) where T1 : struct where T2 : struct where T3 : struct where T4 : struct where T5 : struct where T6 : struct where T7 : struct
     {
         EnsureUsable();
-        var token = new PendingEntity(id, epoch, pending.Count);
+        var token = new PendingEntity(epoch, id, pending.Count);
         pending.Add(default);
         commands.Add(new Command(SpawnHandler<T1, T2, T3, T4, T5, T6, T7>.Instance, default, token.Index) { I0 = Store(component1), I1 = Store(component2), I2 = Store(component3), I3 = Store(component4), I4 = Store(component5), I5 = Store(component6), I6 = Store(component7) });
         return token;
@@ -276,7 +276,7 @@ public sealed partial class CommandBuffer
     public PendingEntity Spawn<T1, T2, T3, T4, T5, T6, T7, T8>(in T1 component1, in T2 component2, in T3 component3, in T4 component4, in T5 component5, in T6 component6, in T7 component7, in T8 component8) where T1 : struct where T2 : struct where T3 : struct where T4 : struct where T5 : struct where T6 : struct where T7 : struct where T8 : struct
     {
         EnsureUsable();
-        var token = new PendingEntity(id, epoch, pending.Count);
+        var token = new PendingEntity(epoch, id, pending.Count);
         pending.Add(default);
         commands.Add(new Command(SpawnHandler<T1, T2, T3, T4, T5, T6, T7, T8>.Instance, default, token.Index) { I0 = Store(component1), I1 = Store(component2), I2 = Store(component3), I3 = Store(component4), I4 = Store(component5), I5 = Store(component6), I6 = Store(component7), I7 = Store(component8) });
         return token;

@@ -6,7 +6,7 @@ Noru.Ecs는 범용 소형 .NET ECS다. 우선순위는 **안정성 > 범용성 >
 
 전체 공개 표면은 [`docs/public-api.txt`](docs/public-api.txt)에 있다. 계약 테스트가 공개 표면 파일과 실제 표면을 비교한다. 그래서 표면이 바뀌면 테스트가 실패한다.
 
-- world-local `Entity(Guid WorldId, int Index, uint Generation)` 및 성장형 용량 `World(capacity, maxGeneration, maxCapacity)`, 현재 슬롯 수 `Capacity`.
+- world-local `Entity(int WorldId, int Index, uint Generation)` 및 성장형 용량 `World(capacity, maxGeneration, maxCapacity)`, 현재 슬롯 수 `Capacity`.
 - 컴포넌트(`T : struct`, 참조 필드 허용): `Set<T>` upsert / `TryGet<T>` copy-out / `Has<T>` / by-ref `Get<T>` / `Remove<T>`. 저장은 아키타입 청크다(자세한 내용은 [아키타입 저장](#아키타입-저장) 절).
 - 선언형 생성: `Spawn<T1>(c1)`~`Spawn<T1..T8>(c1..c8)`이 컴포넌트 묶음을 받아 아키타입을 한 번에 정하고 엔티티를 만든다. `Create()` 뒤 `Set`을 반복하면 `Set`마다 아키타입 이동(행 복사)이 일어난다. 그래서 사용자는 처음부터 가질 컴포넌트를 `Spawn`으로 준다.
 - query(slot 오름차순 핸들 스냅샷): `Query<T>`~`Query<T1,T2,T3,T4>`, `QueryWithout<T,TExclude>`, `QueryWithout<T1,T2,TExclude>`, `QueryEntities()`. `QueryWithout`은 마지막 타입 인자가 제외 대상이다.
@@ -245,6 +245,7 @@ internal static void RunMove(this global::Noru.Ecs.World world, float dt)
 ### 핸들 수명
 
 - 핸들은 `(WorldId, Index, Generation)`이다. 슬롯 첫 발급 세대는 1이다. 세대는 파괴할 때마다 1 증가한다. 월드는 같은 핸들을 다시 발급하지 않는다.
+- 월드 번호와 명령 버퍼 번호는 프로세스 안에서만 유효한 정수다. 0은 발급하지 않으며 프로세스를 다시 시작하면 번호가 재사용될 수 있다. `int.MaxValue`를 넘긴 번호는 음수가 되므로 유효성을 `WorldId > 0`으로 판단하지 않는다. 한 프로세스에서 번호 공간을 모두 소진하면 새 월드 또는 버퍼 생성이 `InvalidOperationException`을 던진다.
 - 세대가 `maxGeneration`에 도달한 슬롯은 파괴 뒤 영구 은퇴한다. 세대는 되돌아가지(wrap) 않는다. 월드는 은퇴한 슬롯을 재사용하지 않는다. 남은 슬롯이 없으면 월드는 "용량" 절의 성장 규칙을 따른다.
 - `IsAlive`는 같은 월드, 범위 안 슬롯, 살아 있음, 같은 세대일 때만 true다. `IsAlive`는 `default(Entity)`, 다른 월드 핸들, 파괴된(stale) 핸들을 모두 거부한다.
 - 슬롯 배정 순서는 계약이 아니다. query 결과의 slot 오름차순은 계약이다.

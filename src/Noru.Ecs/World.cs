@@ -6,7 +6,7 @@ namespace Noru.Ecs;
 /// <param name="WorldId">소유 월드 식별자.</param>
 /// <param name="Index">슬롯 번호.</param>
 /// <param name="Generation">슬롯 세대.</param>
-public readonly record struct Entity(Guid WorldId, int Index, uint Generation);
+public readonly record struct Entity(int WorldId, int Index, uint Generation);
 
 /// <summary>성공한 명령과 건너뛴 명령 수.</summary>
 /// <param name="Applied">적용된 명령 수. 동일 값 Set도 포함한다.</param>
@@ -31,7 +31,8 @@ public sealed partial class World : IDisposable
     /// 측정: 32 대비 아키타입이 많고 엔티티가 적은 월드의 메모리가 최대 37% 줄고 순회 차이는 잡음 범위였다.
     /// </summary>
     internal const int DefaultFirstChunkRows = 8;
-    private readonly Guid id = Guid.NewGuid();
+    private static long nextWorldId;
+    private readonly int id = AllocateIdentity(ref nextWorldId);
     private readonly uint maxGeneration;
     private readonly int maxCapacity;
     private readonly int chunkBytes;
@@ -448,6 +449,13 @@ public sealed partial class World : IDisposable
         count = 0;
     }
 
+    internal static int AllocateIdentity(ref long counter)
+    {
+        long value = Interlocked.Increment(ref counter);
+        if (value <= 0 || value > uint.MaxValue) throw new InvalidOperationException("Process identity space is exhausted.");
+        return unchecked((int)value);
+    }
+
     internal void EnsureOwnerThread()
     {
         if (Environment.CurrentManagedThreadId != ownerThreadId)
@@ -768,7 +776,7 @@ public sealed partial class World : IDisposable
     internal int StructureVersion => structureVersion;
     /// <summary>월드가 폐기됐는지 나타낸다. 소유 스레드는 폐기 뒤에도 읽을 수 있다.</summary>
     public bool IsDisposed { get { EnsureOwnerThread(); return disposed; } }
-    internal Guid Id => id;
+    internal int Id => id;
     internal List<Archetype> Archetypes => archetypes;
 
     [System.Diagnostics.CodeAnalysis.DoesNotReturn]
