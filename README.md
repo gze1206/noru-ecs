@@ -20,6 +20,10 @@ Noru.Ecs는 범용 소형 .NET ECS다. 우선순위는 **안정성 > 범용성 >
 
 ### 지원 타깃
 
+패키지 대상 프레임워크: `net11.0`, `netstandard2.1`.
+
+Unity에서는 패키지 또는 DLL 참조만 지원한다. C# 9 제한으로 소스 포함은 지원하지 않는다. 실제 Unity 호환성은 확인하지 못했다.
+
 빌드는 `net11.0`(최신 .NET)과 `netstandard2.1`(.NET Core 3.0 이상, .NET 8 포함)을 함께 만든다. 공개 API와 동작은 두 타깃이 같다. `net11.0`은 BCL의 최신 API를 쓴다. `netstandard2.1`은 없는 API만 `#if`로 대체한다(`Guard`, `init` 폴리필). 저장과 순회는 두 타깃이 같은 코드다(`unsafe`·`MemoryMarshal`을 쓰지 않는다. `Unsafe`는 청크 행 수를 정할 때 컴포넌트 크기를 재는 `Unsafe.SizeOf<T>()`만 `net11.0`에서 쓴다. `netstandard2.1`은 `Marshal.SizeOf<T>()` 추정(실패하면 16바이트)으로 대신한다. 크기는 행 수 추정에만 쓰여 동작에는 영향이 없다). 라이브러리는 POH(`GC.AllocateArray(pinned: true)`)를 쓰지 않는다(근거: `docs/perf/step-1-2-2026-11-24.md`). Godot/Unity 같은 .NET 8 이하 호스트는 `netstandard2.1`을 쓴다.
 
 - 두 타깃 모두 계약 테스트 45개가 통과한다. 작업자는 `netstandard2.1`을 실제 .NET 8 런타임(Docker `sdk:8.0`)에서 `scripts/test-docker-net8.sh`로 확인했다(2·3단계에서는 Docker 대신 net8.0으로 빌드한 테스트를 설치된 .NET 8 런타임으로 돌려 확인했다). .NET 8 검증이 Dispose 뒤 이벤트 값이 풀리지 않던 문제를 잡아 고쳤다.
