@@ -1,6 +1,31 @@
 using Noru.Ecs;
 var tests = new (string, Action)[] {
     // GH-21 AC-11, GH-21 AC-12
+    ("owner-thread-transfer", () =>
+    {
+        using var world = new World();
+        using var buffer = world.CreateCommandBuffer();
+        using var scheduler = new Scheduler(world);
+        var transfer = typeof(World).GetMethod("TransferOwnership", new[] { typeof(int) });
+        Check(transfer != null);
+        int owner = Environment.CurrentManagedThreadId, target = 0;
+        Exception? failure = null;
+        using var ready = new ManualResetEventSlim();
+        using var start = new ManualResetEventSlim();
+        var thread = new Thread(() =>
+        {
+            target = Environment.CurrentManagedThreadId;
+            ready.Set(); start.Wait();
+            try { _ = world.Count; _ = buffer.Count; _ = scheduler.Count; transfer!.Invoke(world, new object[] { owner }); }
+            catch (Exception ex) { failure = ex; }
+        });
+        thread.Start(); ready.Wait();
+        transfer!.Invoke(world, new object[] { target });
+        Throws<InvalidOperationException>(() => _ = world.Count);
+        start.Set(); thread.Join();
+        Check(failure == null && world.Count == 0);
+    }),
+    // GH-21 AC-11, GH-21 AC-12
     ("owner-thread-rejects-foreign-readers", () =>
     {
         using var world = new World(4);
