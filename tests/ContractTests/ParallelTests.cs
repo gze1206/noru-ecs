@@ -15,6 +15,16 @@ static class ParallelTests
         public void Execute(int count, Action<int> work) => Parallel.For(0, count, new ParallelOptions { MaxDegreeOfParallelism = threads }, work);
     }
     sealed class MissingExecutor : IParallelExecutor { public void Execute(int count, Action<int> work) { } }
+    sealed class WorkerExecutor : IParallelExecutor
+    {
+        public void Execute(int count, Action<int> work)
+        {
+            Check(count > 1);
+            var tasks = new Task[count];
+            for (int i = 0; i < count; i++) { int index = i; tasks[i] = Task.Run(() => work(index)); }
+            Task.WaitAll(tasks);
+        }
+    }
     static void Check(bool condition) { if (!condition) throw new Exception("parallel assertion failed"); }
     static byte[] Snapshot(World world, WorldImageTypes types) { byte[] bytes = new byte[world.WorldImageSize(types)]; world.SaveWorldImage(types, bytes); return bytes; }
     static void Job(ParallelChunk<int> chunk)
@@ -50,11 +60,13 @@ static class ParallelTests
     }
     static void GuardedAccess()
     {
-        using var world = new World(16); using var commands = world.CreateCommandBuffer(); using var scheduler = new Scheduler(world);
-        world.Spawn(1);
-        foreach (IParallelExecutor executor in new IParallelExecutor[] { SequentialParallelExecutor.Instance, new ThreadExecutor(2) })
+        using var world = new World(64); using var commands = world.CreateCommandBuffer(); using var scheduler = new Scheduler(world);
+        for (int i = 0; i < 32; i++) world.Spawn(i);
+        int owner = Environment.CurrentManagedThreadId;
+        foreach (IParallelExecutor executor in new IParallelExecutor[] { SequentialParallelExecutor.Instance, new WorkerExecutor() })
             for (int repetition = 0; repetition < 1000; repetition++)
                 world.ParallelEach<int>(chunk => {
+                    if (executor is WorkerExecutor) Check(Environment.CurrentManagedThreadId != owner);
                     bool a = false, b = false, c = false, d = false;
                     try { _ = world.Count; } catch (InvalidOperationException) { a = true; }
                     try { _ = world.IsDisposed; } catch (InvalidOperationException) { b = true; }
