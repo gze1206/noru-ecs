@@ -50,16 +50,17 @@ static class ParallelTests
     }
     static void GuardedAccess()
     {
-        using var world = new World(16); using var commands = world.CreateCommandBuffer();
+        using var world = new World(16); using var commands = world.CreateCommandBuffer(); using var scheduler = new Scheduler(world);
         world.Spawn(1);
         foreach (IParallelExecutor executor in new IParallelExecutor[] { SequentialParallelExecutor.Instance, new ThreadExecutor(2) })
             for (int repetition = 0; repetition < 1000; repetition++)
                 world.ParallelEach<int>(chunk => {
-                    bool a = false, b = false, c = false;
+                    bool a = false, b = false, c = false, d = false;
                     try { _ = world.Count; } catch (InvalidOperationException) { a = true; }
                     try { _ = world.IsDisposed; } catch (InvalidOperationException) { b = true; }
                     try { commands.Create(); } catch (InvalidOperationException) { c = true; }
-                    Check(a && b && c);
+                    try { _ = scheduler.Count; } catch (InvalidOperationException) { d = true; }
+                    Check(a && b && c && d);
                 }, executor);
     }
     static void IncludedRead()
