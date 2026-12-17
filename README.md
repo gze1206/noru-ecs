@@ -267,7 +267,7 @@ internal static void RunMove(this global::Noru.Ecs.World world, float dt)
 | `SetResource<T>` | null 값이면 `ArgumentNullException` | - |
 | `TryGetResource<T>`, `RemoveResource<T>` | - | false |
 
-- `World.Dispose` 뒤에는 모든 월드 연산과 폐기된 월드의 버퍼 연산이 `ObjectDisposedException`을 던진다. 버퍼에서 허용하는 정리 연산은 `Dispose`뿐이다. 반복 `Dispose`는 안전하다.
+- `World.IsDisposed`는 폐기 전에는 `false`, 폐기 뒤에는 `true`다. `World.Dispose` 뒤에는 나머지 월드 연산과 폐기된 월드의 버퍼 연산이 `ObjectDisposedException`을 던진다. 버퍼에서 허용하는 정리 연산은 `Dispose`뿐이다. 반복 `Dispose`는 안전하다.
 - 실패한 호출은 다른 엔티티의 슬롯을 바꾸지 않는다. 실패한 호출은 다른 엔티티 슬롯의 `ref`를 돌려주지 않는다.
 - 제거·파괴·`Clear`·`Dispose` 뒤 컴포넌트와 대기 값의 참조는 저장소에 남지 않는다. 재사용 슬롯은 이전 엔티티 값을 노출하지 않는다.
 

@@ -728,7 +728,8 @@ public sealed partial class World : IDisposable
     }
 
     internal int StructureVersion => structureVersion;
-    internal bool IsDisposed => disposed;
+    /// <summary>월드가 폐기됐는지 나타낸다. 폐기 뒤에도 읽을 수 있다.</summary>
+    public bool IsDisposed => disposed;
     internal Guid Id => id;
     internal List<Archetype> Archetypes => archetypes;
 
