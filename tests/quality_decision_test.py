@@ -42,7 +42,7 @@ class QualityDecisionTests(unittest.TestCase):
         data["aa"] = pairs(10, candidate=115)
         data["ab"] = pairs(10)
         self.assertEqual("inconclusive", quality.evaluate(data)["status"])
-        data.update(initial_rounds=7, aa=pairs(10, candidate=115), ab=pairs(10))
+        data.update(initial_rounds=7, aa=pairs(7, candidate=115), ab=pairs(7))
         self.assertEqual("more_rounds", quality.evaluate(data)["status"])
         data.update(aa=pairs(14, candidate=115), ab=pairs(14))
         self.assertEqual("inconclusive", quality.evaluate(data)["status"])
@@ -53,7 +53,7 @@ class QualityDecisionTests(unittest.TestCase):
             data["ab"][0]["reference"] = value
             with self.subTest(value=value), self.assertRaises(ValueError):
                 quality.evaluate(data)
-        for data in (dict(sample(), aa=pairs(4)), dict(sample(), ab=pairs(6)), dict(sample(), target=1.0), dict(sample(), initial_rounds=7)):
+        for data in (dict(sample(), aa=pairs(4)), dict(sample(), ab=pairs(6)), dict(sample(), target=1.0), dict(sample(), initial_rounds=7), dict(sample(), aa=pairs(6), ab=pairs(6)), dict(sample(), aa=pairs(11), ab=pairs(11))):
             with self.subTest(data=data), self.assertRaises(ValueError):
                 quality.evaluate(data)
         data = sample()
@@ -61,12 +61,12 @@ class QualityDecisionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             quality.evaluate(data)
 
-    def test_median_is_pairwise_and_all_rounds_preserved(self):
+    def test_ratio_of_round_medians_and_all_rounds_preserved(self):
         data = sample()
         data["ab"] = [{"order": "AB", "reference": a, "candidate": b}
                       for i, (a, b) in enumerate([(10, 11), (100, 101), (1000, 1020), (10000, 10300), (100000, 104000)])]
         result = quality.evaluate(data)
-        self.assertAlmostEqual(1.03, result["ratio"])
+        self.assertAlmostEqual(1.02, result["ratio"])
         self.assertEqual(5, result["rounds"])
 
     def test_cli_accepts_json_and_rejects_invalid_input(self):
