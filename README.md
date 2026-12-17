@@ -338,6 +338,7 @@ internal static void RunMove(this global::Noru.Ecs.World world, float dt)
 ### 스레드
 
 - **스레드 안전하지 않다.** 사용자는 `World`, `CommandBuffer`, `Scheduler`를 한 스레드에서만 쓴다. 라이브러리는 동시 읽기 안전성도 보장하지 않는다(확인 못 함). 서로 다른 스레드가 각자의 월드를 쓰는 것은 된다. 컴포넌트 타입 번호는 프로세스 전체에서 공유된다. 라이브러리는 타입을 처음 쓸 때 한 번만(형식 초기화 잠금 + `Interlocked`) 번호를 부여한다. 그래서 여러 스레드가 동시에 처음 써도 번호가 겹치지 않는다(계약 테스트 `component-index-many-types-and-threads`).
+- 월드를 만든 스레드가 소유자다. 다른 스레드가 월드와 그 버퍼·스케줄러의 공개 연산을 호출하면 `InvalidOperationException`이 난다. 소유자는 `TransferOwnership(managedThreadId)`로 대상 관리 스레드에 소유권을 넘긴다. 호출자는 전후의 접근을 동기화해야 한다.
 
 ### 의도적으로 제공하지 않는 것
 

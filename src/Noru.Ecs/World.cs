@@ -89,6 +89,14 @@ public sealed partial class World : IDisposable
     /// <summary>현재 할당된 슬롯 수. 처음에는 생성자의 capacity이고 성장할 때만 늘며 줄지 않는다. 슬롯순 query 버퍼 크기의 상한이다.</summary>
     public int Capacity { get { EnsureUsable(); return locations.Length; } }
 
+    /// <summary>소유 스레드에서 호출해 월드와 그 버퍼·스케줄러의 소유권을 지정한 관리 스레드로 넘긴다.</summary>
+    public void TransferOwnership(int managedThreadId)
+    {
+        EnsureUsable();
+        if (managedThreadId <= 0) throw new ArgumentOutOfRangeException(nameof(managedThreadId));
+        ownerThreadId = managedThreadId;
+    }
+
     /// <summary>
     /// 컴포넌트 없는 엔티티를 생성한다. 빈 슬롯이 없으면 용량을 min(2배, maxCapacity)로 늘린 뒤 생성한다. 성장은 기존 핸들, 컴포넌트 값,
     /// Get이 돌려준 ref를 무효화하지 않는다. 이미 maxCapacity이고 남은 슬롯(은퇴 제외)이 없으면 상태를 바꾸지 않고 InvalidOperationException.
