@@ -5,6 +5,12 @@ if (args.Length == 1 && args[0] == "--world-image-hash")
     return 0;
 }
 var tests = new (string, Action)[] {
+    // GH-21 AC-39
+    ("parallel-each-context-cannot-escape", () =>
+    {
+        var context = typeof(World).Assembly.GetType("Noru.Ecs.ParallelChunk`1");
+        if (context == null || !context.IsByRefLike) throw new Exception("ParallelChunk<T> must be a ref struct");
+    }),
     // GH-21 AC-21, GH-21 AC-22
     ("entity-size-and-handle-isolation", () =>
     {
