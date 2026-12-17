@@ -135,6 +135,7 @@ public sealed partial class CommandBuffer : IDisposable
     /// <summary>대기 값을 해제한다. 월드가 폐기된 뒤에도 호출할 수 있으며 반복 호출은 안전하다.</summary>
     public void Dispose()
     {
+        world.EnsureOwnerThread();
         if (disposed) return;
         commands.Clear();
         pending.Clear();
@@ -152,6 +153,7 @@ public sealed partial class CommandBuffer : IDisposable
 
     private void EnsureUsable()
     {
+        world.EnsureOwnerThread();
         Guard.NotDisposed(disposed, this);
         world.EnsureUsable();
     }

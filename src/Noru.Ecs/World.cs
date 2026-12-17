@@ -54,6 +54,7 @@ public sealed partial class World : IDisposable
     private readonly Dictionary<Type, IEventQueue> events = new();
     private int count;
     private bool disposed;
+    private int ownerThreadId = Environment.CurrentManagedThreadId;
 
     /// <summary>
     /// 초기 슬롯 capacity(1~1,000,000)를 예약한다. 빈 슬롯이 없을 때 Create는 용량을 두 배(최대 maxCapacity)로 늘린다.
@@ -416,6 +417,7 @@ public sealed partial class World : IDisposable
     /// <summary>저장 값을 해제한다. 반복 호출은 안전하다. 이후 모든 월드 연산은 실패한다.</summary>
     public void Dispose()
     {
+        EnsureOwnerThread();
         if (disposed) return;
         disposed = true;
         // 순회자나 query 값이 캐시를 붙잡고 있어도 값이 남지 않게 청크 참조까지 끊는다.
@@ -438,7 +440,17 @@ public sealed partial class World : IDisposable
         count = 0;
     }
 
-    internal void EnsureUsable() => Guard.NotDisposed(disposed, this);
+    internal void EnsureOwnerThread()
+    {
+        if (Environment.CurrentManagedThreadId != ownerThreadId)
+            throw new InvalidOperationException("World can only be accessed from its owner thread.");
+    }
+
+    internal void EnsureUsable()
+    {
+        EnsureOwnerThread();
+        Guard.NotDisposed(disposed, this);
+    }
 
     private ArgumentException InvalidEntity(Entity entity)
     {
@@ -746,7 +758,7 @@ public sealed partial class World : IDisposable
 
     internal int StructureVersion => structureVersion;
     /// <summary>월드가 폐기됐는지 나타낸다. 폐기 뒤에도 읽을 수 있다.</summary>
-    public bool IsDisposed => disposed;
+    public bool IsDisposed { get { EnsureOwnerThread(); return disposed; } }
     internal Guid Id => id;
     internal List<Archetype> Archetypes => archetypes;
 
