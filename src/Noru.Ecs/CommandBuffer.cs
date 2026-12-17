@@ -163,6 +163,27 @@ public sealed partial class CommandBuffer : IDisposable
         world.EnsureUsable();
     }
 
+    // 작업 전용 기록기는 공개 CommandBuffer를 노출하지 않고 별도 작업 하나에서만 이 경로를 쓴다.
+    internal PendingEntity JobCreate()
+    {
+        var token = new PendingEntity(epoch, id, pending.Count);
+        pending.Add(default);
+        commands.Add(new Command(CreateHandler.Instance, default, token.Index));
+        return token;
+    }
+    internal void JobSet<T>(Entity entity, in T value) where T : struct => commands.Add(new Command(SetHandler<T>.Instance, entity, -1) { I0 = Store(value) });
+    internal void JobSet<T>(PendingEntity entity, in T value) where T : struct => commands.Add(new Command(SetHandler<T>.Instance, default, JobAccept(entity)) { I0 = Store(value) });
+    internal void JobRemove<T>(Entity entity) where T : struct => commands.Add(new Command(RemoveHandler<T>.Instance, entity, -1));
+    internal void JobRemove<T>(PendingEntity entity) where T : struct => commands.Add(new Command(RemoveHandler<T>.Instance, default, JobAccept(entity)));
+    internal void JobDestroy(Entity entity) => commands.Add(new Command(DestroyHandler.Instance, entity, -1));
+    internal void JobDestroy(PendingEntity entity) => commands.Add(new Command(DestroyHandler.Instance, default, JobAccept(entity)));
+    private int JobAccept(PendingEntity entity)
+    {
+        if (entity.BufferId != id || entity.Epoch != epoch || (uint)entity.Index >= (uint)pending.Count)
+            throw new ArgumentException("Pending entity is not from the current job.", nameof(entity));
+        return entity.Index;
+    }
+
     private struct Command(IHandler handler, Entity entity, int pendingIndex)
     {
         internal IHandler Handler = handler;

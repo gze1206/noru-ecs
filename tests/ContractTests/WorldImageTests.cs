@@ -9,6 +9,8 @@ static class WorldImageTests
     {
         ("world-image-same-world", SameWorld),
         ("world-image-entity-field-same-world", EntityFieldSameWorld),
+        ("world-image-discarded-handle-invalid", DiscardedHandleInvalid),
+        ("world-image-duplicate-archetype-unchanged", DuplicateArchetypeUnchanged),
         ("world-image-new-world", NewWorld),
         ("world-image-missing-type", MissingType),
         ("world-image-configuration-only", ConfigurationOnly),
@@ -80,6 +82,34 @@ static class WorldImageTests
         var originalTarget = restored.Get<ImageEntityLink>(newOwner).Target;
         Assert(originalTarget == target && !restored.IsAlive(originalTarget));
         Assert(restored.IsAlive(restored.ConvertWorldImageEntity(originalTarget)));
+    }
+
+    static void DiscardedHandleInvalid()
+    {
+        using var world = new World(4);
+        var types = Types();
+        byte[] image = Save(world, types);
+        var later = world.Spawn(7);
+        world.RestoreWorldImage(types, image);
+        Assert(!world.IsAlive(later));
+    }
+
+    static void DuplicateArchetypeUnchanged()
+    {
+        using var world = new World(8);
+        var types = new WorldImageTypes(WorldImageType.Create<int>("int"), WorldImageType.Create<float>("float"));
+        byte[] before = Save(world, types);
+        world.Spawn(1);
+        world.Spawn(2f);
+        byte[] invalid = Save(world, types);
+        world.RestoreWorldImage(types, before);
+        int offset = 36;
+        foreach (var name in new[] { "float", "int" }) offset += 12 + System.Text.Encoding.UTF8.GetByteCount(name);
+        // 세 번째 아키타입을 두 번째와 같게 만든다.
+        invalid.AsSpan(offset + 6, 6).CopyTo(invalid.AsSpan(offset + 12, 6));
+        try { world.RestoreWorldImage(types, invalid); }
+        catch (ArgumentException) { Assert(Save(world, types).SequenceEqual(before)); return; }
+        throw new Exception("Expected duplicate archetype rejection");
     }
 
     // GH-21 AC-31

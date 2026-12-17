@@ -125,8 +125,28 @@ readonly struct Noru.Ecs.FlushReport : IEquatable<FlushReport>
   property Int32 Skipped { get; init; }
   static Boolean op_Equality(FlushReport left, FlushReport right)
   static Boolean op_Inequality(FlushReport left, FlushReport right)
+interface Noru.Ecs.IParallelExecutor
+  Void Execute(Int32 count, Action<Int32> work)
 interface Noru.Ecs.ISystem
   Void Update(SystemContext context)
+readonly struct Noru.Ecs.ParallelChunk`1
+  Boolean Has<TValue>(Entity entity) where TValue : struct
+  Boolean IsAlive(Entity entity)
+  Boolean TryGet<TValue>(Entity entity, out TValue value) where TValue : struct
+  Entity EntityAt(Int32 row)
+  PendingEntity Create()
+  Void Destroy(Entity entity)
+  Void Destroy(PendingEntity entity)
+  Void Remove<TValue>(Entity entity) where TValue : struct
+  Void Remove<TValue>(PendingEntity entity) where TValue : struct
+  Void Set<TValue>(Entity entity, in TValue value) where TValue : struct
+  Void Set<TValue>(PendingEntity entity, in TValue value) where TValue : struct
+  property Span<T> Items { get; }
+sealed class Noru.Ecs.ParallelJob`1 : MulticastDelegate, ICloneable, System.Runtime.Serialization.ISerializable
+  IAsyncResult BeginInvoke(ParallelChunk<T> chunk, AsyncCallback callback, Object object)
+  Void EndInvoke(IAsyncResult result)
+  Void Invoke(ParallelChunk<T> chunk)
+  ctor(Object object, IntPtr method)
 readonly struct Noru.Ecs.PendingEntity : IEquatable<PendingEntity>
   Boolean Equals(Object obj)
   Boolean Equals(PendingEntity other)
@@ -146,6 +166,9 @@ sealed class Noru.Ecs.Scheduler : IDisposable
   Void Update(Single deltaTime)
   ctor(World world)
   property Int32 Count { get; }
+sealed class Noru.Ecs.SequentialParallelExecutor : IParallelExecutor
+  Void Execute(Int32 count, Action<Int32> work)
+  static property SequentialParallelExecutor Instance { get; }
 readonly struct Noru.Ecs.SystemContext
   ctor(World world, CommandBuffer commands, Single deltaTime)
   property CommandBuffer Commands { get; }
@@ -196,6 +219,7 @@ sealed class Noru.Ecs.World : IDisposable
   ReadOnlySpan<T> ReadEvents<T>() where T : struct
   Void AdvanceEvents()
   Void Dispose()
+  Void ParallelEach<T>(ParallelJob<T> job, IParallelExecutor executor = null) where T : struct
   Void RestoreWorldImage(WorldImageTypes types, Byte[] image)
   Void RestoreWorldImage(WorldImageTypes types, ReadOnlySpan<Byte> image)
   Void SendEvent<T>(in T value) where T : struct

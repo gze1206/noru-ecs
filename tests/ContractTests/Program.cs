@@ -5,6 +5,12 @@ if (args.Length == 1 && args[0] == "--world-image-hash")
     return 0;
 }
 var tests = new (string, Action)[] {
+    // GH-21 AC-39
+    ("parallel-each-context-cannot-escape", () =>
+    {
+        var context = typeof(World).Assembly.GetType("Noru.Ecs.ParallelChunk`1");
+        if (context == null || !context.IsByRefLike) throw new Exception("ParallelChunk<T> must be a ref struct");
+    }),
     // GH-21 AC-21, GH-21 AC-22
     ("entity-size-and-handle-isolation", () =>
     {
@@ -1015,7 +1021,7 @@ var tests = new (string, Action)[] {
         Console.WriteLine($"  archetype fuzz 4000 sequences x 120 steps in {clock.ElapsedMilliseconds} ms");
     })
 };
-tests = tests.Concat(WorldImageTests.All()).Concat(EachTests.All()).Concat(ArchetypeTests.All()).ToArray();
+tests = tests.Concat(WorldImageTests.All()).Concat(ParallelTests.All()).Concat(EachTests.All()).Concat(ArchetypeTests.All()).ToArray();
 int failed = 0;
 foreach (var (name, test) in tests) { try { test(); Console.WriteLine($"PASS {name}"); } catch (Exception ex) { failed++; Console.WriteLine($"FAIL {name}: {ex.Message}"); } }
 Console.WriteLine($"{tests.Length - failed} passed; {failed} failed");

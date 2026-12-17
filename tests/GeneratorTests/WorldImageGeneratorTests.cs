@@ -11,7 +11,15 @@ static class WorldImageGeneratorTests
         ("world-image-type-list-generation", TypeList),
         ("world-image-type-list-invalid", InvalidList),
         ("world-image-type-list-partial-declarations", PartialDeclarations),
+        ("parallel-job-context-cannot-be-field", ParallelContextCannotBeField),
     };
+
+    // GH-21 AC-39: ref struct 작업 문맥은 일반 객체의 필드에 저장할 수 없다.
+    static void ParallelContextCannotBeField()
+    {
+        var compilation = Harness.Compilation("using Noru.Ecs; class Escape { public ParallelChunk<int> Value; }");
+        True(compilation.GetDiagnostics().Any(d => d.Id == "CS8345"));
+    }
 
     // GH-21 AC-35, GH-21 AC-48
     static void Diagnostics()

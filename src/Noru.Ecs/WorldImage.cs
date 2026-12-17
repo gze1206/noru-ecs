@@ -194,6 +194,7 @@ public sealed partial class World
         int archetypesOffset = reader.Offset;
         for (int a = 0; a < archetypeCount; a++)
         {
+            int flagsOffset = reader.Offset + 4;
             int declared = reader.Int32(), actual = 0;
             for (int t = 0; t < typeCount; t++)
             {
@@ -202,6 +203,12 @@ public sealed partial class World
                 actual += present;
             }
             if (declared != actual || (a == 0 && actual != 0)) throw new ArgumentException("Invalid archetype.", nameof(image));
+            for (int earlier = 0; earlier < a; earlier++)
+            {
+                int priorFlags = archetypesOffset + earlier * (4 + typeCount) + 4;
+                if (image.Slice(flagsOffset, typeCount).SequenceEqual(image.Slice(priorFlags, typeCount)))
+                    throw new ArgumentException("Duplicate archetype in world image.", nameof(image));
+            }
         }
         int slotsOffset = reader.Offset;
         int liveCount = 0;
@@ -247,8 +254,6 @@ public sealed partial class World
             int number = archetypeReader.Int32(), found = 0;
             for (int t = 0; t < types.Items.Length; t++) if (archetypeReader.Byte() != 0) imageTypeScratch[found++] = t;
             var current = FindImageArchetype(types, number);
-            for (int earlier = 0; earlier < i; earlier++)
-                if (ReferenceEquals(imageArchetypeScratch[earlier], current)) throw new ArgumentException("Duplicate archetype in world image.", nameof(image));
             imageArchetypeScratch[i] = current;
         }
         bool sameArchetypes = archetypes.Count == header.ArchetypeCount;
