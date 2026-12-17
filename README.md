@@ -362,7 +362,7 @@ package는 `0.1.0-alpha.1`, TFM `net11.0`이다. 버전·명칭은 실험용이�
 
 ## 현재 비용과 한계
 
-저장은 아키타입 청크 저장(3단계)이다. `Each`/`Chunks`는 일치 아키타입의 청크만 돈다(슬롯 선형 스캔 없음). `Query`/`CopyQuery`는 매칭 수 + 용량/64에 비례한다. 성장 때 월드는 슬롯 표만 복사한다(청크는 복사하지 않음). 컴포넌트 추가·제거는 행 복사 이동이다. 월드는 아키타입·청크·이동 경로를 처음 만들 때만 할당한다(`Each`, `CopyQuery*`, `CopyEntities`, `Get`, `Spawn`·파괴·추가·제거 반복은 정상 상태에서 할당 없음). `Query*` 결과 배열과 명령 객체는 할당한다. 월드는 컴포넌트 타입마다 프로세스에서 한 번 부여하는 정수 번호로 아키타입의 열 위치 표를 직접 인덱싱한다(`Dictionary<Type, ...>` 조회 없음). 수치는 `docs/perf/`에 있다. 리소스 조회는 `Dictionary<Type, object>`다. 그래서 struct 리소스는 boxing된다. 코어 라이브러리의 trim·AOT 분석기 경고와 NativeAOT·WASM publish 경고는 0건이다(`docs/perf/`). 브라우저 WASM 빌드는 `browser/` 샘플과 비공개 소비 프로젝트 하나에서 통과했다.
+저장은 아키타입 청크 저장(3단계)이다. `Each`/`Chunks`는 일치 아키타입의 청크만 돈다(슬롯 선형 스캔 없음). `Query`/`CopyQuery`는 매칭 수 + 용량/64에 비례한다. 성장 때 월드는 슬롯 표만 복사한다(청크는 복사하지 않음). 컴포넌트 추가·제거는 행 복사 이동이다. 월드는 아키타입·청크·이동 경로를 처음 만들 때만 할당한다(`Each`, `CopyQuery*`, `CopyEntities`, `Get`, `Spawn`·파괴·추가·제거 반복은 정상 상태에서 할당 없음). `Query*` 결과 배열은 할당한다. 명령 버퍼는 명령과 타입별 값 배열을 재사용하며 용량이 충분한 정상 상태의 기록과 Flush는 할당하지 않는다. 월드는 컴포넌트 타입마다 프로세스에서 한 번 부여하는 정수 번호로 아키타입의 열 위치 표를 직접 인덱싱한다(`Dictionary<Type, ...>` 조회 없음). 수치는 `docs/perf/`에 있다. 리소스 조회는 `Dictionary<Type, object>`다. 그래서 struct 리소스는 boxing된다. 코어 라이브러리의 trim·AOT 분석기 경고와 NativeAOT·WASM publish 경고는 0건이다(`docs/perf/`). 브라우저 WASM 빌드는 `browser/` 샘플과 비공개 소비 프로젝트 하나에서 통과했다.
 
 설계·검증 기록은 저장소의 `docs/`(결정 기록, 성능 측정, 생성기 문서)에 있다. 분리 전 초기 설계 메모는 원래 저장소에 남아 있으며 공개하지 않는다. 패키지에는 README와 라이선스 파일(NOTICE, LICENSE, LICENSE-CAFFEINEWARE, 세 파일을 합친 LICENSE-PACKAGE.txt)만 포함한다. `browser/`는 별도 실행 샘플이다. `browser/`는 core NuGet에 포함되는 런타임/renderer가 아니다.
 

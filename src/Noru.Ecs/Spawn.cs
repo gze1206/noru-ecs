@@ -187,7 +187,7 @@ public sealed partial class CommandBuffer
         EnsureUsable();
         var token = new PendingEntity(id, epoch, pending.Count);
         pending.Add(default);
-        commands.Add(new SpawnCommand<T1>(this, token.Index, component1));
+        commands.Add(new Command(SpawnHandler<T1>.Instance, default, token.Index) { I0 = Store(component1) });
         return token;
     }
 
@@ -200,7 +200,7 @@ public sealed partial class CommandBuffer
         EnsureUsable();
         var token = new PendingEntity(id, epoch, pending.Count);
         pending.Add(default);
-        commands.Add(new SpawnCommand<T1, T2>(this, token.Index, component1, component2));
+        commands.Add(new Command(SpawnHandler<T1, T2>.Instance, default, token.Index) { I0 = Store(component1), I1 = Store(component2) });
         return token;
     }
 
@@ -213,7 +213,7 @@ public sealed partial class CommandBuffer
         EnsureUsable();
         var token = new PendingEntity(id, epoch, pending.Count);
         pending.Add(default);
-        commands.Add(new SpawnCommand<T1, T2, T3>(this, token.Index, component1, component2, component3));
+        commands.Add(new Command(SpawnHandler<T1, T2, T3>.Instance, default, token.Index) { I0 = Store(component1), I1 = Store(component2), I2 = Store(component3) });
         return token;
     }
 
@@ -226,7 +226,7 @@ public sealed partial class CommandBuffer
         EnsureUsable();
         var token = new PendingEntity(id, epoch, pending.Count);
         pending.Add(default);
-        commands.Add(new SpawnCommand<T1, T2, T3, T4>(this, token.Index, component1, component2, component3, component4));
+        commands.Add(new Command(SpawnHandler<T1, T2, T3, T4>.Instance, default, token.Index) { I0 = Store(component1), I1 = Store(component2), I2 = Store(component3), I3 = Store(component4) });
         return token;
     }
 
@@ -239,7 +239,7 @@ public sealed partial class CommandBuffer
         EnsureUsable();
         var token = new PendingEntity(id, epoch, pending.Count);
         pending.Add(default);
-        commands.Add(new SpawnCommand<T1, T2, T3, T4, T5>(this, token.Index, component1, component2, component3, component4, component5));
+        commands.Add(new Command(SpawnHandler<T1, T2, T3, T4, T5>.Instance, default, token.Index) { I0 = Store(component1), I1 = Store(component2), I2 = Store(component3), I3 = Store(component4), I4 = Store(component5) });
         return token;
     }
 
@@ -252,7 +252,7 @@ public sealed partial class CommandBuffer
         EnsureUsable();
         var token = new PendingEntity(id, epoch, pending.Count);
         pending.Add(default);
-        commands.Add(new SpawnCommand<T1, T2, T3, T4, T5, T6>(this, token.Index, component1, component2, component3, component4, component5, component6));
+        commands.Add(new Command(SpawnHandler<T1, T2, T3, T4, T5, T6>.Instance, default, token.Index) { I0 = Store(component1), I1 = Store(component2), I2 = Store(component3), I3 = Store(component4), I4 = Store(component5), I5 = Store(component6) });
         return token;
     }
 
@@ -265,7 +265,7 @@ public sealed partial class CommandBuffer
         EnsureUsable();
         var token = new PendingEntity(id, epoch, pending.Count);
         pending.Add(default);
-        commands.Add(new SpawnCommand<T1, T2, T3, T4, T5, T6, T7>(this, token.Index, component1, component2, component3, component4, component5, component6, component7));
+        commands.Add(new Command(SpawnHandler<T1, T2, T3, T4, T5, T6, T7>.Instance, default, token.Index) { I0 = Store(component1), I1 = Store(component2), I2 = Store(component3), I3 = Store(component4), I4 = Store(component5), I5 = Store(component6), I6 = Store(component7) });
         return token;
     }
 
@@ -278,78 +278,86 @@ public sealed partial class CommandBuffer
         EnsureUsable();
         var token = new PendingEntity(id, epoch, pending.Count);
         pending.Add(default);
-        commands.Add(new SpawnCommand<T1, T2, T3, T4, T5, T6, T7, T8>(this, token.Index, component1, component2, component3, component4, component5, component6, component7, component8));
+        commands.Add(new Command(SpawnHandler<T1, T2, T3, T4, T5, T6, T7, T8>.Instance, default, token.Index) { I0 = Store(component1), I1 = Store(component2), I2 = Store(component3), I3 = Store(component4), I4 = Store(component5), I5 = Store(component6), I6 = Store(component7), I7 = Store(component8) });
         return token;
     }
 
-    private sealed class SpawnCommand<T1>(CommandBuffer owner, int index, T1 component1) : ICommand where T1 : struct
+    private sealed class SpawnHandler<T1> : IHandler where T1 : struct
     {
-        public bool Apply(World world)
+        internal static readonly SpawnHandler<T1> Instance = new();
+        public bool Apply(CommandBuffer owner, Command command)
         {
-            owner.pending[index] = world.Spawn(component1);
+            owner.pending[command.PendingIndex] = owner.world.Spawn(owner.Value<T1>(command.I0));
             return true;
         }
     }
 
-    private sealed class SpawnCommand<T1, T2>(CommandBuffer owner, int index, T1 component1, T2 component2) : ICommand where T1 : struct where T2 : struct
+    private sealed class SpawnHandler<T1, T2> : IHandler where T1 : struct where T2 : struct
     {
-        public bool Apply(World world)
+        internal static readonly SpawnHandler<T1, T2> Instance = new();
+        public bool Apply(CommandBuffer owner, Command command)
         {
-            owner.pending[index] = world.Spawn(component1, component2);
+            owner.pending[command.PendingIndex] = owner.world.Spawn(owner.Value<T1>(command.I0), owner.Value<T2>(command.I1));
             return true;
         }
     }
 
-    private sealed class SpawnCommand<T1, T2, T3>(CommandBuffer owner, int index, T1 component1, T2 component2, T3 component3) : ICommand where T1 : struct where T2 : struct where T3 : struct
+    private sealed class SpawnHandler<T1, T2, T3> : IHandler where T1 : struct where T2 : struct where T3 : struct
     {
-        public bool Apply(World world)
+        internal static readonly SpawnHandler<T1, T2, T3> Instance = new();
+        public bool Apply(CommandBuffer owner, Command command)
         {
-            owner.pending[index] = world.Spawn(component1, component2, component3);
+            owner.pending[command.PendingIndex] = owner.world.Spawn(owner.Value<T1>(command.I0), owner.Value<T2>(command.I1), owner.Value<T3>(command.I2));
             return true;
         }
     }
 
-    private sealed class SpawnCommand<T1, T2, T3, T4>(CommandBuffer owner, int index, T1 component1, T2 component2, T3 component3, T4 component4) : ICommand where T1 : struct where T2 : struct where T3 : struct where T4 : struct
+    private sealed class SpawnHandler<T1, T2, T3, T4> : IHandler where T1 : struct where T2 : struct where T3 : struct where T4 : struct
     {
-        public bool Apply(World world)
+        internal static readonly SpawnHandler<T1, T2, T3, T4> Instance = new();
+        public bool Apply(CommandBuffer owner, Command command)
         {
-            owner.pending[index] = world.Spawn(component1, component2, component3, component4);
+            owner.pending[command.PendingIndex] = owner.world.Spawn(owner.Value<T1>(command.I0), owner.Value<T2>(command.I1), owner.Value<T3>(command.I2), owner.Value<T4>(command.I3));
             return true;
         }
     }
 
-    private sealed class SpawnCommand<T1, T2, T3, T4, T5>(CommandBuffer owner, int index, T1 component1, T2 component2, T3 component3, T4 component4, T5 component5) : ICommand where T1 : struct where T2 : struct where T3 : struct where T4 : struct where T5 : struct
+    private sealed class SpawnHandler<T1, T2, T3, T4, T5> : IHandler where T1 : struct where T2 : struct where T3 : struct where T4 : struct where T5 : struct
     {
-        public bool Apply(World world)
+        internal static readonly SpawnHandler<T1, T2, T3, T4, T5> Instance = new();
+        public bool Apply(CommandBuffer owner, Command command)
         {
-            owner.pending[index] = world.Spawn(component1, component2, component3, component4, component5);
+            owner.pending[command.PendingIndex] = owner.world.Spawn(owner.Value<T1>(command.I0), owner.Value<T2>(command.I1), owner.Value<T3>(command.I2), owner.Value<T4>(command.I3), owner.Value<T5>(command.I4));
             return true;
         }
     }
 
-    private sealed class SpawnCommand<T1, T2, T3, T4, T5, T6>(CommandBuffer owner, int index, T1 component1, T2 component2, T3 component3, T4 component4, T5 component5, T6 component6) : ICommand where T1 : struct where T2 : struct where T3 : struct where T4 : struct where T5 : struct where T6 : struct
+    private sealed class SpawnHandler<T1, T2, T3, T4, T5, T6> : IHandler where T1 : struct where T2 : struct where T3 : struct where T4 : struct where T5 : struct where T6 : struct
     {
-        public bool Apply(World world)
+        internal static readonly SpawnHandler<T1, T2, T3, T4, T5, T6> Instance = new();
+        public bool Apply(CommandBuffer owner, Command command)
         {
-            owner.pending[index] = world.Spawn(component1, component2, component3, component4, component5, component6);
+            owner.pending[command.PendingIndex] = owner.world.Spawn(owner.Value<T1>(command.I0), owner.Value<T2>(command.I1), owner.Value<T3>(command.I2), owner.Value<T4>(command.I3), owner.Value<T5>(command.I4), owner.Value<T6>(command.I5));
             return true;
         }
     }
 
-    private sealed class SpawnCommand<T1, T2, T3, T4, T5, T6, T7>(CommandBuffer owner, int index, T1 component1, T2 component2, T3 component3, T4 component4, T5 component5, T6 component6, T7 component7) : ICommand where T1 : struct where T2 : struct where T3 : struct where T4 : struct where T5 : struct where T6 : struct where T7 : struct
+    private sealed class SpawnHandler<T1, T2, T3, T4, T5, T6, T7> : IHandler where T1 : struct where T2 : struct where T3 : struct where T4 : struct where T5 : struct where T6 : struct where T7 : struct
     {
-        public bool Apply(World world)
+        internal static readonly SpawnHandler<T1, T2, T3, T4, T5, T6, T7> Instance = new();
+        public bool Apply(CommandBuffer owner, Command command)
         {
-            owner.pending[index] = world.Spawn(component1, component2, component3, component4, component5, component6, component7);
+            owner.pending[command.PendingIndex] = owner.world.Spawn(owner.Value<T1>(command.I0), owner.Value<T2>(command.I1), owner.Value<T3>(command.I2), owner.Value<T4>(command.I3), owner.Value<T5>(command.I4), owner.Value<T6>(command.I5), owner.Value<T7>(command.I6));
             return true;
         }
     }
 
-    private sealed class SpawnCommand<T1, T2, T3, T4, T5, T6, T7, T8>(CommandBuffer owner, int index, T1 component1, T2 component2, T3 component3, T4 component4, T5 component5, T6 component6, T7 component7, T8 component8) : ICommand where T1 : struct where T2 : struct where T3 : struct where T4 : struct where T5 : struct where T6 : struct where T7 : struct where T8 : struct
+    private sealed class SpawnHandler<T1, T2, T3, T4, T5, T6, T7, T8> : IHandler where T1 : struct where T2 : struct where T3 : struct where T4 : struct where T5 : struct where T6 : struct where T7 : struct where T8 : struct
     {
-        public bool Apply(World world)
+        internal static readonly SpawnHandler<T1, T2, T3, T4, T5, T6, T7, T8> Instance = new();
+        public bool Apply(CommandBuffer owner, Command command)
         {
-            owner.pending[index] = world.Spawn(component1, component2, component3, component4, component5, component6, component7, component8);
+            owner.pending[command.PendingIndex] = owner.world.Spawn(owner.Value<T1>(command.I0), owner.Value<T2>(command.I1), owner.Value<T3>(command.I2), owner.Value<T4>(command.I3), owner.Value<T5>(command.I4), owner.Value<T6>(command.I5), owner.Value<T7>(command.I6), owner.Value<T8>(command.I7));
             return true;
         }
     }

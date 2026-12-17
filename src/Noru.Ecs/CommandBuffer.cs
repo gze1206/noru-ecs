@@ -11,7 +11,8 @@ public sealed partial class CommandBuffer : IDisposable
 {
     private readonly Guid id = Guid.NewGuid();
     private readonly World world;
-    private readonly List<ICommand> commands = new();
+    private readonly List<Command> commands = new();
+    private readonly Dictionary<Type, IValues> values = new();
     private List<Entity> pending = new();
     private List<Entity> resolved = new();
     private ulong epoch = 1;
@@ -31,7 +32,7 @@ public sealed partial class CommandBuffer : IDisposable
         EnsureUsable();
         var token = new PendingEntity(id, epoch, pending.Count);
         pending.Add(default);
-        commands.Add(new CreateCommand(this, token.Index));
+        commands.Add(new Command(CreateHandler.Instance, default, token.Index));
         return token;
     }
 
@@ -39,42 +40,42 @@ public sealed partial class CommandBuffer : IDisposable
     public void Set<T>(Entity entity, in T value) where T : struct
     {
         EnsureUsable();
-        commands.Add(new SetCommand<T>(entity, value));
+        commands.Add(new Command(SetHandler<T>.Instance, entity, -1) { I0 = Store(value) });
     }
 
     /// <summary>지연 생성 엔티티에 값 설정을 기록한다. 이 버퍼의 현재 배치 토큰이 아니면 ArgumentException. 그 사이 파괴됐으면 Flush에서 건너뛴다.</summary>
     public void Set<T>(PendingEntity entity, in T value) where T : struct
     {
         int index = Accept(entity);
-        commands.Add(new PendingSetCommand<T>(this, index, value));
+        commands.Add(new Command(SetHandler<T>.Instance, default, index) { I0 = Store(value) });
     }
 
     /// <summary>컴포넌트 제거를 기록한다. 부재 또는 무효 핸들은 Flush에서 건너뛴다.</summary>
     public void Remove<T>(Entity entity) where T : struct
     {
         EnsureUsable();
-        commands.Add(new RemoveCommand<T>(entity));
+        commands.Add(new Command(RemoveHandler<T>.Instance, entity, -1));
     }
 
     /// <summary>지연 생성 엔티티의 컴포넌트 제거를 기록한다. 토큰 규칙은 Set(PendingEntity)와 같다. 부재는 Flush에서 건너뛴다.</summary>
     public void Remove<T>(PendingEntity entity) where T : struct
     {
         int index = Accept(entity);
-        commands.Add(new PendingRemoveCommand<T>(this, index));
+        commands.Add(new Command(RemoveHandler<T>.Instance, default, index));
     }
 
     /// <summary>파괴를 기록한다. 중복 파괴와 무효 핸들은 Flush에서 건너뛴다.</summary>
     public void Destroy(Entity entity)
     {
         EnsureUsable();
-        commands.Add(new DestroyCommand(entity));
+        commands.Add(new Command(DestroyHandler.Instance, entity, -1));
     }
 
     /// <summary>지연 생성 엔티티의 파괴를 기록한다. 토큰 규칙은 Set(PendingEntity)와 같다. 중복 파괴는 Flush에서 건너뛴다.</summary>
     public void Destroy(PendingEntity entity)
     {
         int index = Accept(entity);
-        commands.Add(new PendingDestroyCommand(this, index));
+        commands.Add(new Command(DestroyHandler.Instance, default, index));
     }
 
     /// <summary>
@@ -102,6 +103,7 @@ public sealed partial class CommandBuffer : IDisposable
     {
         if (disposed) return;
         commands.Clear();
+        ClearValues();
         pending.Clear();
         resolved.Clear();
         resolvedEpoch = 0;
@@ -117,7 +119,7 @@ public sealed partial class CommandBuffer : IDisposable
         {
             foreach (var command in commands)
             {
-                if (command.Apply(world)) applied++;
+                if (command.Handler.Apply(this, command)) applied++;
                 else skipped++;
             }
             return new FlushReport(applied, skipped);
@@ -125,6 +127,7 @@ public sealed partial class CommandBuffer : IDisposable
         finally
         {
             commands.Clear();
+            ClearValues();
             (resolved, pending) = (pending, resolved);
             pending.Clear();
             resolvedEpoch = epoch;
@@ -138,6 +141,7 @@ public sealed partial class CommandBuffer : IDisposable
         world.EnsureOwnerThread();
         if (disposed) return;
         commands.Clear();
+        ClearValues();
         pending.Clear();
         resolved.Clear();
         disposed = true;
@@ -158,48 +162,61 @@ public sealed partial class CommandBuffer : IDisposable
         world.EnsureUsable();
     }
 
-    private interface ICommand { bool Apply(World world); }
-    private sealed class CreateCommand(CommandBuffer owner, int index) : ICommand
+    private struct Command(IHandler handler, Entity entity, int pendingIndex)
     {
-        public bool Apply(World world)
+        internal IHandler Handler = handler;
+        internal Entity Entity = entity;
+        internal int PendingIndex = pendingIndex;
+        internal int I0, I1, I2, I3, I4, I5, I6, I7;
+    }
+    private interface IHandler { bool Apply(CommandBuffer owner, Command command); }
+    private interface IValues { void Clear(); }
+    private sealed class Values<T> : IValues where T : struct
+    {
+        private T[] items = new T[4];
+        private int count;
+        internal int Add(in T value)
         {
-            owner.pending[index] = world.Create();
+            if (count == items.Length) Array.Resize(ref items, checked(count * 2));
+            items[count] = value;
+            return count++;
+        }
+        internal T Get(int index) => items[index];
+        public void Clear() { Array.Clear(items, 0, count); count = 0; }
+    }
+    private Values<T> ValuesOf<T>() where T : struct
+    {
+        if (!values.TryGetValue(typeof(T), out var result)) values.Add(typeof(T), result = new Values<T>());
+        return (Values<T>)result;
+    }
+    private int Store<T>(in T value) where T : struct => ValuesOf<T>().Add(value);
+    private T Value<T>(int index) where T : struct => ValuesOf<T>().Get(index);
+    private void ClearValues() { foreach (var store in values.Values) store.Clear(); }
+    private Entity Target(Command command) => command.PendingIndex < 0 ? command.Entity : pending[command.PendingIndex];
+    private sealed class CreateHandler : IHandler
+    {
+        internal static readonly CreateHandler Instance = new();
+        public bool Apply(CommandBuffer owner, Command command) { owner.pending[command.PendingIndex] = owner.world.Create(); return true; }
+    }
+    private sealed class SetHandler<T> : IHandler where T : struct
+    {
+        internal static readonly SetHandler<T> Instance = new();
+        public bool Apply(CommandBuffer owner, Command command)
+        {
+            var entity = owner.Target(command);
+            if (!owner.world.IsAlive(entity)) return false;
+            owner.world.Set(entity, owner.Value<T>(command.I0));
             return true;
         }
     }
-    private sealed class SetCommand<T>(Entity entity, T value) : ICommand where T : struct
+    private sealed class RemoveHandler<T> : IHandler where T : struct
     {
-        public bool Apply(World world)
-        {
-            if (!world.IsAlive(entity)) return false;
-            world.Set(entity, value);
-            return true;
-        }
+        internal static readonly RemoveHandler<T> Instance = new();
+        public bool Apply(CommandBuffer owner, Command command) => owner.world.Remove<T>(owner.Target(command));
     }
-    private sealed class PendingSetCommand<T>(CommandBuffer owner, int index, T value) : ICommand where T : struct
+    private sealed class DestroyHandler : IHandler
     {
-        public bool Apply(World world)
-        {
-            var entity = owner.pending[index];
-            if (!world.IsAlive(entity)) return false;
-            world.Set(entity, value);
-            return true;
-        }
-    }
-    private sealed class RemoveCommand<T>(Entity entity) : ICommand where T : struct
-    {
-        public bool Apply(World world) => world.Remove<T>(entity);
-    }
-    private sealed class PendingRemoveCommand<T>(CommandBuffer owner, int index) : ICommand where T : struct
-    {
-        public bool Apply(World world) => world.Remove<T>(owner.pending[index]);
-    }
-    private sealed class DestroyCommand(Entity entity) : ICommand
-    {
-        public bool Apply(World world) => world.Destroy(entity);
-    }
-    private sealed class PendingDestroyCommand(CommandBuffer owner, int index) : ICommand
-    {
-        public bool Apply(World world) => world.Destroy(owner.pending[index]);
+        internal static readonly DestroyHandler Instance = new();
+        public bool Apply(CommandBuffer owner, Command command) => owner.world.Destroy(owner.Target(command));
     }
 }

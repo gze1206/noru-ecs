@@ -327,7 +327,7 @@ a("{")
 for n in range(1, M + 1):
     T = tps(n); C = cons(n); ks = range(1, n + 1)
     params = ", ".join(f"in T{k} component{k}" for k in ks)
-    args = ", ".join(f"component{k}" for k in ks)
+    stores = ", ".join(f"I{k - 1} = Store(component{k})" for k in ks)
     a(f"""    /// <summary>
     /// 컴포넌트 {n}개를 가진 엔티티의 선언형 생성을 기록하고 토큰을 돌려준다. Flush 때 FIFO 위치에서 World.Spawn을 호출하며 Applied 1건으로 센다.
     /// 값은 기록 시점에 복사한다. 토큰과 용량 규칙은 Create와 같다.
@@ -337,19 +337,19 @@ for n in range(1, M + 1):
         EnsureUsable();
         var token = new PendingEntity(id, epoch, pending.Count);
         pending.Add(default);
-        commands.Add(new SpawnCommand<{T}>(this, token.Index, {args}));
+        commands.Add(new Command(SpawnHandler<{T}>.Instance, default, token.Index) {{ {stores} }});
         return token;
     }}
 """)
 for n in range(1, M + 1):
     T = tps(n); C = cons(n); ks = range(1, n + 1)
-    fields = ", ".join(f"T{k} component{k}" for k in ks)
-    args = ", ".join(f"component{k}" for k in ks)
-    a(f"""    private sealed class SpawnCommand<{T}>(CommandBuffer owner, int index, {fields}) : ICommand {C}
+    args = ", ".join(f"owner.Value<T{k}>(command.I{k - 1})" for k in ks)
+    a(f"""    private sealed class SpawnHandler<{T}> : IHandler {C}
     {{
-        public bool Apply(World world)
+        internal static readonly SpawnHandler<{T}> Instance = new();
+        public bool Apply(CommandBuffer owner, Command command)
         {{
-            owner.pending[index] = world.Spawn({args});
+            owner.pending[command.PendingIndex] = owner.world.Spawn({args});
             return true;
         }}
     }}
