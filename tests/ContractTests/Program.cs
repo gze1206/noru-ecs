@@ -15,6 +15,8 @@ var tests = new (string, Action)[] {
     // GH-21 AC-21, GH-21 AC-22
     ("handle-identity-allocation", () =>
     {
+        int tokenSize = System.Runtime.CompilerServices.Unsafe.SizeOf<PendingEntity>();
+        if (tokenSize != 16) throw new Exception($"Expected PendingEntity size 16, got {tokenSize}");
         long counter = 0;
         var ids = new int[1000];
         Parallel.For(0, ids.Length, i => ids[i] = World.AllocateIdentity(ref counter));
