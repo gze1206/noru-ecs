@@ -242,6 +242,37 @@ var tests = new (string, Action)[] {
         world.Dispose();
         Check((bool)property.GetValue(world)! == true);
     }),
+    // GH-23 AC-7
+    // GH-23 AC-8
+    // GH-23 AC-9
+    ("allocation-budget-set-resource", () =>
+    {
+        using var world = new World(1);
+        world.SetResource(1);
+        for (int i = 0; i < 100; i++) world.SetResource(i);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 1000; i++) world.SetResource(i);
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        AllocationBudgets.Check("set-resource-struct", allocated, 0);
+    }),
+    // GH-23 AC-8
+    ("allocation-budget-rejects-excess", () =>
+    {
+        AllocationBudgets.Check("test-within-budget", 0, 0);
+        Throws<InvalidOperationException>(() => AllocationBudgets.Check("test-over-budget", 1, 0));
+        Throws<InvalidOperationException>(() => AllocationBudgets.Check("set-resource-struct", 24001, 0));
+        Throws<InvalidOperationException>(() => AllocationBudgets.Check("set-resource-struct", 0, 0));
+    }),
+    // GH-23 AC-9
+    ("allocation-budget-known-excess-matches-contract", () =>
+    {
+        string path = Path.Combine(RepositoryRoot(), "bench/measurement-contract.json");
+        using var json = System.Text.Json.JsonDocument.Parse(File.ReadAllText(path));
+        var entries = json.RootElement.GetProperty("known_allocation_excess_caps_bytes_per_1000");
+        Check(entries.EnumerateObject().Count() == AllocationBudgets.KnownExcess.Count);
+        foreach (var entry in entries.EnumerateObject())
+            Check(AllocationBudgets.KnownExcess.TryGetValue(entry.Name, out long cap) && cap == entry.Value.GetInt64());
+    }),
     ("copy-query-and-intersection",() =>
     {
         using var w = new World(4);
@@ -1021,7 +1052,7 @@ var tests = new (string, Action)[] {
         Console.WriteLine($"  archetype fuzz 4000 sequences x 120 steps in {clock.ElapsedMilliseconds} ms");
     })
 };
-tests = tests.Concat(WorldImageTests.All()).Concat(ParallelTests.All()).Concat(EachTests.All()).Concat(ArchetypeTests.All()).ToArray();
+tests = tests.Concat(AllocationCases.All()).Concat(WorldImageTests.All()).Concat(ParallelTests.All()).Concat(EachTests.All()).Concat(ArchetypeTests.All()).ToArray();
 int failed = 0;
 foreach (var (name, test) in tests) { try { test(); Console.WriteLine($"PASS {name}"); } catch (Exception ex) { failed++; Console.WriteLine($"FAIL {name}: {ex.Message}"); } }
 Console.WriteLine($"{tests.Length - failed} passed; {failed} failed");

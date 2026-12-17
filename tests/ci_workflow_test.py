@@ -22,6 +22,12 @@ class WorkflowContract(unittest.TestCase):
         self.assertIn('dotnet build src/Noru.Ecs/Noru.Ecs.csproj -c Release -f net11.0 -p:NoruEcsAnalyze=true -warnaserror', runs)
         self.assertTrue(any('PyYAML==6.0.3' in run for run in runs))
 
+    def test_measurement_contract_runs_in_ci(self):
+        # GH-23 AC-1
+        workflow = yaml.load(pathlib.Path('.github/workflows/ci.yml').read_text(encoding='utf-8'), Loader=yaml.BaseLoader)
+        steps = workflow['jobs']['contract']['steps']
+        self.assertTrue(any(step.get('run') == 'python -m unittest tests/measurement_contract_test.py' and 'if' not in step for step in steps))
+
     def test_ci_contract(self):
         workflow = pathlib.Path('.github/workflows/ci.yml')
         self.assertTrue(workflow.exists(), 'PR CI workflow must exist')

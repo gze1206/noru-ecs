@@ -128,6 +128,39 @@ public abstract class NoruScenario : BenchScenario
 
 public enum MoveForm { CopyQuery, Each, Chunks, Visitor }
 
+/// <summary>청크 이동과 같은 초기 값과 연산을 가진 구조체 배열 기준 루프다.</summary>
+public sealed class MoveArray : NoruScenario
+{
+    Position[] positions = [];
+    Velocity[] velocities = [];
+    Faction[] factions = [];
+    public override string Name => "move/array";
+    protected override void SetupCore(int n)
+    {
+        positions = new Position[n]; velocities = new Velocity[n]; factions = new Faction[n];
+        var rng = new Rng(42);
+        for (int i = 0; i < n; i++)
+        {
+            positions[i] = new Position { X = rng.NextFloat() * 2 - 1, Y = rng.NextFloat() * 2 - 1 };
+            velocities[i] = new Velocity { X = rng.NextFloat() * .4f - .2f, Y = rng.NextFloat() * .4f - .2f };
+            factions[i] = new Faction { Id = rng.Next(4) };
+        }
+    }
+    public override double Run()
+    {
+        double sum = 0;
+        for (int i = 0; i < positions.Length; i++)
+        {
+            float s = factions[i].Id == 0 ? 0.5f : 1f;
+            positions[i].X += velocities[i].X * NoruScenario.Dt * s;
+            positions[i].Y += velocities[i].Y * NoruScenario.Dt * s;
+            sum += positions[i].X;
+        }
+        return sum;
+    }
+    public override void Cleanup() { positions = []; velocities = []; factions = []; }
+}
+
 internal static class MoveFormNames
 {
     public static string Of(MoveForm f) => f switch
@@ -499,6 +532,7 @@ public static class NoruScenarios
     {
         yield return new MoveCopyQuery();
         yield return new MoveQuery();
+        yield return new MoveArray();
         foreach (var form in new[] { MoveForm.Each, MoveForm.Chunks, MoveForm.Visitor }) yield return new MoveEach(form);
         foreach (var shape in Shapes)
             foreach (var form in new[] { MoveForm.CopyQuery, MoveForm.Each, MoveForm.Chunks, MoveForm.Visitor }) yield return new MoveShaped(shape, form);

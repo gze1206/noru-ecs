@@ -14,6 +14,12 @@ using Noru.Ecs.Bench;
 //   dotnet run -c Release --project bench/Noru.Ecs.Bench -- --filter *Move*       (일부)
 //   dotnet run -c Release --project bench/Noru.Ecs.Bench -- runner [out.json]     (WASM/AOT와 같은 단순 러너)
 //   ... -- chunksweep [out.json]   (청크 크기 측정)   ... -- memstats [out.json]   (메모리)   ... -- chunkstats   (구간 길이 분포)
+if (args.Length > 0 && args[0] == "spawn-verify")
+{
+    SpawnBaselineComparison.Verify();
+    Console.WriteLine("PASS spawn-baseline-per-entity");
+    return;
+}
 if (args.Length > 0 && args[0] == "chunkstats")
 {
     // 모양별 구간 길이 분포(평균·중앙값·최소·최대, 구간 수). 측정이 아니라 월드 구성 확인용이다.

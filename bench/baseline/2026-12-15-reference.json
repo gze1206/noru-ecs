@@ -1,0 +1,497 @@
+{
+  "status": "partial",
+  "commit": "129da74c1f0f940bf60975fb8aa359af2c2ee559",
+  "benchmark_source_commit": "bb6ddfa",
+  "plan_sha256": "662d6a6e8f870e2f4f3c0f13fca7e3c8704dc7ce050dd951d9ae0d37bd790cb4",
+  "environment": {
+    "hostname": "DESKTOP-GOSNBHS",
+    "cpu": "AMD Ryzen 7 3700X",
+    "memory_gib": 32,
+    "os": "Windows 11 Pro",
+    "os_build": "10.0.26300",
+    "dotnet_sdk": "11.0.100",
+    "dotnet_runtime": "11.0.0",
+    "edge_version_observed_after": "159.0.4402.55",
+    "free_physical_kib_before": 11698184,
+    "same_as_previous_machine": "추정: 과거 측정에 호스트명 기록 없음",
+    "power_plan_observed_after": "고성능",
+    "power_source": "확실하지 않음",
+    "reference_machine_identical_to_previous": "확실하지 않음: 과거 기록에 호스트명이 없어 동일 기기라는 판단은 추정이다"
+  },
+  "raw_samples": "artifacts/bench/gh-23/retry/",
+  "raw_sha256": {
+    "A1": "833426c0891308008d1fa5b4cf13b56de021105f1bc90c0f726023b8ade2ca7f",
+    "B1": "385df5fc4ed17a8668d01c626dd4a132e7bc101cd4f63b3bb4710ca17d86a497",
+    "A2": "f08f99872a2f2babd95940f6deefaae92b50cb14496794cb93262d509d116742",
+    "B2": "4f8e61415167f2d0803367147cc4a0f2d2cb5e94338caa49b65240038a124add",
+    "A3": "e60a030f11ada01dc2e795e4970cbe174f40c36093a33327bbcb587994c1adf3",
+    "B3": "075f28c19d78886ecacbcddedcf3684ecbdd26cc5b2da0e881f1c32a97649c50",
+    "A4": "20272ad840dd32e512492c27eeba90cb89097b1d961ad534484b8eda334c51a8",
+    "B4": "2fa11b21b29419a0941d576872d36a674af989067f8437eeda0ef8d95e21dd66",
+    "A5": "2efe0881fe7c3786fc577433e62e7cfac572c63c2ab6fad4342ade1d3a9a3eb5",
+    "B5": "87d501981faf752b09984d212f76e759e4665562c586a3c0f2e283d7db567f6a"
+  },
+  "measurements": [
+    {
+      "scenario": "lifecycle/spawn",
+      "n": 10000,
+      "rounds_a_ms": [
+        0.69616,
+        0.6363785714285715,
+        0.5787692307692308,
+        0.7447066666666667,
+        0.6757833333333334
+      ],
+      "rounds_b_ms": [
+        0.8539307692307693,
+        0.5301533333333334,
+        0.6718736842105263,
+        0.53589,
+        0.5546736842105263
+      ],
+      "median_ms": 0.6541261278195489,
+      "noise_boundary": 0.17921372598141477,
+      "noise_definition": "abs(B_median-A_median)/A_median"
+    },
+    {
+      "scenario": "move/chunks",
+      "n": 100000,
+      "rounds_a_ms": [
+        0.338975,
+        0.3462125,
+        0.3118121212121212,
+        0.34628214285714287,
+        0.4242666666666667
+      ],
+      "rounds_b_ms": [
+        0.46,
+        0.39466086956521734,
+        0.2956206896551724,
+        0.3032757575757576,
+        0.31664444444444445
+      ],
+      "median_ms": 0.34259375000000003,
+      "noise_boundary": 0.08540435586686075,
+      "noise_definition": "abs(B_median-A_median)/A_median"
+    },
+    {
+      "scenario": "move/sys-hand",
+      "n": 100000,
+      "rounds_a_ms": [
+        0.33958387096774195,
+        0.33799999999999997,
+        0.3203054054054054,
+        0.34424516129032257,
+        0.37825151515151517
+      ],
+      "rounds_b_ms": [
+        0.37601851851851853,
+        0.3091457142857143,
+        0.3200967741935484,
+        0.30505454545454547,
+        0.38032962962962963
+      ],
+      "median_ms": 0.338791935483871,
+      "noise_boundary": 0.057385224800752435,
+      "noise_definition": "abs(B_median-A_median)/A_median"
+    },
+    {
+      "scenario": "move/sys-each",
+      "n": 100000,
+      "rounds_a_ms": [
+        0.4600941176470588,
+        0.4224,
+        0.44442916666666665,
+        0.3943037037037037,
+        0.49066956521739125
+      ],
+      "rounds_b_ms": [
+        0.4770722222222223,
+        0.40828928571428574,
+        0.4018285714285715,
+        0.4162444444444444,
+        0.3931192307692308
+      ],
+      "median_ms": 0.4193222222222222,
+      "noise_boundary": 0.08131752743286255,
+      "noise_definition": "abs(B_median-A_median)/A_median"
+    },
+    {
+      "scenario": "move/sys-gen",
+      "n": 100000,
+      "rounds_a_ms": [
+        0.41946451612903224,
+        0.5452130434782608,
+        0.29419411764705883,
+        0.3337375,
+        0.32328387096774197
+      ],
+      "rounds_b_ms": [
+        0.376556,
+        0.32639714285714283,
+        0.35551249999999995,
+        0.3180192307692308,
+        0.3299451612903226
+      ],
+      "median_ms": 0.3318413306451613,
+      "noise_boundary": 0.011363238202711514,
+      "noise_definition": "abs(B_median-A_median)/A_median"
+    },
+    {
+      "scenario": "access/get3-shuffled",
+      "n": 100000,
+      "rounds_a_ms": [
+        15.0485,
+        7.42395,
+        19.3227,
+        6.6709,
+        10.6777
+      ],
+      "rounds_b_ms": [
+        18.7421,
+        4.7191,
+        11.8049,
+        14.9801,
+        8.55625
+      ],
+      "median_ms": 11.241299999999999,
+      "noise_boundary": 0.10556580537007035,
+      "noise_definition": "abs(B_median-A_median)/A_median"
+    }
+  ],
+  "unmeasured": [
+    {
+      "name": "기준선 커밋 대비 Spawn",
+      "reason": "같은 실행의 기준 커밋 비교가 필요하다"
+    },
+    {
+      "name": "소유 스레드 검사·병렬 순회·확장 쿼리",
+      "reason": "기능 미구현"
+    },
+    {
+      "name": "WASM AOT 순회 비교",
+      "reason": "A1 뒤 메모리 부족으로 중단해 다섯 쌍을 채우지 못했다"
+    },
+    {
+      "name": "JIT 열거자 대 청크",
+      "reason": "비율 비교의 사전 등록과 판정은 #33에서 한다"
+    },
+    {
+      "name": "JIT 생성 루프 대 손 루프",
+      "reason": "비율 비교의 사전 등록과 판정은 #33에서 한다"
+    }
+  ],
+  "friflo_comparisons": [
+    {
+      "n": 10000,
+      "ratio_rounds_a": [
+        1.0891372845006335,
+        1.2600311170828473,
+        1.311361763717756,
+        1.2320364990310773,
+        1.194776500975658,
+        1.1784076824881324,
+        1.0468962879684756,
+        1.1752585884267446,
+        1.2160309820515431,
+        1.2732868917463445
+      ],
+      "ratio_rounds_b": [
+        1.3814143185689363,
+        1.1481130916620368,
+        1.122683188968269,
+        1.2344210651553225,
+        1.280048440131958,
+        1.1835632955151107,
+        1.3173578336704415,
+        1.2483677967512588,
+        1.1627995448154518,
+        1.2300133088600207
+      ],
+      "median_ratio": 1.223022145455782,
+      "noise_boundary": 0.022244368895356054,
+      "target_upper": 1.1,
+      "verdict": "미달",
+      "raw_samples": "artifacts/bench/gh-23/friflo/",
+      "raw_sha256": {
+        "A1": "72bf153ab16eafe4305ae9d93de1aa48ef8a587924bd77bc863df291a19a121a",
+        "A2": "a05bc6a367027a942fbd2cda101a7f2ab81ca19351f53f9dc4cc945324413810",
+        "A3": "b1499c0a3c0c394e36cc44aae9576fdb9b7606cb538e5b5fba788861bf0d3bbc",
+        "A4": "2be14a2c0596266f666a7beeed2157d5571fd1c93fd6e77d801d4d70d1d3cd73",
+        "A5": "3d52e099115a7769186d3affa6a36527359a3b4b6b488433af6a8b7c2cb10dbb",
+        "A6": "73c932ecdc6d92e66ff919884faa1c98dc9bb38d109d5b020e446edeb84a3a02",
+        "A7": "e9243f8fb60e7b92ea6ee66f7f58e7dec09804d287937d3534f3ca7243a7403d",
+        "A8": "c83567f06271b42a8f4ef9a6acc666392d582ec6c3563a598b44d164dbf9780e",
+        "A9": "392af321c24493b96875ba73b3b5b6dc42cb2e147ae3e092b5b2efd472d189c4",
+        "A10": "b6a76f0de62d5b20b84af935583d23d4114f42665d5b4aeb4548309d791a34dd",
+        "B1": "a6a832775800c91704f23414e5fdea13783966aa9df446115d42b63b95f6afc4",
+        "B2": "dd9b565a024097aafba73266e394f588fd9803f5f2dafe024f33e595b6eafa50",
+        "B3": "24ee2f87a850f67fdc33b411ee9d2b8255c75af95643ad470f31f6e648a35eb4",
+        "B4": "8e4b1ed2cbe20ccd7231df8afef3c5ba74f04bbe94455a7b758f03543eeccd68",
+        "B5": "15770520ebf4a2b6cf0261c3d7c531b16b1087e9a8c01d00184ac98a0c754edd",
+        "B6": "faf3b8a202a65bc93647a6fc7cdd18f156e4bb6bf04da5bb5bb5da6c318f4280",
+        "B7": "69261fb4c3c5b8a9ee831412d1f9d224830b4e006f74571dd8ee37db31caec5b",
+        "B8": "501a70b6dc8298c26f04e22603d4b5958b21c9a7bbf47d30ec5de592f7314e27",
+        "B9": "369f5679f49f554e1e6ce9dc7d01efa23c937e63b4a72074e52c2abcac1ddb59",
+        "B10": "f19814fc624ed50a35dae06a3b85551fdcf0c36b5d70a6a6a5224364fa532915"
+      }
+    },
+    {
+      "n": 100000,
+      "ratio_rounds_a": [
+        1.1788354430859571,
+        1.5464243043949921,
+        1.9418870716980539,
+        1.3135654070902074,
+        0.984722632386398,
+        1.2895617130951174,
+        1.6362717381646648,
+        1.45720695796527,
+        0.8757125723915626,
+        1.7279590692376916
+      ],
+      "ratio_rounds_b": [
+        1.542243460717786,
+        1.8526637551762457,
+        1.300980606427805,
+        1.2365480621193612,
+        1.667318652167377,
+        1.1541247925148042,
+        1.3129210089157326,
+        2.0152209489524195,
+        1.1954122194438423,
+        1.1326088556299565
+      ],
+      "median_ratio": 1.31324320800297,
+      "noise_boundary": 0.05661625317560101,
+      "target_upper": 1.1,
+      "verdict": "판정 불가",
+      "raw_samples": "artifacts/bench/gh-23/friflo/",
+      "raw_sha256": {
+        "A1": "72bf153ab16eafe4305ae9d93de1aa48ef8a587924bd77bc863df291a19a121a",
+        "A2": "a05bc6a367027a942fbd2cda101a7f2ab81ca19351f53f9dc4cc945324413810",
+        "A3": "b1499c0a3c0c394e36cc44aae9576fdb9b7606cb538e5b5fba788861bf0d3bbc",
+        "A4": "2be14a2c0596266f666a7beeed2157d5571fd1c93fd6e77d801d4d70d1d3cd73",
+        "A5": "3d52e099115a7769186d3affa6a36527359a3b4b6b488433af6a8b7c2cb10dbb",
+        "A6": "73c932ecdc6d92e66ff919884faa1c98dc9bb38d109d5b020e446edeb84a3a02",
+        "A7": "e9243f8fb60e7b92ea6ee66f7f58e7dec09804d287937d3534f3ca7243a7403d",
+        "A8": "c83567f06271b42a8f4ef9a6acc666392d582ec6c3563a598b44d164dbf9780e",
+        "A9": "392af321c24493b96875ba73b3b5b6dc42cb2e147ae3e092b5b2efd472d189c4",
+        "A10": "b6a76f0de62d5b20b84af935583d23d4114f42665d5b4aeb4548309d791a34dd",
+        "B1": "a6a832775800c91704f23414e5fdea13783966aa9df446115d42b63b95f6afc4",
+        "B2": "dd9b565a024097aafba73266e394f588fd9803f5f2dafe024f33e595b6eafa50",
+        "B3": "24ee2f87a850f67fdc33b411ee9d2b8255c75af95643ad470f31f6e648a35eb4",
+        "B4": "8e4b1ed2cbe20ccd7231df8afef3c5ba74f04bbe94455a7b758f03543eeccd68",
+        "B5": "15770520ebf4a2b6cf0261c3d7c531b16b1087e9a8c01d00184ac98a0c754edd",
+        "B6": "faf3b8a202a65bc93647a6fc7cdd18f156e4bb6bf04da5bb5bb5da6c318f4280",
+        "B7": "69261fb4c3c5b8a9ee831412d1f9d224830b4e006f74571dd8ee37db31caec5b",
+        "B8": "501a70b6dc8298c26f04e22603d4b5958b21c9a7bbf47d30ec5de592f7314e27",
+        "B9": "369f5679f49f554e1e6ce9dc7d01efa23c937e63b4a72074e52c2abcac1ddb59",
+        "B10": "f19814fc624ed50a35dae06a3b85551fdcf0c36b5d70a6a6a5224364fa532915"
+      }
+    }
+  ],
+  "friflo_plan_sha256": "67504389994a39e114ac166ef8b31b8ddf2b7548f4221f86ee5aaca10a236c23",
+  "friflo_benchmark_commit": "82f76e2",
+  "array_comparison": {
+    "runtime": "JIT",
+    "n": 100000,
+    "commit": "dca7ad1",
+    "plan_sha256": "4cd1d3d5fd0725e23aafca9f4d5a1262796a0d3f7b092d0ae9e142cf5fb46e5d",
+    "environment": {
+      "ACLineStatus": 1,
+      "os": "10.0.26300",
+      "power_plan": "전원 구성표 GUID: 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c  (고성능)\r\n",
+      "edge": "159.0.4402.55",
+      "memory_kib": 12321092,
+      "hostname": "DESKTOP-GOSNBHS",
+      "sdk": "11.0.100\r\n"
+    },
+    "ratio_rounds_a": [
+      0.5297998578506607,
+      0.6336269955683699,
+      0.6178559272209674,
+      0.6810658636831529,
+      0.6390192699659866
+    ],
+    "ratio_rounds_b": [
+      0.5958231191533875,
+      0.6572383356716539,
+      0.6105348453081911,
+      0.5851557628801699,
+      0.6159593566701945
+    ],
+    "median_ratio": 0.616907641945581,
+    "noise_boundary": 0.03644439145062759,
+    "target_upper": 1.1,
+    "verdict": "합격",
+    "raw_samples": "artifacts/bench/gh-23/array/",
+    "raw_sha256": {
+      "A1": "2303085c01fcaf6944074b09919f773eabbb921a142fc6d961f0772afb07fe9c",
+      "A2": "11a0242139a1b5b1474db59a2590a5536cb7a2b89743856679c1e14d74c9e128",
+      "A3": "188155172adc4b3d3d21be08593f9eea6b26d704b4f8cc10a8a2b9f3a5bb1240",
+      "A4": "7e7e129490e1fe10869822a9b22af46d78e555f56e1cc2e19779a5a5b746b1e3",
+      "A5": "a1e3ec54305f0703915a2282813fb240843dd4337172a306f160bced27485908",
+      "B1": "5c223a1a26d2883f38d7284fed80c9a42ccddd444d1aca90b4ecdcee9cfe7c35",
+      "B2": "c902214511b9429df00056767b1a09c90f76c438436c788bae9c27f0bf4e275e",
+      "B3": "c35b34048afb4147bb5326e79ee51b673d76eecde72467f0ab11dfc185efcc80",
+      "B4": "f1ef27b775841d55b2e88f3e24aefede97980b95cc9a012512bd7012beb6521d",
+      "B5": "3da4aeb93f56038898466fe4736461093fc7dfab75f02720f6ed03847be3f238"
+    }
+  },
+  "command_comparison": {
+    "runtime": "JIT",
+    "n": 10000,
+    "commit": "ab3ea22",
+    "plan_sha256": "1fea14a7d5497684832ca27ee8b5263958b9bd1d7c5a6d63cfeb44bc2e27e0df",
+    "environment": {
+      "ACLineStatus": 1,
+      "power_plan": "전원 구성표 GUID: 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c  (고성능)\r\n",
+      "hostname": "DESKTOP-GOSNBHS",
+      "edge": "159.0.4402.55",
+      "os": "10.0.26300",
+      "memory_kib": 10702680,
+      "sdk": "11.0.100\r\n"
+    },
+    "ratio_rounds_a": [
+      4.030557314756175,
+      4.344517338331771,
+      5.643562320032908,
+      4.198935968079042,
+      4.162197729889784
+    ],
+    "ratio_rounds_b": [
+      4.237695749440716,
+      3.5424460431654676,
+      4.453497678885865,
+      4.613008661546004,
+      3.383911965282083
+    ],
+    "median_ratio": 4.21831585875988,
+    "noise_boundary": 0.009230857925991636,
+    "target_upper": 1.2,
+    "verdict": "미달",
+    "raw_samples": "artifacts/bench/gh-23/command/retry/",
+    "raw_sha256": {
+      "A1": "9c76c48b7b1a568804b8c178e5311c9efcc94f989554e74c6c6b61a1039982a7",
+      "A2": "ce55f98bb9e83bec2977319ca04866dd8309e9c63adf3b68586ea8bc5ff07314",
+      "A3": "6c840f5c2499ecd338ee95ccc8a16cb11ccd3d5074777a175d7456def3ccc24e",
+      "A4": "d8e90314710d8f650aaceb2b51e68cc8226403ed8ce77890311a1a31ef022726",
+      "A5": "53466febff7a3b931430a8ccf4161d76ad403a0fda01369ff78eb167171cd2a4",
+      "B1": "be868d42d53ff4cc7ef647ee67835fcf8d014e4b81e7bca47077cc5ef03f2de2",
+      "B2": "ce5306e7349a9cde74a8b247a3dd35dcc5d7f9a3bd8a9e0fa8e563b4d0ed7eb0",
+      "B3": "cc5706b20a2a1ca0d23b5071f3b39b5df0cee393e5712a2c23ac897194c2e1df",
+      "B4": "5c16064df7da4c624d3c9452a06b980d6b4e834322279fbb84fe663b0af3c7eb",
+      "B5": "a4f86e819c594ee109f430d34f3c483649d1a3dbfd67daf59c15c3e2e9241418"
+    }
+  },
+  "nativeaot_comparisons": {
+    "n": 100000,
+    "benchmark_commit": "a915c70",
+    "plan_sha256": "515338e559b393e2ade3781d7138bdb422a7bc0faa9f96e72918175fa41d8d9a",
+    "executable_sha256": "247cbb13fd4a2a63bdc179d726773c985f52d91dfd3866575cb12a642f7d377f",
+    "environment": {
+      "os": "10.0.26300",
+      "memory_kib": 11482080,
+      "sdk": "11.0.100\r\n",
+      "power_plan": "전원 구성표 GUID: 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c  (고성능)\r\n",
+      "ACLineStatus": 1,
+      "hostname": "DESKTOP-GOSNBHS",
+      "edge": "159.0.4402.55"
+    },
+    "raw_sha256": {
+      "A1": "3a2549fb9ae59eea9aec28fbe1f3270d1c836746e72d69148c85d65d1704ab8d",
+      "A2": "a64702ea504ef2d32f2cf7d8a45fe05b8521a625719b5e2d4b16c427f0c74e53",
+      "A3": "820626af6fdbf867a20a54dadf6e81f3c3636222590ca0188da73b745a3e4d01",
+      "A4": "3303e3a8c2d52695dff2de0e2b125d659410e321f2c5883cc7b257cd0886b511",
+      "A5": "a15caee945af87359f5d2ea4735ff1a9daef0e31341532e6197b463d290fb7ec",
+      "B1": "2681f359b96717d6fae0195cb312cadd3f3a500ccf544dc29132bc024f530cf6",
+      "B2": "b7d56d1b766d4124317fb845eb458f2be4379abc63502bda0fa58450eda63489",
+      "B3": "8c4a3fb0cad1d6198ffcaa5f198982ffa10f28905e4d378bbd7452e16f68810b",
+      "B4": "6abe62fce0e8ed68a68fd541c866a50c5a18285d934cff4dac5f4e868504f93b",
+      "B5": "16752b7799f76f2ee02124b9bf4ff45b79b0a31be90d8aed30fa7156bbc7e9c5"
+    },
+    "raw_samples": "artifacts/bench/gh-23/aot/",
+    "comparisons": [
+      {
+        "comparison": "chunks-array",
+        "ratio_rounds_a": [
+          0.6778342862083094,
+          0.6010604017159521,
+          0.5572717901093514,
+          0.617491810810532,
+          0.6176150442328301
+        ],
+        "ratio_rounds_b": [
+          0.6854192711242227,
+          0.5581879855194292,
+          0.5904406356740565,
+          0.6309269724977634,
+          0.6213960268694687
+        ],
+        "median_ratio": 0.617553427521681,
+        "noise_boundary": 0.00632270095017456,
+        "target_upper": 1.1,
+        "verdict": "합격"
+      },
+      {
+        "comparison": "each-chunks",
+        "ratio_rounds_a": [
+          1.7849014856179541,
+          1.9805552567319182,
+          2.088649311075782,
+          1.938853170958488,
+          1.9878566552969845
+        ],
+        "ratio_rounds_b": [
+          1.9384581443418103,
+          2.106159811836501,
+          2.1655474643526795,
+          1.843011246907392,
+          1.9848813225037771
+        ],
+        "median_ratio": 1.9827182896178477,
+        "noise_boundary": 0.0021842691624758153,
+        "target_upper": 1.5,
+        "verdict": "미달"
+      },
+      {
+        "comparison": "gen-hand",
+        "ratio_rounds_a": [
+          1.054068547348509,
+          1.003637228476296,
+          1.031980202731642,
+          0.9534283128393984,
+          0.9750410104392405
+        ],
+        "ratio_rounds_b": [
+          0.8277603083149957,
+          1.0505589210142485,
+          0.9789046764006617,
+          0.9769212087568955,
+          0.9524306312086629
+        ],
+        "median_ratio": 0.9779129425787786,
+        "noise_boundary": 0.02661919960856803,
+        "target_upper": 1.1,
+        "verdict": "합격"
+      }
+    ]
+  },
+  "wasm_aot_status": {
+    "status": "unmeasured",
+    "reason": "A1 뒤 여유 메모리가 8GiB 미만으로 내려가 중단했다. 다섯 쌍 미완료.",
+    "partial_raw_samples": "artifacts/bench/wasm/gh23-array-A-1/gh23-aot.json",
+    "partial_raw_sha256": "95c0efa87ed0d91917fcbfa97725c02d8a1e98d411d02cebe003de50f75757c8",
+    "environment": {
+      "os": "10.0.26300",
+      "power_plan": "전원 구성표 GUID: 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c  (고성능)\r\n",
+      "hostname": "DESKTOP-GOSNBHS",
+      "memory_kib": 11746564,
+      "ACLineStatus": 1,
+      "edge": "159.0.4402.55",
+      "sdk": "11.0.100\r\n"
+    }
+  },
+  "formal_baseline_eligibility": "확실하지 않음: 기존 측정과 동일 기기임을 확인하지 못했다"
+}
