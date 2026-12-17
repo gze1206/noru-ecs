@@ -38,7 +38,7 @@ mise -C bench run bench:wasm:publish -- -Variants baseline,aot   # 일부 변형
 
 ### 사전에 수집한 쌍별 라운드 계산
 
-`python bench/scripts/quality_decision.py <라운드.json>`은 이미 수집한 A/A와 A/B 결과로 잡음 경계와 같은 쌍의 후보/비교군 비율 중앙값을 계산한다. 입력은 `target`, `initial_rounds`, `aa`, `ab`를 가진 JSON이며 `initial_rounds`는 사전 계획의 초기 라운드 수다. 각 배열 원소는 `order`(`AB` 또는 `BA`), `reference`, `candidate`를 가진다. 수치는 같은 단위의 양의 유한한 라운드 대표값이다. 각 배열은 다섯 쌍 이상이고 전체 프로세스 순서는 ABAB 또는 BABA여야 한다. 현재 도구는 두 배열의 라운드 수가 같은 입력만 받는다.
+`python bench/scripts/quality_decision.py <라운드.json>`은 이미 수집한 A/A와 A/B 결과로 잡음 경계와 후보·비교군 라운드 중앙값의 비율을 계산한다. 입력은 `target`, `initial_rounds`, `aa`, `ab`를 가진 JSON이며 `initial_rounds`는 사전 계획의 초기 라운드 수다. 각 배열 원소는 `order`(`AB` 또는 `BA`), `reference`, `candidate`를 가진다. 수치는 같은 단위의 양의 유한한 라운드 대표값이다. 각 배열은 다섯 쌍 이상이고 전체 프로세스 순서는 ABAB 또는 BABA여야 한다. 두 배열의 라운드 수는 같아야 하며 초기 계획 또는 그 두 배여야 한다.
 
 출력의 `more_rounds`는 잡음 경계가 목표 여유보다 커서 라운드를 늘려야 함을 뜻한다. 두 배 라운드에서도 그렇다면 `inconclusive`다. `below_target`과 `above_target`은 입력 수치만 비교한 결과다. 도구는 실행하지 않은 측정을 만들지 않으며 원시 표본 출처, 사전 등록, 실행 환경, 두 시나리오의 동등성을 확인하지 않는다. 실제 판정에는 확정 계획과 원시 표본이 필요하다. [GH-29 측정 계획 초안](../docs/perf/GH-29-measurement-draft.md)은 아직 사전 등록이 아니다.
 

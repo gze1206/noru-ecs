@@ -51,10 +51,10 @@ def evaluate(data):
     aa, ab = _rounds(data["aa"], "aa"), _rounds(data["ab"], "ab")
     if len(aa) != len(ab):
         raise ValueError("A/A와 A/B의 라운드 수가 달라 재등록이나 추가 표본 확인이 필요하다")
-    if len(ab) < initial:
-        raise ValueError("초기 계획의 라운드가 부족하다")
+    if len(ab) not in (initial, 2 * initial):
+        raise ValueError("라운드 수는 초기 계획 또는 초기 계획의 두 배여야 한다")
     noise = abs(statistics.median(b for _, b in aa) / statistics.median(a for a, _ in aa) - 1)
-    ratio = statistics.median(b / a for a, b in ab)
+    ratio = statistics.median(b for _, b in ab) / statistics.median(a for a, _ in ab)
     if not math.isfinite(noise) or not math.isfinite(ratio):
         raise ValueError("비율이 유한하지 않다")
     if noise > target - 1:
