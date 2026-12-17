@@ -206,3 +206,10 @@ sealed class Noru.Ecs.WorldImageComponentAttribute : Attribute
   property Boolean SaveValues { get; }
   property String StableName { get; }
   property Type ComponentType { get; }
+abstract class Noru.Ecs.WorldImageType
+  property Boolean SaveValues { get; }
+  property String StableName { get; }
+  static WorldImageType Create<T>(String stableName, Boolean saveValues = True) where T : struct
+sealed class Noru.Ecs.WorldImageTypes
+  ctor(WorldImageType[] types)
+  property Int32 Count { get; }

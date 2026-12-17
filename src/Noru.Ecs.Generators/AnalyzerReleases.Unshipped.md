@@ -21,3 +21,4 @@ NORU013 | Noru.Ecs.EachSystem | Error | Unsupported containing type
 NORU014 | Noru.Ecs.WorldImage | Error | World image component contains references
 NORU015 | Noru.Ecs.WorldImage | Error | World image component contains padding
 NORU016 | Noru.Ecs.WorldImage | Error | World image component layout is unknown
+NORU017 | Noru.Ecs.WorldImage | Error | World image type list container is unsupported
