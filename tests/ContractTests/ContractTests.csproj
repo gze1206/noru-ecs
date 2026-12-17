@@ -8,6 +8,6 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <!-- -p:NoruEcsTfm=netstandard2.1 처럼 주면 그 타깃으로 빌드한 라이브러리를 net11 런타임에서 같은 테스트로 검증한다. -->
-  <ItemGroup Condition="'$(NoruEcsTfm)' == ''"><ProjectReference Include="../../src/Noru.Ecs/Noru.Ecs.csproj" /></ItemGroup>
-  <ItemGroup Condition="'$(NoruEcsTfm)' != ''"><ProjectReference Include="../../src/Noru.Ecs/Noru.Ecs.csproj" SetTargetFramework="TargetFramework=$(NoruEcsTfm)" /></ItemGroup>
+  <ItemGroup Condition="'$(NoruEcsTfm)' == ''"><ProjectReference Include="../../src/Noru.Ecs/Noru.Ecs.csproj" AdditionalProperties="NoruEcsTestHooks=true" /></ItemGroup>
+  <ItemGroup Condition="'$(NoruEcsTfm)' != ''"><ProjectReference Include="../../src/Noru.Ecs/Noru.Ecs.csproj" SetTargetFramework="TargetFramework=$(NoruEcsTfm)" AdditionalProperties="NoruEcsTestHooks=true" /></ItemGroup>
 </Project>
