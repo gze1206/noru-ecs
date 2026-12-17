@@ -1,5 +1,18 @@
 using Noru.Ecs;
 var tests = new (string, Action)[] {
+    // GH-21 AC-7, GH-21 AC-8
+    ("slot-restored-after-oom-create",() =>
+    {
+        using var world = new World(16, maxCapacity:16);
+        int before = world.Count;
+        Chunk.BeforeAllocationForTest = () => throw new OutOfMemoryException("injected");
+        try { Throws<OutOfMemoryException>(() => world.Create()); }
+        finally { Chunk.BeforeAllocationForTest = null; }
+        Check(world.Count == before);
+        int remaining = world.Capacity - world.Count;
+        for (int i = 0; i < remaining; i++) world.Create();
+        Check(world.Count == world.Capacity);
+    }),
     // GH-21 AC-6
     ("reject-message-distinguishes-handles",() =>
     {
