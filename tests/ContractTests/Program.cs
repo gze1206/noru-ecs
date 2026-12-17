@@ -1,5 +1,15 @@
 using Noru.Ecs;
 var tests = new (string, Action)[] {
+    // GH-21 AC-5
+    ("world-disposed-flag",() =>
+    {
+        var property = typeof(World).GetProperty("IsDisposed");
+        Check(property != null && property.PropertyType == typeof(bool));
+        var world = new World();
+        Check((bool)property!.GetValue(world)! == false);
+        world.Dispose();
+        Check((bool)property.GetValue(world)! == true);
+    }),
     ("copy-query-and-intersection",() =>
     {
         using var w = new World(4);
