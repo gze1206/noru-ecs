@@ -58,7 +58,7 @@ public sealed class WorldImageGenerator : IIncrementalGenerator
             _ => 0,
         };
         if (primitive != 0) return new LayoutResult(primitive, primitive);
-        if (type is not INamedTypeSymbol named || named.TypeKind != TypeKind.Struct || named.IsGenericType ||
+        if (type is not INamedTypeSymbol named || named.TypeKind != TypeKind.Struct ||
             !SymbolEqualityComparer.Default.Equals(named.ContainingAssembly, assembly)) return new LayoutResult(0, 1, Problem.Unknown);
         foreach (var attribute in named.GetAttributes())
         {

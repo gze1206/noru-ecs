@@ -18,6 +18,7 @@ static class WorldImageGeneratorTests
         var generator = (IIncrementalGenerator)Activator.CreateInstance(type)!;
         string input = @"using System; using System.Runtime.InteropServices; using Noru.Ecs;
             struct Good { public int A; public int B; }
+            struct Pair<T> where T : unmanaged { public T A; public T B; }
             struct Reference { public object Value; }
             struct Padded { public byte A; public int B; }
             struct External { public Guid Value; }
@@ -28,6 +29,7 @@ static class WorldImageGeneratorTests
             [StructLayout(LayoutKind.Sequential, Pack = 0)] struct PackDefault { public int A; }
             [StructLayout(LayoutKind.Explicit, Size = 4)] struct Explicit { [FieldOffset(0)] public int A; }
             [WorldImageComponent(typeof(Good), ""good"")]
+            [WorldImageComponent(typeof(Pair<int>), ""pair"")]
             [WorldImageComponent(typeof(Reference), ""reference"")]
             [WorldImageComponent(typeof(Padded), ""padded"")]
             [WorldImageComponent(typeof(External), ""external"")]
@@ -46,5 +48,6 @@ static class WorldImageGeneratorTests
         foreach (var name in new[] { "Reference", "Padded", "External", "NestedReference", "TailPadding", "Cycle", "Packed", "PackDefault", "Explicit" })
             True(errors.Any(d => d.GetMessage().Contains(name, StringComparison.Ordinal)), name);
         True(!errors.Any(d => d.GetMessage().Contains("Good", StringComparison.Ordinal)));
+        True(!errors.Any(d => d.GetMessage().Contains("Pair", StringComparison.Ordinal)));
     }
 }
