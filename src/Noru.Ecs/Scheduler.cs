@@ -106,6 +106,7 @@ public sealed class Scheduler : IDisposable
     /// <summary>소유 버퍼를 해제한다. 반복 호출은 안전하다. Update 실행 중이면 InvalidOperationException.</summary>
     public void Dispose()
     {
+        world.EnsureOwnerThread();
         if (disposed) return;
         if (running) throw new InvalidOperationException("Scheduler cannot be disposed while Update is running.");
         disposed = true;
@@ -113,7 +114,11 @@ public sealed class Scheduler : IDisposable
         systems.Clear();
     }
 
-    private void EnsureNotDisposed() => Guard.NotDisposed(disposed, this);
+    private void EnsureNotDisposed()
+    {
+        world.EnsureOwnerThread();
+        Guard.NotDisposed(disposed, this);
+    }
 
     private void EnsureIdle()
     {

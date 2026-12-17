@@ -195,6 +195,7 @@ sealed class Noru.Ecs.World : IDisposable
   Void SendEvent<T>(in T value) where T : struct
   Void Set<T>(Entity entity, in T value) where T : struct
   Void SetResource<T>(T value) where T : notnull
+  Void TransferOwnership(Int32 managedThreadId)
   ctor(Int32 capacity = 1024, UInt32 maxGeneration = 4294967295, Int32 maxCapacity = 1000000)
   property Boolean IsDisposed { get; }
   property Int32 Capacity { get; }

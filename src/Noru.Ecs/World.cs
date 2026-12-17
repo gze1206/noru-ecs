@@ -54,6 +54,7 @@ public sealed partial class World : IDisposable
     private readonly Dictionary<Type, IEventQueue> events = new();
     private int count;
     private bool disposed;
+    private int ownerThreadId = Environment.CurrentManagedThreadId;
 
     /// <summary>
     /// 초기 슬롯 capacity(1~1,000,000)를 예약한다. 빈 슬롯이 없을 때 Create는 용량을 두 배(최대 maxCapacity)로 늘린다.
@@ -87,6 +88,14 @@ public sealed partial class World : IDisposable
 
     /// <summary>현재 할당된 슬롯 수. 처음에는 생성자의 capacity이고 성장할 때만 늘며 줄지 않는다. 슬롯순 query 버퍼 크기의 상한이다.</summary>
     public int Capacity { get { EnsureUsable(); return locations.Length; } }
+
+    /// <summary>소유 스레드에서 호출해 월드와 그 버퍼·스케줄러의 소유권을 지정한 관리 스레드로 넘긴다. 관리 스레드 ID는 스레드 종료 뒤 재사용될 수 있다.</summary>
+    public void TransferOwnership(int managedThreadId)
+    {
+        EnsureUsable();
+        if (managedThreadId <= 0) throw new ArgumentOutOfRangeException(nameof(managedThreadId));
+        ownerThreadId = managedThreadId;
+    }
 
     /// <summary>
     /// 컴포넌트 없는 엔티티를 생성한다. 빈 슬롯이 없으면 용량을 min(2배, maxCapacity)로 늘린 뒤 생성한다. 성장은 기존 핸들, 컴포넌트 값,
@@ -416,6 +425,7 @@ public sealed partial class World : IDisposable
     /// <summary>저장 값을 해제한다. 반복 호출은 안전하다. 이후 모든 월드 연산은 실패한다.</summary>
     public void Dispose()
     {
+        EnsureOwnerThread();
         if (disposed) return;
         disposed = true;
         // 순회자나 query 값이 캐시를 붙잡고 있어도 값이 남지 않게 청크 참조까지 끊는다.
@@ -438,7 +448,17 @@ public sealed partial class World : IDisposable
         count = 0;
     }
 
-    internal void EnsureUsable() => Guard.NotDisposed(disposed, this);
+    internal void EnsureOwnerThread()
+    {
+        if (Environment.CurrentManagedThreadId != ownerThreadId)
+            throw new InvalidOperationException("World can only be accessed from its owner thread.");
+    }
+
+    internal void EnsureUsable()
+    {
+        EnsureOwnerThread();
+        Guard.NotDisposed(disposed, this);
+    }
 
     private ArgumentException InvalidEntity(Entity entity)
     {
@@ -741,12 +761,13 @@ public sealed partial class World : IDisposable
     private Chunk BeginSpawn(SpawnPlan plan, out int index, out int row)
     {
         index = AllocateSlot();
-        return plan.Archetype.Append(new EntityRef(index, locations[index].Generation), out row);
+        try { return plan.Archetype.Append(new EntityRef(index, locations[index].Generation), out row); }
+        catch { free.Push(index); throw; }
     }
 
     internal int StructureVersion => structureVersion;
-    /// <summary>월드가 폐기됐는지 나타낸다. 폐기 뒤에도 읽을 수 있다.</summary>
-    public bool IsDisposed => disposed;
+    /// <summary>월드가 폐기됐는지 나타낸다. 소유 스레드는 폐기 뒤에도 읽을 수 있다.</summary>
+    public bool IsDisposed { get { EnsureOwnerThread(); return disposed; } }
     internal Guid Id => id;
     internal List<Archetype> Archetypes => archetypes;
 
