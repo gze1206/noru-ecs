@@ -28,21 +28,27 @@ static class WorldImageGeneratorTests
             struct Reference { public object Value; }
             struct Padded { public byte A; public int B; }
             struct External { public Guid Value; }
+            struct NestedReference { public Reference Value; }
+            struct TailPadding { public int A; public byte B; }
             [StructLayout(LayoutKind.Sequential, Pack = 1)] struct Packed { public int A; }
+            [StructLayout(LayoutKind.Sequential, Pack = 0)] struct PackDefault { public int A; }
             [StructLayout(LayoutKind.Explicit, Size = 4)] struct Explicit { [FieldOffset(0)] public int A; }
             [WorldImageComponent(typeof(Good), ""good"")]
             [WorldImageComponent(typeof(Reference), ""reference"")]
             [WorldImageComponent(typeof(Padded), ""padded"")]
             [WorldImageComponent(typeof(External), ""external"")]
+            [WorldImageComponent(typeof(NestedReference), ""nested"")]
+            [WorldImageComponent(typeof(TailPadding), ""tail"")]
             [WorldImageComponent(typeof(Packed), ""packed"")]
+            [WorldImageComponent(typeof(PackDefault), ""default-pack"")]
             [WorldImageComponent(typeof(Explicit), ""explicit"")]
             static partial class Types { }";
         var compilation = Harness.Compilation(Attribute, input);
         var driver = CSharpGeneratorDriver.Create(new[] { generator.AsSourceGenerator() }, parseOptions: Harness.Parse);
         driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out var diagnostics);
         var errors = diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).ToArray();
-        Equal(5, errors.Length);
-        foreach (var name in new[] { "Reference", "Padded", "External", "Packed", "Explicit" })
+        Equal(8, errors.Length);
+        foreach (var name in new[] { "Reference", "Padded", "External", "NestedReference", "TailPadding", "Packed", "PackDefault", "Explicit" })
             True(errors.Any(d => d.GetMessage().Contains(name, StringComparison.Ordinal)), name);
         True(!errors.Any(d => d.GetMessage().Contains("Good", StringComparison.Ordinal)));
     }
