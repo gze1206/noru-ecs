@@ -1,5 +1,28 @@
 using Noru.Ecs;
 var tests = new (string, Action)[] {
+    // GH-21 AC-11, GH-21 AC-12
+    ("owner-thread-rejects-foreign-readers", () =>
+    {
+        using var world = new World(4);
+        using var buffer = world.CreateCommandBuffer();
+        using var scheduler = new Scheduler(world);
+        world.Create();
+        int count = world.Count;
+        var version = typeof(World).GetField("structureVersion", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        int beforeVersion = (int)version.GetValue(world)!;
+        int rejected = 0;
+        Action[] operations = { () => _ = world.Count, () => _ = buffer.Count, () => _ = scheduler.Count };
+        var threads = Enumerable.Range(0, 8).Select(_ => new Thread(() =>
+        {
+            for (int i = 0; i < 1000; i++)
+                foreach (var operation in operations)
+                    try { operation(); } catch (InvalidOperationException) { Interlocked.Increment(ref rejected); }
+        })).ToArray();
+        foreach (var thread in threads) thread.Start();
+        foreach (var thread in threads) thread.Join();
+        Check(rejected == 8 * 1000 * operations.Length);
+        Check(world.Count == count && (int)version.GetValue(world)! == beforeVersion);
+    }),
     // GH-21 AC-9
     ("readme-package-targets-match-project",() =>
     {
