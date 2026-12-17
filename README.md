@@ -259,7 +259,7 @@ internal static void RunMove(this global::Noru.Ecs.World world, float dt)
 
 호출자는 `WorldImageSize(types)` 크기의 배열을 마련하고 `SaveWorldImage(types, bytes)`를 호출한다. `RestoreWorldImage(types, bytes)`는 원본 월드에 복원하고, `World.FromWorldImage(types, bytes)`는 새 월드를 만든다. 새 월드에서 원본 핸들을 사용하려면 `ConvertWorldImageEntity(handle)`로 변환한다. 다른 월드의 핸들은 변환하지 않는다. 컴포넌트 안의 핸들 필드 변환과 리소스·이벤트 저장은 호출자가 맡는다.
 
-현재 생성기는 다른 어셈블리 구조체 필드를 알 수 없는 배치로 거부한다. 따라서 소비자 어셈블리에서 정의한 컴포넌트의 `Entity` 필드도 거부한다. 이 제한과 ADR 0005의 컴포넌트 내부 핸들 복원 설명의 관계는 **확실하지 않음**이다.
+생성기는 ECS가 관리하는 12바이트 `Entity`를 컴포넌트 필드로 허용한다. 같은 월드에 복원하면 필드에 저장한 핸들은 그대로 유효하다. 생성기는 그 밖의 다른 어셈블리 구조체 필드를 알 수 없는 배치로 거부한다.
 
 이미지는 리틀 엔디언 타깃에서만 지원한다. 목록 밖 컴포넌트가 있으면 저장은 배열을 수정하지 않고 `ArgumentException`을 던진다. 같은 구성을 재사용하는 정상 상태의 저장과 복원은 할당하지 않는다.
 

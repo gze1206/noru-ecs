@@ -26,6 +26,8 @@ static class WorldImageGeneratorTests
             struct Padded { public byte A; public int B; }
             struct External { public Guid Value; }
             struct EntityReference { public Entity Value; }
+            struct NestedEntityReference { public EntityReference Value; }
+            struct EntityPadding { public Entity Value; public byte Extra; }
             struct NestedReference { public Reference Value; }
             struct TailPadding { public int A; public byte B; }
             struct Cycle { public Cycle Value; }
@@ -39,6 +41,8 @@ static class WorldImageGeneratorTests
             [WorldImageComponent(typeof(Padded), ""padded"")]
             [WorldImageComponent(typeof(External), ""external"")]
             [WorldImageComponent(typeof(EntityReference), ""entity-reference"")]
+            [WorldImageComponent(typeof(NestedEntityReference), ""nested-entity"")]
+            [WorldImageComponent(typeof(EntityPadding), ""entity-padding"")]
             [WorldImageComponent(typeof(NestedReference), ""nested"")]
             [WorldImageComponent(typeof(TailPadding), ""tail"")]
             [WorldImageComponent(typeof(Cycle), ""cycle"")]
@@ -51,11 +55,12 @@ static class WorldImageGeneratorTests
         var driver = CSharpGeneratorDriver.Create(new[] { generator.AsSourceGenerator() }, parseOptions: Harness.Parse);
         driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out var diagnostics);
         var errors = diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).ToArray();
-        Equal(10, errors.Length);
-        foreach (var name in new[] { "Reference", "Padded", "External", "NestedReference", "TailPadding", "Cycle", "Fixed", "Packed", "PackDefault", "Explicit" })
+        Equal(11, errors.Length);
+        foreach (var name in new[] { "Reference", "Padded", "External", "EntityPadding", "NestedReference", "TailPadding", "Cycle", "Fixed", "Packed", "PackDefault", "Explicit" })
             True(errors.Any(d => d.GetMessage().Contains(name, StringComparison.Ordinal)), name);
         True(errors.Any(d => d.Id == "NORU016" && d.GetMessage().Contains("External", StringComparison.Ordinal)));
         True(!errors.Any(d => d.GetMessage().Contains("EntityReference", StringComparison.Ordinal)));
+        True(errors.Any(d => d.Id == "NORU015" && d.GetMessage().Contains("EntityPadding", StringComparison.Ordinal)));
         True(!errors.Any(d => d.GetMessage().Contains("Good", StringComparison.Ordinal)));
         True(!errors.Any(d => d.GetMessage().Contains("Pair", StringComparison.Ordinal)));
     }

@@ -34,6 +34,8 @@ public sealed class WorldImageGenerator : IIncrementalGenerator
             var components = new HashSet<ITypeSymbol>(SymbolEqualityComparer.Default);
             var declaration = (ClassDeclarationSyntax)target.TargetNode;
             var owner = (INamedTypeSymbol)target.TargetSymbol;
+            var attributeType = target.SemanticModel.Compilation.GetTypeByMetadataName("Noru.Ecs.WorldImageComponentAttribute");
+            var entityType = attributeType?.ContainingAssembly.GetTypeByMetadataName("Noru.Ecs.Entity");
             var attributes = owner.GetAttributes()
                 .Where(a => a.AttributeClass?.ToDisplayString() == "Noru.Ecs.WorldImageComponentAttribute" && a.ApplicationSyntaxReference != null)
                 .OrderBy(a => a.ApplicationSyntaxReference!.SyntaxTree.FilePath, StringComparer.Ordinal)
@@ -54,7 +56,7 @@ public sealed class WorldImageGenerator : IIncrementalGenerator
                     invalid = true;
                     continue;
                 }
-                var result = Layout(type, target.SemanticModel.Compilation.Assembly, new HashSet<ITypeSymbol>(SymbolEqualityComparer.Default));
+                var result = Layout(type, target.SemanticModel.Compilation.Assembly, entityType, false, new HashSet<ITypeSymbol>(SymbolEqualityComparer.Default));
                 var descriptor = result.Problem == Problem.Reference ? References : result.Problem == Problem.Padding ? Padding : result.Problem == Problem.Unknown ? Unknown : null;
                 if (descriptor != null)
                 {
@@ -94,10 +96,10 @@ public sealed class WorldImageGenerator : IIncrementalGenerator
         internal Problem Problem { get; }
     }
 
-    private static LayoutResult Layout(ITypeSymbol type, IAssemblySymbol assembly, HashSet<ITypeSymbol> visiting)
+    private static LayoutResult Layout(ITypeSymbol type, IAssemblySymbol assembly, ITypeSymbol? entityType, bool isField, HashSet<ITypeSymbol> visiting)
     {
         if (type.IsReferenceType) return new LayoutResult(0, 1, Problem.Reference);
-        if (type.TypeKind == TypeKind.Enum && type is INamedTypeSymbol enumType) return Layout(enumType.EnumUnderlyingType!, assembly, visiting);
+        if (type.TypeKind == TypeKind.Enum && type is INamedTypeSymbol enumType) return Layout(enumType.EnumUnderlyingType!, assembly, entityType, isField, visiting);
         int primitive = type.SpecialType switch
         {
             SpecialType.System_Boolean or SpecialType.System_Byte or SpecialType.System_SByte => 1,
@@ -107,6 +109,7 @@ public sealed class WorldImageGenerator : IIncrementalGenerator
             _ => 0,
         };
         if (primitive != 0) return new LayoutResult(primitive, primitive);
+        if (isField && entityType != null && SymbolEqualityComparer.Default.Equals(type, entityType)) return new LayoutResult(12, 4);
         if (type is not INamedTypeSymbol named || named.TypeKind != TypeKind.Struct ||
             !SymbolEqualityComparer.Default.Equals(named.ContainingAssembly, assembly)) return new LayoutResult(0, 1, Problem.Unknown);
         foreach (var attribute in named.GetAttributes())
@@ -123,7 +126,7 @@ public sealed class WorldImageGenerator : IIncrementalGenerator
             foreach (var field in named.GetMembers().OfType<IFieldSymbol>().Where(f => !f.IsStatic))
             {
                 if (field.IsFixedSizeBuffer) return new LayoutResult(0, 1, Problem.Unknown);
-                var child = Layout(field.Type, assembly, visiting);
+                var child = Layout(field.Type, assembly, entityType, true, visiting);
                 if (child.Problem != Problem.None) return child;
                 if (size % child.Align != 0) return new LayoutResult(0, 1, Problem.Padding);
                 size = checked(size + child.Size);

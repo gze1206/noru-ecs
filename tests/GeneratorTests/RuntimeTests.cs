@@ -8,6 +8,10 @@ namespace GenRuntime
     public struct Health { public float Value; }
     public struct Faction { public int Id; }
     public struct Dead { }
+    public struct Link { public Entity Target; }
+
+    [WorldImageComponent(typeof(Link), "link")]
+    public static partial class LinkSchema { }
 
     [WorldImageComponent(typeof(Position), "position")]
     [WorldImageComponent(typeof(Velocity), "velocity", false)]
@@ -73,7 +77,23 @@ namespace GenRuntime
             ("run-zero-allocation", ZeroAllocation),
             ("run-empty-and-disposed-world", EmptyAndDisposed),
             ("world-image-generated-list-runtime", ImageListRuntime),
+            ("world-image-generated-entity-field", ImageEntityField),
         };
+
+        static void ImageEntityField()
+        {
+            var types = LinkSchema.CreateWorldImageTypes();
+            using var world = new World(4);
+            var target = world.Create();
+            var owner = world.Spawn(new Link { Target = target });
+            var image = new byte[world.WorldImageSize(types)];
+            world.SaveWorldImage(types, image);
+            world.Destroy(target);
+            world.Set(owner, default(Link));
+            world.RestoreWorldImage(types, image);
+            Equal(target, world.Get<Link>(owner).Target);
+            True(world.IsAlive(world.Get<Link>(owner).Target));
+        }
 
         static void ImageListRuntime()
         {

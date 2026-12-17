@@ -1,11 +1,14 @@
 using Noru.Ecs;
 using System.Reflection;
 
+readonly record struct ImageEntityLink(Entity Target);
+
 static class WorldImageTests
 {
     public static IEnumerable<(string, Action)> All() => new (string, Action)[]
     {
         ("world-image-same-world", SameWorld),
+        ("world-image-entity-field-same-world", EntityFieldSameWorld),
         ("world-image-new-world", NewWorld),
         ("world-image-missing-type", MissingType),
         ("world-image-configuration-only", ConfigurationOnly),
@@ -58,6 +61,25 @@ static class WorldImageTests
         world.Destroy(entity);
         Call(Method("RestoreWorldImage", typeof(WorldImageTypes), typeof(byte[])), world, types, image);
         Assert(world.IsAlive(entity) && world.Get<int>(entity) == 42);
+    }
+
+    // GH-21 AC-30, AC-31
+    static void EntityFieldSameWorld()
+    {
+        using var world = new World(4);
+        var target = world.Create();
+        var owner = world.Spawn(new ImageEntityLink(target));
+        var types = new WorldImageTypes(WorldImageType.Create<ImageEntityLink>("link"));
+        var image = Save(world, types);
+        world.Destroy(target);
+        world.Set(owner, new ImageEntityLink(default));
+        world.RestoreWorldImage(types, image);
+        Assert(world.Get<ImageEntityLink>(owner).Target == target && world.IsAlive(target));
+        using var restored = World.FromWorldImage(types, image);
+        var newOwner = restored.ConvertWorldImageEntity(owner);
+        var originalTarget = restored.Get<ImageEntityLink>(newOwner).Target;
+        Assert(originalTarget == target && !restored.IsAlive(originalTarget));
+        Assert(restored.IsAlive(restored.ConvertWorldImageEntity(originalTarget)));
     }
 
     // GH-21 AC-31
