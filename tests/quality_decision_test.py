@@ -1,0 +1,66 @@
+import importlib.util
+import math
+import pathlib
+import unittest
+
+PATH = pathlib.Path(__file__).resolve().parents[1] / "bench/scripts/quality_decision.py"
+SPEC = importlib.util.spec_from_file_location("quality_decision", PATH)
+quality = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(quality)
+
+
+def pairs(n=5, reference=100.0, candidate=105.0):
+    return [{"order": "AB" if i % 2 == 0 else "BA", "reference": reference,
+             "candidate": candidate} for i in range(n)]
+
+
+def sample(n=5):
+    return {"target": 1.10, "aa": pairs(n, 100, 101), "ab": pairs(n, 100, 105)}
+
+
+class QualityDecisionTests(unittest.TestCase):
+    def test_target_and_noise(self):
+        result = quality.evaluate(sample())
+        self.assertEqual("below_target", result["status"])
+        self.assertAlmostEqual(1.05, result["ratio"])
+        self.assertAlmostEqual(.01, result["noise"])
+        self.assertAlmostEqual(.05, result["claim_threshold"])
+
+    def test_failed_target(self):
+        data = sample()
+        data["ab"] = pairs(candidate=115)
+        self.assertEqual("above_target", quality.evaluate(data)["status"])
+
+    def test_noise_requires_more_and_then_inconclusive(self):
+        data = sample()
+        data["aa"] = pairs(candidate=115)
+        self.assertEqual("more_rounds", quality.evaluate(data)["status"])
+        data["aa"] = pairs(10, candidate=115)
+        data["ab"] = pairs(10)
+        self.assertEqual("inconclusive", quality.evaluate(data)["status"])
+
+    def test_reject_incomplete_invalid_or_reordered_samples(self):
+        for value in (0, -1, math.inf, math.nan, None, True):
+            data = sample()
+            data["ab"][0]["reference"] = value
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                quality.evaluate(data)
+        for data in (dict(sample(), aa=pairs(4)), dict(sample(), ab=pairs(6)), dict(sample(), target=1.0)):
+            with self.subTest(data=data), self.assertRaises(ValueError):
+                quality.evaluate(data)
+        data = sample()
+        data["ab"][1]["order"] = "AB"
+        with self.assertRaises(ValueError):
+            quality.evaluate(data)
+
+    def test_median_is_pairwise_and_all_rounds_preserved(self):
+        data = sample()
+        data["ab"] = [{"order": "AB" if i % 2 == 0 else "BA", "reference": a, "candidate": b}
+                      for i, (a, b) in enumerate([(10, 11), (100, 101), (1000, 1020), (10000, 10300), (100000, 104000)])]
+        result = quality.evaluate(data)
+        self.assertAlmostEqual(1.03, result["ratio"])
+        self.assertEqual(5, result["rounds"])
+
+
+if __name__ == "__main__":
+    unittest.main()
