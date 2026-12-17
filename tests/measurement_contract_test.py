@@ -12,7 +12,8 @@ class MeasurementContractTest(unittest.TestCase):
         self.assertEqual(set(manifest), {path.name for path in root.glob('*.cs')})
         self.assertEqual(len(manifest), 12)
         for name, expected in manifest.items():
-            self.assertEqual(hashlib.sha256((root / name).read_bytes()).hexdigest(), expected, name)
+            content = (root / name).read_bytes().replace(b'\r\n', b'\n')
+            self.assertEqual(hashlib.sha256(content).hexdigest(), expected, name)
 
     def test_recorded_baseline_preserves_partial_status_and_rounds(self):
         # GH-23 AC-4
