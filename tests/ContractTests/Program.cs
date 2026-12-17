@@ -1,5 +1,23 @@
 using Noru.Ecs;
 var tests = new (string, Action)[] {
+    // GH-21 AC-6
+    ("reject-message-distinguishes-handles",() =>
+    {
+        using var world = new World(4);
+        using var other = new World(1);
+        var stale = world.Create();
+        Check(world.Destroy(stale));
+        var current = world.Create();
+        Entity[] invalid = { other.Create(), stale, new(current.WorldId, 99, current.Generation), default };
+        string Message(Entity e, bool set)
+        {
+            try { if (set) world.Set(e, 1); else _ = world.Get<int>(e); }
+            catch (ArgumentException ex) { return ex.Message; }
+            throw new Exception("Expected ArgumentException");
+        }
+        Check(invalid.Select(e => Message(e, true)).Distinct().Count() == 4);
+        Check(invalid.Select(e => Message(e, false)).Distinct().Count() == 4);
+    }),
     // GH-21 AC-5
     ("world-disposed-flag",() =>
     {
