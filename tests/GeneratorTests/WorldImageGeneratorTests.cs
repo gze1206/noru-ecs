@@ -51,9 +51,11 @@ static class WorldImageGeneratorTests
         var driver = CSharpGeneratorDriver.Create(new[] { generator.AsSourceGenerator() }, parseOptions: Harness.Parse);
         driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out var diagnostics);
         var errors = diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).ToArray();
-        Equal(11, errors.Length);
-        foreach (var name in new[] { "Reference", "Padded", "External", "EntityReference", "NestedReference", "TailPadding", "Cycle", "Fixed", "Packed", "PackDefault", "Explicit" })
+        Equal(10, errors.Length);
+        foreach (var name in new[] { "Reference", "Padded", "External", "NestedReference", "TailPadding", "Cycle", "Fixed", "Packed", "PackDefault", "Explicit" })
             True(errors.Any(d => d.GetMessage().Contains(name, StringComparison.Ordinal)), name);
+        True(errors.Any(d => d.Id == "NORU016" && d.GetMessage().Contains("External", StringComparison.Ordinal)));
+        True(!errors.Any(d => d.GetMessage().Contains("EntityReference", StringComparison.Ordinal)));
         True(!errors.Any(d => d.GetMessage().Contains("Good", StringComparison.Ordinal)));
         True(!errors.Any(d => d.GetMessage().Contains("Pair", StringComparison.Ordinal)));
     }
