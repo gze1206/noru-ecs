@@ -36,7 +36,12 @@ var tests = new (string, Action)[] {
         var version = typeof(World).GetField("structureVersion", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
         int beforeVersion = (int)version.GetValue(world)!;
         int rejected = 0;
-        Action[] operations = { () => _ = world.Count, () => _ = buffer.Count, () => _ = scheduler.Count };
+        Action[] operations = {
+            () => _ = world.Count, () => _ = world.IsDisposed, () => _ = world.IsAlive(default),
+            () => world.Create(), () => world.Dispose(),
+            () => _ = buffer.Count, () => buffer.Create(), () => buffer.Clear(), () => buffer.Dispose(),
+            () => _ = scheduler.Count, () => scheduler.Update(0), () => scheduler.Add(_ => { }), () => scheduler.Dispose()
+        };
         var threads = Enumerable.Range(0, 8).Select(_ => new Thread(() =>
         {
             for (int i = 0; i < 1000; i++)
