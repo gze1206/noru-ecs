@@ -5,13 +5,6 @@ using static Check;
 
 static class WorldImageGeneratorTests
 {
-    const string Attribute = @"namespace Noru.Ecs {
-        [System.AttributeUsage(System.AttributeTargets.Class, AllowMultiple = true)]
-        public sealed class WorldImageComponentAttribute : System.Attribute {
-            public WorldImageComponentAttribute(System.Type type, string name) { }
-        }
-    }";
-
     public static IEnumerable<(string, Action)> All() => new (string, Action)[]
     {
         ("world-image-layout-diagnostics", Diagnostics),
@@ -30,6 +23,7 @@ static class WorldImageGeneratorTests
             struct External { public Guid Value; }
             struct NestedReference { public Reference Value; }
             struct TailPadding { public int A; public byte B; }
+            struct Cycle { public Cycle Value; }
             [StructLayout(LayoutKind.Sequential, Pack = 1)] struct Packed { public int A; }
             [StructLayout(LayoutKind.Sequential, Pack = 0)] struct PackDefault { public int A; }
             [StructLayout(LayoutKind.Explicit, Size = 4)] struct Explicit { [FieldOffset(0)] public int A; }
@@ -39,16 +33,17 @@ static class WorldImageGeneratorTests
             [WorldImageComponent(typeof(External), ""external"")]
             [WorldImageComponent(typeof(NestedReference), ""nested"")]
             [WorldImageComponent(typeof(TailPadding), ""tail"")]
+            [WorldImageComponent(typeof(Cycle), ""cycle"")]
             [WorldImageComponent(typeof(Packed), ""packed"")]
             [WorldImageComponent(typeof(PackDefault), ""default-pack"")]
             [WorldImageComponent(typeof(Explicit), ""explicit"")]
             static partial class Types { }";
-        var compilation = Harness.Compilation(Attribute, input);
+        var compilation = Harness.Compilation(input);
         var driver = CSharpGeneratorDriver.Create(new[] { generator.AsSourceGenerator() }, parseOptions: Harness.Parse);
         driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out var diagnostics);
         var errors = diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error).ToArray();
-        Equal(8, errors.Length);
-        foreach (var name in new[] { "Reference", "Padded", "External", "NestedReference", "TailPadding", "Packed", "PackDefault", "Explicit" })
+        Equal(9, errors.Length);
+        foreach (var name in new[] { "Reference", "Padded", "External", "NestedReference", "TailPadding", "Cycle", "Packed", "PackDefault", "Explicit" })
             True(errors.Any(d => d.GetMessage().Contains(name, StringComparison.Ordinal)), name);
         True(!errors.Any(d => d.GetMessage().Contains("Good", StringComparison.Ordinal)));
     }

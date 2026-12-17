@@ -201,3 +201,8 @@ sealed class Noru.Ecs.World : IDisposable
   property Int32 Capacity { get; }
   property Int32 Count { get; }
   ref T Get<T>(Entity entity) where T : struct
+sealed class Noru.Ecs.WorldImageComponentAttribute : Attribute
+  ctor(Type componentType, String stableName, Boolean saveValues = True)
+  property Boolean SaveValues { get; }
+  property String StableName { get; }
+  property Type ComponentType { get; }

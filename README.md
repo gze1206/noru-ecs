@@ -17,6 +17,7 @@ Noru.Ecs는 범용 소형 .NET ECS다. 우선순위는 **안정성 > 범용성 >
 - 시스템과 스케줄러: 사용자는 `ISystem.Update(SystemContext)`나 `Action<SystemContext>`를 `Scheduler.Add`로 등록한다. `Scheduler.Update(dt)`는 한 프레임을 돈다. `SystemContext`는 `World`, 스케줄러 소유 `Commands`, `DeltaTime`을 준다.
 - 이벤트(타입별, `T : struct`): `SendEvent<T>` / `ReadEvents<T>`(`ReadOnlySpan<T>`) / `AdvanceEvents`. 프레임 단위 이중 버퍼다.
 - 시스템 작성(소스 생성기): 정적 메서드에 `[EachSystem]`을 붙이면 생성기가 `Run{이름}`을 만든다. `Run{이름}`은 `Each().Chunks()` 구간 루프로 시스템 메서드를 부른다. `ref`/`in` 매개변수는 컴포넌트, `Entity`는 핸들, 나머지는 호출 인자다. 자세한 내용은 [시스템 작성](#시스템-작성) 절에 있다.
+- 월드 이미지 준비: `[WorldImageComponent]`로 선언한 컴포넌트에 참조 필드, 패딩 또는 알 수 없는 배치가 있으면 생성기가 오류를 낸다. 월드 이미지 타입 목록 생성과 저장·복원은 아직 구현하지 않았다.
 
 ### 지원 타깃
 

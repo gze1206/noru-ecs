@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -27,7 +28,7 @@ public sealed class WorldImageGenerator : IIncrementalGenerator
             foreach (var attribute in target.Attributes)
             {
                 if (attribute.ConstructorArguments.Length == 0 || attribute.ConstructorArguments[0].Value is not ITypeSymbol type) continue;
-                var result = Layout(type, target.SemanticModel.Compilation.Assembly);
+                var result = Layout(type, target.SemanticModel.Compilation.Assembly, new HashSet<ITypeSymbol>(SymbolEqualityComparer.Default));
                 var descriptor = result.Problem == Problem.Reference ? References : result.Problem == Problem.Padding ? Padding : result.Problem == Problem.Unknown ? Unknown : null;
                 if (descriptor != null)
                     output.ReportDiagnostic(Diagnostic.Create(descriptor, attribute.ApplicationSyntaxReference?.GetSyntax().GetLocation(), type.ToDisplayString()));
@@ -44,10 +45,10 @@ public sealed class WorldImageGenerator : IIncrementalGenerator
         internal Problem Problem { get; }
     }
 
-    private static LayoutResult Layout(ITypeSymbol type, IAssemblySymbol assembly)
+    private static LayoutResult Layout(ITypeSymbol type, IAssemblySymbol assembly, HashSet<ITypeSymbol> visiting)
     {
         if (type.IsReferenceType) return new LayoutResult(0, 1, Problem.Reference);
-        if (type.TypeKind == TypeKind.Enum && type is INamedTypeSymbol enumType) return Layout(enumType.EnumUnderlyingType!, assembly);
+        if (type.TypeKind == TypeKind.Enum && type is INamedTypeSymbol enumType) return Layout(enumType.EnumUnderlyingType!, assembly, visiting);
         int primitive = type.SpecialType switch
         {
             SpecialType.System_Boolean or SpecialType.System_Byte or SpecialType.System_SByte => 1,
@@ -66,16 +67,21 @@ public sealed class WorldImageGenerator : IIncrementalGenerator
                 attribute.NamedArguments.Any(kv => kv.Key == "Pack" || (kv.Key == "Size" && Convert.ToInt32(kv.Value.Value) != 0)))
                 return new LayoutResult(0, 1, Problem.Unknown);
         }
-        int size = 0, alignment = 1;
-        foreach (var field in named.GetMembers().OfType<IFieldSymbol>().Where(f => !f.IsStatic))
+        if (!visiting.Add(named)) return new LayoutResult(0, 1, Problem.Unknown);
+        try
         {
-            var child = Layout(field.Type, assembly);
-            if (child.Problem != Problem.None) return child;
-            if (size % child.Align != 0) return new LayoutResult(0, 1, Problem.Padding);
-            size = checked(size + child.Size);
-            alignment = Math.Max(alignment, child.Align);
+            int size = 0, alignment = 1;
+            foreach (var field in named.GetMembers().OfType<IFieldSymbol>().Where(f => !f.IsStatic))
+            {
+                var child = Layout(field.Type, assembly, visiting);
+                if (child.Problem != Problem.None) return child;
+                if (size % child.Align != 0) return new LayoutResult(0, 1, Problem.Padding);
+                size = checked(size + child.Size);
+                alignment = Math.Max(alignment, child.Align);
+            }
+            if (size == 0) size = 1;
+            return size % alignment == 0 ? new LayoutResult(size, alignment) : new LayoutResult(0, 1, Problem.Padding);
         }
-        if (size == 0) size = 1;
-        return size % alignment == 0 ? new LayoutResult(size, alignment) : new LayoutResult(0, 1, Problem.Padding);
+        finally { visiting.Remove(named); }
     }
 }
