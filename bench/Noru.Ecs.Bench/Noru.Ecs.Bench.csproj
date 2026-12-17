@@ -15,5 +15,6 @@
     <PackageReference Include="Arch" Version="2.1.0" />
     <PackageReference Include="Friflo.Engine.ECS" Version="3.6.0" />
     <ProjectReference Include="../Noru.Ecs.Bench.Scenarios/Noru.Ecs.Bench.Scenarios.csproj" />
+    <ProjectReference Include="../Noru.Ecs.Bench.Baseline/Noru.Ecs.Bench.Baseline.csproj" Aliases="baseline" />
   </ItemGroup>
 </Project>

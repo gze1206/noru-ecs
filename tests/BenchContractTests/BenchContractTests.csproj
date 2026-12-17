@@ -9,5 +9,6 @@
     <ProjectReference Include="../../bench/Noru.Ecs.Bench.Core/Noru.Ecs.Bench.Core.csproj" />
     <ProjectReference Include="../../bench/Noru.Ecs.Bench.Scenarios/Noru.Ecs.Bench.Scenarios.csproj" />
     <ProjectReference Include="../../bench/Noru.Ecs.Bench/Noru.Ecs.Bench.csproj" />
+    <ProjectReference Include="../../bench/Noru.Ecs.Bench.Baseline/Noru.Ecs.Bench.Baseline.csproj" Aliases="baseline" />
   </ItemGroup>
 </Project>

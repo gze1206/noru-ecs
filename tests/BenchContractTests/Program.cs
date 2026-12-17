@@ -110,3 +110,6 @@ using (var commands = bufferedWorld.CreateCommandBuffer())
     }
 }
 Console.WriteLine("PASS public-api-command-set-per-entity");
+
+SpawnBaselineComparison.Verify();
+Console.WriteLine("PASS spawn-baseline-per-entity");
