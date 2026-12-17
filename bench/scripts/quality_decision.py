@@ -40,20 +40,25 @@ def _rounds(data, field):
 
 def evaluate(data):
     """A/A와 A/B 표본을 보존하며 타당성 검사 및 비율을 계산한다."""
-    if not isinstance(data, dict) or set(data) != {"target", "aa", "ab"}:
-        raise ValueError("target, aa, ab가 필요하다")
+    if not isinstance(data, dict) or set(data) != {"target", "initial_rounds", "aa", "ab"}:
+        raise ValueError("target, initial_rounds, aa, ab가 필요하다")
+    initial = data["initial_rounds"]
+    if isinstance(initial, bool) or not isinstance(initial, int) or initial < 5:
+        raise ValueError("initial_rounds: 최소 다섯 라운드의 정수가 필요하다")
     target = _number(data["target"], "target")
     if target < 1.05:
         raise ValueError("target: 최소 1.05가 필요하다")
     aa, ab = _rounds(data["aa"], "aa"), _rounds(data["ab"], "ab")
     if len(aa) != len(ab):
         raise ValueError("A/A와 A/B의 라운드 수가 달라 재등록이나 추가 표본 확인이 필요하다")
+    if len(ab) < initial:
+        raise ValueError("초기 계획의 라운드가 부족하다")
     noise = abs(statistics.median(b for _, b in aa) / statistics.median(a for a, _ in aa) - 1)
     ratio = statistics.median(b / a for a, b in ab)
     if not math.isfinite(noise) or not math.isfinite(ratio):
         raise ValueError("비율이 유한하지 않다")
     if noise > target - 1:
-        status = "more_rounds" if len(ab) < 10 else "inconclusive"
+        status = "more_rounds" if len(ab) < 2 * initial else "inconclusive"
     else:
         status = "below_target" if ratio <= target else "above_target"
     return {"status": status, "rounds": len(ab), "target": target, "ratio": ratio,

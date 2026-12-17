@@ -19,7 +19,7 @@ def pairs(n=5, reference=100.0, candidate=105.0):
 
 
 def sample(n=5):
-    return {"target": 1.10, "aa": pairs(n, 100, 101), "ab": pairs(n, 100, 105)}
+    return {"target": 1.10, "initial_rounds": 5, "aa": pairs(n, 100, 101), "ab": pairs(n, 100, 105)}
 
 
 class QualityDecisionTests(unittest.TestCase):
@@ -42,6 +42,10 @@ class QualityDecisionTests(unittest.TestCase):
         data["aa"] = pairs(10, candidate=115)
         data["ab"] = pairs(10)
         self.assertEqual("inconclusive", quality.evaluate(data)["status"])
+        data.update(initial_rounds=7, aa=pairs(10, candidate=115), ab=pairs(10))
+        self.assertEqual("more_rounds", quality.evaluate(data)["status"])
+        data.update(aa=pairs(14, candidate=115), ab=pairs(14))
+        self.assertEqual("inconclusive", quality.evaluate(data)["status"])
 
     def test_reject_incomplete_invalid_or_reordered_samples(self):
         for value in (0, -1, math.inf, math.nan, None, True):
@@ -49,7 +53,7 @@ class QualityDecisionTests(unittest.TestCase):
             data["ab"][0]["reference"] = value
             with self.subTest(value=value), self.assertRaises(ValueError):
                 quality.evaluate(data)
-        for data in (dict(sample(), aa=pairs(4)), dict(sample(), ab=pairs(6)), dict(sample(), target=1.0)):
+        for data in (dict(sample(), aa=pairs(4)), dict(sample(), ab=pairs(6)), dict(sample(), target=1.0), dict(sample(), initial_rounds=7)):
             with self.subTest(data=data), self.assertRaises(ValueError):
                 quality.evaluate(data)
         data = sample()
