@@ -14,7 +14,6 @@ static class AllocationCases
         ("allocation-budget-world", WorldOperations),
         ("allocation-budget-commands", CommandOperations),
         ("allocation-budget-scheduler", SchedulerOperations),
-        ("allocation-budget-future", () => Console.WriteLine("  미구현: 구조 고정 병렬 순회, 월드 이미지 저장")),
     };
 
     static void Measure(string name, Action operation, Action? before = null, Action? after = null, long budget = 0)
