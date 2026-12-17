@@ -88,6 +88,8 @@ static class AllocationCases
         Entity entity = w.Spawn(1);
         using var b = w.CreateCommandBuffer();
         Measure("command-create", () => b.Create(), after: b.Clear);
+        PendingEntity pending = default;
+        Measure("command-pending-set", () => b.Set(pending, 1), before: () => pending = b.Create(), after: b.Clear);
         Measure("command-spawn", () => b.Spawn(1), after: b.Clear);
         Measure("command-remove", () => b.Remove<int>(entity), after: b.Clear);
         Measure("command-destroy", () => b.Destroy(entity), after: b.Clear);

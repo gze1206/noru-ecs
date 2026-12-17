@@ -17,13 +17,7 @@
   "time_regression_warning": 0.10,
   "counted_metrics": "예산을 초과하면 CI가 실패한다. 기준선이 0이면 허용치도 0이다. 알려진 초과는 아래 상한까지 임시 허용한다. 로드맵 완료 시 목록은 비어야 한다.",
   "known_allocation_excess_caps_bytes_per_1000": {
-    "set-resource-struct": 24000,
-    "command-buffer-set": 48000,
-    "command-create": 32000,
-    "command-spawn": 32000,
-    "command-remove": 40000,
-    "command-destroy": 40000,
-    "scheduler-update": 4800000
+    "set-resource-struct": 24000
   },
   "minimum_goal_upper_ratio": 1.05,
   "baseline_change_requires_operator_approval": true,

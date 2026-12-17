@@ -245,20 +245,6 @@ var tests = new (string, Action)[] {
     // GH-23 AC-7
     // GH-23 AC-8
     // GH-23 AC-9
-    ("allocation-budget-command-buffer-set", () =>
-    {
-        using var world = new World(1);
-        var entity = world.Create();
-        using var buffer = world.CreateCommandBuffer();
-        for (int i = 0; i < 100; i++) { buffer.Set(entity, 1); buffer.Clear(); }
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 1000; i++) { buffer.Set(entity, 1); buffer.Clear(); }
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-        AllocationBudgets.Check("command-buffer-set", allocated, 0);
-    }),
-    // GH-23 AC-7
-    // GH-23 AC-8
-    // GH-23 AC-9
     ("allocation-budget-set-resource", () =>
     {
         using var world = new World(1);
@@ -275,6 +261,17 @@ var tests = new (string, Action)[] {
         AllocationBudgets.Check("test-within-budget", 0, 0);
         Throws<InvalidOperationException>(() => AllocationBudgets.Check("test-over-budget", 1, 0));
         Throws<InvalidOperationException>(() => AllocationBudgets.Check("set-resource-struct", 24001, 0));
+        Throws<InvalidOperationException>(() => AllocationBudgets.Check("set-resource-struct", 0, 0));
+    }),
+    // GH-23 AC-9
+    ("allocation-budget-known-excess-matches-contract", () =>
+    {
+        string path = Path.Combine(RepositoryRoot(), "bench/measurement-contract.json");
+        using var json = System.Text.Json.JsonDocument.Parse(File.ReadAllText(path));
+        var entries = json.RootElement.GetProperty("known_allocation_excess_caps_bytes_per_1000");
+        Check(entries.EnumerateObject().Count() == AllocationBudgets.KnownExcess.Count);
+        foreach (var entry in entries.EnumerateObject())
+            Check(AllocationBudgets.KnownExcess.TryGetValue(entry.Name, out long cap) && cap == entry.Value.GetInt64());
     }),
     ("copy-query-and-intersection",() =>
     {
