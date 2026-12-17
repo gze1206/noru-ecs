@@ -135,7 +135,7 @@ public sealed partial class World : IDisposable
     /// </summary>
     public void Set<T>(Entity entity, in T value) where T : struct
     {
-        if (!IsAlive(entity)) throw new ArgumentException("Entity is not alive in this world.", nameof(entity));
+        if (!IsAlive(entity)) throw InvalidEntity(entity);
         ref var location = ref locations[entity.Index];
         var chunk = location.Chunk!;
         int componentId = ComponentId<T>.Value;
@@ -189,7 +189,7 @@ public sealed partial class World : IDisposable
     /// </remarks>
     public ref T Get<T>(Entity entity) where T : struct
     {
-        if (!IsAlive(entity)) throw new ArgumentException("Entity is not alive in this world.", nameof(entity));
+        if (!IsAlive(entity)) throw InvalidEntity(entity);
         ref var location = ref locations[entity.Index];
         var chunk = location.Chunk!;
         int column = ColumnLookup.Of(chunk.ColumnOf, ComponentId<T>.Value);
@@ -431,6 +431,15 @@ public sealed partial class World : IDisposable
     }
 
     internal void EnsureUsable() => Guard.NotDisposed(disposed, this);
+
+    private ArgumentException InvalidEntity(Entity entity)
+    {
+        string reason = entity == default ? "Entity is the default handle."
+            : entity.WorldId != id ? "Entity belongs to another world."
+            : (uint)entity.Index >= (uint)locations.Length ? "Entity slot is outside the world capacity."
+            : "Entity is not alive or its generation is stale.";
+        return new ArgumentException(reason, nameof(entity));
+    }
 
     private int AllocateSlot()
     {
