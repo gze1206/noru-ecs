@@ -36,6 +36,7 @@ internal abstract class ColumnType
     }
 
     internal abstract Array NewColumn(int length);
+    internal abstract string DisplayName { get; }
 
     /// <summary>
     /// 행 하나를 꺼낸다: destination이 있으면 (column, row) 값을 그리로 복사하고, swap이면 (last, lastRow) 값을 (column, row)로 옮긴 뒤,
@@ -46,6 +47,7 @@ internal abstract class ColumnType
 
 internal sealed class ColumnType<T> : ColumnType where T : struct
 {
+    internal override string DisplayName => typeof(T).FullName ?? typeof(T).Name;
     internal ColumnType(int id) : base(id, EstimateSize()) { }
 
     internal override Array NewColumn(int length) => new T[length];

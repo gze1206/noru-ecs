@@ -1,4 +1,9 @@
 using Noru.Ecs;
+if (args.Length == 1 && args[0] == "--world-image-hash")
+{
+    Console.WriteLine(WorldImageTests.Hash());
+    return 0;
+}
 var tests = new (string, Action)[] {
     // GH-21 AC-21, GH-21 AC-22
     ("entity-size-and-handle-isolation", () =>

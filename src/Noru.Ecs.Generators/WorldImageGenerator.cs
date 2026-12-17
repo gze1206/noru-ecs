@@ -16,6 +16,7 @@ public sealed class WorldImageGenerator : IIncrementalGenerator
     private static readonly DiagnosticDescriptor Padding = Error("NORU015", "World image component contains padding", "World image component '{0}' contains padding bytes");
     private static readonly DiagnosticDescriptor Unknown = Error("NORU016", "World image component layout is unknown", "World image component '{0}' has unknown layout");
     private static readonly DiagnosticDescriptor Container = Error("NORU017", "World image type list container is unsupported", "World image type list '{0}' must be a non-generic, top-level static partial class");
+    private static readonly DiagnosticDescriptor InvalidEntry = Error("NORU018", "World image type entry is invalid", "World image type list '{0}' contains an empty or duplicate name or component type");
 
     private static DiagnosticDescriptor Error(string id, string title, string message) =>
         new(id, title, message, "Noru.Ecs.WorldImage", DiagnosticSeverity.Error, isEnabledByDefault: true);
@@ -29,16 +30,30 @@ public sealed class WorldImageGenerator : IIncrementalGenerator
         context.RegisterSourceOutput(targets, static (output, target) =>
         {
             bool invalid = false;
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            var components = new HashSet<ITypeSymbol>(SymbolEqualityComparer.Default);
             var declaration = (ClassDeclarationSyntax)target.TargetNode;
             var owner = (INamedTypeSymbol)target.TargetSymbol;
+            var attributes = owner.GetAttributes()
+                .Where(a => a.AttributeClass?.ToDisplayString() == "Noru.Ecs.WorldImageComponentAttribute" && a.ApplicationSyntaxReference != null)
+                .OrderBy(a => a.ApplicationSyntaxReference!.SyntaxTree.FilePath, StringComparer.Ordinal)
+                .ThenBy(a => a.ApplicationSyntaxReference!.Span.Start).ToArray();
+            var firstDeclaration = attributes.FirstOrDefault()?.ApplicationSyntaxReference?.GetSyntax().FirstAncestorOrSelf<ClassDeclarationSyntax>();
+            if (firstDeclaration == null || firstDeclaration.SyntaxTree != declaration.SyntaxTree || firstDeclaration.SpanStart != declaration.SpanStart) return;
             if (!owner.IsStatic || owner.IsGenericType || owner.ContainingType != null || !declaration.Modifiers.Any(SyntaxKind.PartialKeyword))
             {
                 output.ReportDiagnostic(Diagnostic.Create(Container, declaration.Identifier.GetLocation(), owner.Name));
                 invalid = true;
             }
-            foreach (var attribute in target.Attributes)
+            foreach (var attribute in attributes)
             {
-                if (attribute.ConstructorArguments.Length == 0 || attribute.ConstructorArguments[0].Value is not ITypeSymbol type) continue;
+                if (attribute.ConstructorArguments.Length < 2 || attribute.ConstructorArguments[0].Value is not ITypeSymbol type ||
+                    attribute.ConstructorArguments[1].Value is not string name || name.Length == 0 || !names.Add(name) || !components.Add(type))
+                {
+                    output.ReportDiagnostic(Diagnostic.Create(InvalidEntry, attribute.ApplicationSyntaxReference?.GetSyntax().GetLocation(), owner.Name));
+                    invalid = true;
+                    continue;
+                }
                 var result = Layout(type, target.SemanticModel.Compilation.Assembly, new HashSet<ITypeSymbol>(SymbolEqualityComparer.Default));
                 var descriptor = result.Problem == Problem.Reference ? References : result.Problem == Problem.Padding ? Padding : result.Problem == Problem.Unknown ? Unknown : null;
                 if (descriptor != null)
@@ -55,7 +70,7 @@ public sealed class WorldImageGenerator : IIncrementalGenerator
                 .Append("static partial class ").Append(declaration.Identifier.Text).Append(" {\n")
                 .Append("public static global::Noru.Ecs.WorldImageTypes CreateWorldImageTypes() => new global::Noru.Ecs.WorldImageTypes(\n");
             bool first = true;
-            foreach (var attribute in target.Attributes)
+            foreach (var attribute in attributes)
             {
                 if (attribute.ConstructorArguments.Length < 2 || attribute.ConstructorArguments[0].Value is not ITypeSymbol type || attribute.ConstructorArguments[1].Value is not string name) continue;
                 if (!first) text.Append(",\n");
@@ -107,6 +122,7 @@ public sealed class WorldImageGenerator : IIncrementalGenerator
             int size = 0, alignment = 1;
             foreach (var field in named.GetMembers().OfType<IFieldSymbol>().Where(f => !f.IsStatic))
             {
+                if (field.IsFixedSizeBuffer) return new LayoutResult(0, 1, Problem.Unknown);
                 var child = Layout(field.Type, assembly, visiting);
                 if (child.Problem != Problem.None) return child;
                 if (size % child.Align != 0) return new LayoutResult(0, 1, Problem.Padding);

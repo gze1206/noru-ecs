@@ -30,6 +30,15 @@ jobs:
         run: dotnet run --project tests/ContractTests -c Release
       - name: netstandard2.1 계약과 공개 API 검사
         run: dotnet run --project tests/ContractTests -c Release -p:TestTfm=net8.0 -p:NoruEcsTfm=netstandard2.1
+      - name: 월드 이미지 교차 타깃 해시 검사
+        shell: pwsh
+        run: |
+          $jit = dotnet tests/ContractTests/bin/Release/net11.0/ContractTests.dll --world-image-hash
+          if ($LASTEXITCODE -ne 0) { throw 'net11.0 world image hash failed' }
+          $standard = dotnet tests/ContractTests/bin/Release/net8.0/ContractTests.dll --world-image-hash
+          if ($LASTEXITCODE -ne 0) { throw 'netstandard2.1 world image hash failed' }
+          if ($jit -ne $standard) { throw "World image hash differs: $jit / $standard" }
+          Write-Host "World image SHA-256: $jit"
       - name: 생성기 검사
         run: dotnet run --project tests/GeneratorTests -c Release
       - name: trim 및 AOT 분석기 검사

@@ -22,3 +22,4 @@ NORU014 | Noru.Ecs.WorldImage | Error | World image component contains reference
 NORU015 | Noru.Ecs.WorldImage | Error | World image component contains padding
 NORU016 | Noru.Ecs.WorldImage | Error | World image component layout is unknown
 NORU017 | Noru.Ecs.WorldImage | Error | World image type list container is unsupported
+NORU018 | Noru.Ecs.WorldImage | Error | World image type entry is invalid

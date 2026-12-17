@@ -13,7 +13,7 @@ public abstract class WorldImageType
         StableName = stableName;
         SaveValues = saveValues;
         ColumnType = columnType;
-        NameBytes = Encoding.UTF8.GetBytes(stableName);
+        NameBytes = new UTF8Encoding(false, true).GetBytes(stableName);
     }
 
     /// <summary>프로세스 사이에서 일정한 컴포넌트 이름이다.</summary>
@@ -26,7 +26,8 @@ public abstract class WorldImageType
     internal abstract void Write(Array column, int row, Span<byte> destination);
     internal abstract void Read(Array column, int row, ReadOnlySpan<byte> source);
 
-    /// <summary>참조 필드가 없는 컴포넌트의 이미지 형식을 만든다.</summary>
+    /// <summary>생성된 타입 목록에서 쓰는 형식을 만든다. 참조 필드는 거부하며 패딩은 검사하지 않는다.</summary>
+    /// <remarks>호출자는 직접 목록을 조립하지 않고 생성기가 배치를 검사한 목록을 사용한다.</remarks>
     public static WorldImageType Create<T>(string stableName, bool saveValues = true) where T : struct
     {
         if (RuntimeHelpers.IsReferenceOrContainsReferences<T>()) throw new ArgumentException("Component contains references.", nameof(T));

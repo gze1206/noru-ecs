@@ -166,6 +166,7 @@ sealed class Noru.Ecs.World : IDisposable
   EachQuery<T1, T2> EachWithout<T1, T2, TExclude>() where T1 : struct where T2 : struct where TExclude : struct
   EachQuery<T> Each<T>() where T : struct
   EachQuery<T> EachWithout<T, TExclude>() where T : struct where TExclude : struct
+  Entity ConvertWorldImageEntity(Entity entity)
   Entity Create()
   Entity Spawn<T1, T2, T3, T4, T5, T6, T7, T8>(in T1 component1, in T2 component2, in T3 component3, in T4 component4, in T5 component5, in T6 component6, in T7 component7, in T8 component8) where T1 : struct where T2 : struct where T3 : struct where T4 : struct where T5 : struct where T6 : struct where T7 : struct where T8 : struct
   Entity Spawn<T1, T2, T3, T4, T5, T6, T7>(in T1 component1, in T2 component2, in T3 component3, in T4 component4, in T5 component5, in T6 component6, in T7 component7) where T1 : struct where T2 : struct where T3 : struct where T4 : struct where T5 : struct where T6 : struct where T7 : struct
@@ -189,9 +190,14 @@ sealed class Noru.Ecs.World : IDisposable
   Int32 CopyQuery<T>(Span<Entity> destination) where T : struct
   Int32 CopyQueryWithout<T, TExclude>(Span<Entity> destination) where T : struct where TExclude : struct
   Int32 CopyQueryWithout<T1, T2, TExclude>(Span<Entity> destination) where T1 : struct where T2 : struct where TExclude : struct
+  Int32 SaveWorldImage(WorldImageTypes types, Byte[] destination)
+  Int32 SaveWorldImage(WorldImageTypes types, Span<Byte> destination)
+  Int32 WorldImageSize(WorldImageTypes types)
   ReadOnlySpan<T> ReadEvents<T>() where T : struct
   Void AdvanceEvents()
   Void Dispose()
+  Void RestoreWorldImage(WorldImageTypes types, Byte[] image)
+  Void RestoreWorldImage(WorldImageTypes types, ReadOnlySpan<Byte> image)
   Void SendEvent<T>(in T value) where T : struct
   Void Set<T>(Entity entity, in T value) where T : struct
   Void SetResource<T>(T value) where T : notnull
@@ -201,6 +207,8 @@ sealed class Noru.Ecs.World : IDisposable
   property Int32 Capacity { get; }
   property Int32 Count { get; }
   ref T Get<T>(Entity entity) where T : struct
+  static World FromWorldImage(WorldImageTypes types, Byte[] image)
+  static World FromWorldImage(WorldImageTypes types, ReadOnlySpan<Byte> image)
 sealed class Noru.Ecs.WorldImageComponentAttribute : Attribute
   ctor(Type componentType, String stableName, Boolean saveValues = True)
   property Boolean SaveValues { get; }
