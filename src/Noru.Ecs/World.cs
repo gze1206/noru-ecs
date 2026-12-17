@@ -97,8 +97,16 @@ public sealed partial class World : IDisposable
     {
         EnsureUsable();
         int index = AllocateSlot();
-        var chunk = emptyArchetype.Append(new EntityRef(index, locations[index].Generation), out int row);
-        return Commit(index, chunk, row);
+        try
+        {
+            var chunk = emptyArchetype.Append(new EntityRef(index, locations[index].Generation), out int row);
+            return Commit(index, chunk, row);
+        }
+        catch
+        {
+            free.Push(index);
+            throw;
+        }
     }
 
     /// <summary>현재 월드에 살아 있는 동일 세대 핸들인지 확인한다.</summary>
@@ -135,7 +143,7 @@ public sealed partial class World : IDisposable
     /// </summary>
     public void Set<T>(Entity entity, in T value) where T : struct
     {
-        if (!IsAlive(entity)) throw new ArgumentException("Entity is not alive in this world.", nameof(entity));
+        if (!IsAlive(entity)) throw InvalidEntity(entity);
         ref var location = ref locations[entity.Index];
         var chunk = location.Chunk!;
         int componentId = ComponentId<T>.Value;
@@ -189,7 +197,7 @@ public sealed partial class World : IDisposable
     /// </remarks>
     public ref T Get<T>(Entity entity) where T : struct
     {
-        if (!IsAlive(entity)) throw new ArgumentException("Entity is not alive in this world.", nameof(entity));
+        if (!IsAlive(entity)) throw InvalidEntity(entity);
         ref var location = ref locations[entity.Index];
         var chunk = location.Chunk!;
         int column = ColumnLookup.Of(chunk.ColumnOf, ComponentId<T>.Value);
@@ -431,6 +439,15 @@ public sealed partial class World : IDisposable
     }
 
     internal void EnsureUsable() => Guard.NotDisposed(disposed, this);
+
+    private ArgumentException InvalidEntity(Entity entity)
+    {
+        string reason = entity == default ? "Entity is the default handle."
+            : entity.WorldId != id ? "Entity belongs to another world."
+            : (uint)entity.Index >= (uint)locations.Length ? "Entity slot is outside the world capacity."
+            : "Entity is not alive or its generation is stale.";
+        return new ArgumentException(reason, nameof(entity));
+    }
 
     private int AllocateSlot()
     {
@@ -728,7 +745,8 @@ public sealed partial class World : IDisposable
     }
 
     internal int StructureVersion => structureVersion;
-    internal bool IsDisposed => disposed;
+    /// <summary>월드가 폐기됐는지 나타낸다. 폐기 뒤에도 읽을 수 있다.</summary>
+    public bool IsDisposed => disposed;
     internal Guid Id => id;
     internal List<Archetype> Archetypes => archetypes;
 

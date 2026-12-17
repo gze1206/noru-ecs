@@ -1,5 +1,62 @@
 using Noru.Ecs;
 var tests = new (string, Action)[] {
+    // GH-21 AC-9
+    ("readme-package-targets-match-project",() =>
+    {
+        var root = RepositoryRoot();
+        var project = System.Xml.Linq.XDocument.Load(Path.Combine(root, "src/Noru.Ecs/Noru.Ecs.csproj"));
+        var targets = project.Descendants("TargetFrameworks").First(e => e.Attribute("Condition") == null).Value.Split(';');
+        var readme = File.ReadAllText(Path.Combine(root, "README.md"));
+        Check(readme.Contains("패키지 대상 프레임워크: " + string.Join(", ", targets.Select(t => $"`{t}`")) + "."));
+    }),
+    // GH-21 AC-10
+    ("readme-unity-distribution",() =>
+    {
+        var readme = File.ReadAllText(Path.Combine(RepositoryRoot(), "README.md"));
+        Check(readme.Contains("Unity에서는 패키지 또는 DLL 참조만 지원한다."));
+        Check(readme.Contains("C# 9 제한으로 소스 포함은 지원하지 않는다."));
+    }),
+    // GH-21 AC-7, GH-21 AC-8
+    ("slot-restored-after-oom-create",() =>
+    {
+        using var world = new World(16, maxCapacity:16);
+        int before = world.Count;
+        Chunk.BeforeAllocationForTest = () => throw new OutOfMemoryException("injected");
+        try { Throws<OutOfMemoryException>(() => world.Create()); }
+        finally { Chunk.BeforeAllocationForTest = null; }
+        Check(world.Count == before);
+        int remaining = world.Capacity - world.Count;
+        for (int i = 0; i < remaining; i++) world.Create();
+        Check(world.Count == world.Capacity);
+    }),
+    // GH-21 AC-6
+    ("reject-message-distinguishes-handles",() =>
+    {
+        using var world = new World(4);
+        using var other = new World(1);
+        var stale = world.Create();
+        Check(world.Destroy(stale));
+        var current = world.Create();
+        Entity[] invalid = { other.Create(), stale, new(current.WorldId, 99, current.Generation), default };
+        string Message(Entity e, bool set)
+        {
+            try { if (set) world.Set(e, 1); else _ = world.Get<int>(e); }
+            catch (ArgumentException ex) { return ex.Message; }
+            throw new Exception("Expected ArgumentException");
+        }
+        Check(invalid.Select(e => Message(e, true)).Distinct().Count() == 4);
+        Check(invalid.Select(e => Message(e, false)).Distinct().Count() == 4);
+    }),
+    // GH-21 AC-5
+    ("world-disposed-flag",() =>
+    {
+        var property = typeof(World).GetProperty("IsDisposed");
+        Check(property != null && property.PropertyType == typeof(bool));
+        var world = new World();
+        Check((bool)property!.GetValue(world)! == false);
+        world.Dispose();
+        Check((bool)property.GetValue(world)! == true);
+    }),
     ("copy-query-and-intersection",() =>
     {
         using var w = new World(4);
@@ -785,6 +842,12 @@ foreach (var (name, test) in tests) { try { test(); Console.WriteLine($"PASS {na
 Console.WriteLine($"{tests.Length - failed} passed; {failed} failed");
 return failed == 0 ? 0 : 1;
 static void Check(bool condition, [System.Runtime.CompilerServices.CallerLineNumber] int line = 0) { if (!condition) throw new Exception($"Assertion failed (Program.cs:{line})"); }
+static string RepositoryRoot()
+{
+    var directory = new DirectoryInfo(AppContext.BaseDirectory);
+    while (directory != null && !File.Exists(Path.Combine(directory.FullName, "README.md"))) directory = directory.Parent;
+    return directory?.FullName ?? throw new DirectoryNotFoundException("Repository root not found");
+}
 static void Throws<T>(Action action) where T : Exception { try { action(); } catch (T) { return; } throw new Exception($"Expected {typeof(T).Name}"); }
 [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
 static WeakReference Plant(World w, Entity e) { var payload = new object(); w.Set(e, new Named { Name = "planted", Payload = payload }); return new WeakReference(payload); }
