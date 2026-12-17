@@ -200,7 +200,7 @@ public sealed partial class World : IDisposable
     /// <remarks>
     /// 반환 ref는 엔티티가 지금 있는 아키타입 청크의 행을 직접 가리킨다. 청크는 옮기거나 다시 할당하지 않으므로 엔티티 생성(Create, Spawn,
     /// Flush 중 생성)과 용량 성장, 이미 있는 컴포넌트의 Set(덮어쓰기)으로는 ref가 끊기지 않는다. 그 밖의 구조 변경, 곧 어느 엔티티든
-    /// 새 컴포넌트를 추가하는 Set, Remove, Destroy, 그 변경을 담은 CommandBuffer.Flush, World.Dispose 뒤에는 무효일 수 있다.
+    /// 새 컴포넌트를 추가하는 Set, Remove, Destroy, 그 변경을 담은 CommandBuffer.Flush, RestoreWorldImage, World.Dispose 뒤에는 무효일 수 있다.
     /// 그 엔티티가 다른 아키타입으로 옮겨 가거나, 같은 아키타입의 다른 엔티티가 빠지면서 마지막 행이 빈자리로 옮겨 오기 때문이다.
     /// 무효가 된 ref에 쓰면 오류 없이 다른 엔티티 값이나 비어 있는 행을 바꾼다(메모리 안전성은 깨지지 않는다). 구조 변경 뒤에는 Get으로 다시 얻고,
     /// 구조 변경을 넘겨 ref를 보관하지 말고 반복 한 번 안에서만 쓴다.

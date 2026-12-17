@@ -80,7 +80,7 @@ internal sealed class Transition
 
 internal sealed class Archetype
 {
-    internal readonly int Index;
+    internal int Index;
     /// <summary>오름차순 컴포넌트 번호. 중복 없음.</summary>
     internal readonly int[] Ids;
     internal readonly ColumnType[] Types;
@@ -187,6 +187,13 @@ internal sealed class QueryCache
     }
 
     internal int Arity => Include.Length;
+
+    internal void Reset()
+    {
+        Array.Clear(Matches, 0, Count);
+        Count = 0;
+        seen = 0;
+    }
 
     internal void Refresh(List<Archetype> archetypes)
     {

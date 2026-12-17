@@ -124,7 +124,7 @@ decisions: [0001, 0002, 0003, 0004, 0005] # 관련 ADR 번호
 
 ### 추가 기준(2회차 검수 반영)
 
-- **AC-48** 생성기가 배치를 알 수 없는 타입(다른 어셈블리 구조체 필드, `StructLayout`의 `Pack`·`Explicit`)이 월드 이미지 타입 목록에 들어가면 "배치를 알 수 없음" 컴파일 오류 진단을 낸다.
+- **AC-48** 생성기가 배치를 알 수 없는 타입(`Entity` 외의 다른 어셈블리 구조체 필드, `StructLayout`의 `Pack`·`Explicit`)이 월드 이미지 타입 목록에 들어가면 "배치를 알 수 없음" 컴파일 오류 진단을 낸다. `Entity` 필드 예외는 ADR 0005에 따른다.
 - **AC-49** AC-1의 CI 항목 하나를 일부러 실패시킨 초안 PR에서 CI 결과가 실패다.
 - **AC-50** 스케줄러에 등록한 생성 시스템이 지정한 단계의 호출 순서 기록에 나타난다.
 - **AC-51** 저장 뒤 용량이 성장한 월드에 같은 월드 복원을 한 뒤 이어지는 `Create` 1,000번의 슬롯·세대 순서가 원본 월드에서 저장 직후 이어진 `Create` 1,000번의 순서와 같다.
@@ -145,9 +145,9 @@ decisions: [0001, 0002, 0003, 0004, 0005] # 관련 ADR 번호
 | AC-21, AC-22 | `entity-size-and-handle-isolation`, `handle-identity-allocation` | 계약 테스트 |
 | AC-23, AC-24 | `query-builder-*`, `query-builder-fuzz` | 계약 테스트, 차등 퍼즈 |
 | AC-26~AC-28, AC-50 | `scheduler-phase-order-*`, 생성기 실행 계약 시험 | 계약 테스트, 생성기 테스트 |
-| AC-29~AC-31, AC-34, AC-51, AC-53 | `world-image-*`, `world-image-roundtrip-fuzz` | 계약 테스트, 차등 퍼즈 |
+| AC-29~AC-31, AC-34, AC-51, AC-53 | `world-image-*`, `world-image-entity-field-same-world`, `world-image-roundtrip-fuzz` | 계약 테스트, 차등 퍼즈 |
 | AC-32 | 타깃별 SHA-256 비교 작업 | CI와 WASM 러너 |
-| AC-35, AC-39, AC-48 | 생성기 진단 단위 시험, Roslyn 컴파일 시험 | 생성기 테스트 |
+| AC-35, AC-39, AC-48 | `world-image-layout-diagnostics`, `world-image-generated-entity-field`, 생성기 진단 단위 시험, Roslyn 컴파일 시험 | 생성기 테스트 |
 
 ## 구현 계획
 

@@ -18,3 +18,8 @@ NORU010 | Noru.Ecs.EachSystem | Error | EachSystem component type must be a stru
 NORU011 | Noru.Ecs.EachSystem | Error | Invalid Entity parameter
 NORU012 | Noru.Ecs.EachSystem | Warning | Without type is also a component
 NORU013 | Noru.Ecs.EachSystem | Error | Unsupported containing type
+NORU014 | Noru.Ecs.WorldImage | Error | World image component contains references
+NORU015 | Noru.Ecs.WorldImage | Error | World image component contains padding
+NORU016 | Noru.Ecs.WorldImage | Error | World image component layout is unknown
+NORU017 | Noru.Ecs.WorldImage | Error | World image type list container is unsupported
+NORU018 | Noru.Ecs.WorldImage | Error | World image type entry is invalid

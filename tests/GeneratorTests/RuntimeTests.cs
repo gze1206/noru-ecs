@@ -8,6 +8,14 @@ namespace GenRuntime
     public struct Health { public float Value; }
     public struct Faction { public int Id; }
     public struct Dead { }
+    public struct Link { public Entity Target; }
+
+    [WorldImageComponent(typeof(Link), "link")]
+    public static partial class LinkSchema { }
+
+    [WorldImageComponent(typeof(Position), "position")]
+    [WorldImageComponent(typeof(Velocity), "velocity", false)]
+    public static partial class ImageSchema { }
 
     /// <summary>이 프로젝트에 분석기로 붙은 생성기가 Run…을 만드는 실제 시스템들.</summary>
     public static partial class Systems
@@ -68,7 +76,39 @@ namespace GenRuntime
             ("run-structural-change-throws", StructuralChangeThrows),
             ("run-zero-allocation", ZeroAllocation),
             ("run-empty-and-disposed-world", EmptyAndDisposed),
+            ("world-image-generated-list-runtime", ImageListRuntime),
+            ("world-image-generated-entity-field", ImageEntityField),
         };
+
+        static void ImageEntityField()
+        {
+            var types = LinkSchema.CreateWorldImageTypes();
+            using var world = new World(4);
+            var target = world.Create();
+            var owner = world.Spawn(new Link { Target = target });
+            var image = new byte[world.WorldImageSize(types)];
+            world.SaveWorldImage(types, image);
+            world.Destroy(target);
+            world.Set(owner, default(Link));
+            world.RestoreWorldImage(types, image);
+            Equal(target, world.Get<Link>(owner).Target);
+            True(world.IsAlive(world.Get<Link>(owner).Target));
+        }
+
+        static void ImageListRuntime()
+        {
+            var types = ImageSchema.CreateWorldImageTypes();
+            Equal(2, types.Count);
+            using var world = new World(4);
+            var entity = world.Spawn(new Position { X = 7, Y = 9 }, new Velocity { X = 3, Y = 4 });
+            var bytes = new byte[world.WorldImageSize(types)];
+            world.SaveWorldImage(types, bytes);
+            world.Destroy(entity);
+            world.RestoreWorldImage(types, bytes);
+            True(world.IsAlive(entity));
+            Equal(7f, world.Get<Position>(entity).X);
+            Equal(0f, world.Get<Velocity>(entity).X);
+        }
 
         /// <summary>같은 시드로 두 월드를 만든다. 컴포넌트 조합을 섞어 아키타입이 여러 개가 되게 한다.</summary>
         static (World, World) Pair(int seed, int n)

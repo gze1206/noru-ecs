@@ -17,6 +17,7 @@ Noru.Ecs는 범용 소형 .NET ECS다. 우선순위는 **안정성 > 범용성 >
 - 시스템과 스케줄러: 사용자는 `ISystem.Update(SystemContext)`나 `Action<SystemContext>`를 `Scheduler.Add`로 등록한다. `Scheduler.Update(dt)`는 한 프레임을 돈다. `SystemContext`는 `World`, 스케줄러 소유 `Commands`, `DeltaTime`을 준다.
 - 이벤트(타입별, `T : struct`): `SendEvent<T>` / `ReadEvents<T>`(`ReadOnlySpan<T>`) / `AdvanceEvents`. 프레임 단위 이중 버퍼다.
 - 시스템 작성(소스 생성기): 정적 메서드에 `[EachSystem]`을 붙이면 생성기가 `Run{이름}`을 만든다. `Run{이름}`은 `Each().Chunks()` 구간 루프로 시스템 메서드를 부른다. `ref`/`in` 매개변수는 컴포넌트, `Entity`는 핸들, 나머지는 호출 인자다. 자세한 내용은 [시스템 작성](#시스템-작성) 절에 있다.
+- 월드 이미지: `[WorldImageComponent]`로 선언한 형식 목록을 생성하고 호출자가 제공한 배열에 저장·복원한다. 생성기는 참조 필드, 패딩 또는 알 수 없는 배치를 오류로 진단한다.
 
 ### 지원 타깃
 
@@ -42,7 +43,7 @@ Unity에서는 패키지 또는 DLL 참조만 지원한다. C# 9 제한으로 �
 | 시스템/스케줄러(등록 순서 실행, 시스템 끝 Flush, 예외 전파), 이벤트(이중 버퍼) | 골격. 계약 테스트로 고정했지만 실제 게임에서 검증 전이다. 순서 지정·단계는 요구가 생기면 넓힌다 |
 | 소스 생성기(`[EachSystem]` → `Run…`), 진단 NORU001~013 | 4단계에서 추가. 생성기 시험(출력·진단·증분성)과 실행 계약 시험(손 A4 루프와 결과 대조)으로 고정했다. 스케줄러 통합은 없다 |
 | 성능 특성(아키타입 청크 순회, 이동 비용, 메모리) | 수치는 `docs/perf/step-3-archetype-2026-11-24.md`. 목표 수치는 아직 정하지 않았다 |
-| shared·enableable 컴포넌트, 0바이트 태그 저장, 직렬화, 스레드 안전성, 5개 이상 타입 query, 제외 2개 이상 query | 제공하지 않음 |
+| shared·enableable 컴포넌트, 0바이트 태그 저장, 스키마 직렬화, 스레드 안전성, 5개 이상 타입 query, 제외 2개 이상 query | 제공하지 않음 |
 
 ## 게임 루프 사용 예
 
@@ -114,7 +115,7 @@ readonly record struct Expired(Entity Entity);
 
 **by-ref 수명 경고(3단계에서 좁힘):** `Get<T>`가 돌려준 `ref`(`Each`의 `row.ItemK`, `chunk.ItemK` Span 포함)는 엔티티가 지금 있는 아키타입 청크의 행을 직접 가리킨다.
 - **끊기지 않는 것:** 엔티티 생성(`Create`, `Spawn`, `Flush` 중 생성), 용량 성장, 이미 있는 컴포넌트의 `Set`(덮어쓰기), `ref`/`Span` 쓰기, 이벤트·리소스. 월드는 만든 청크를 옮기거나 다시 할당하지 않는다.
-- **끊길 수 있는 것: 어느 엔티티든** 새 컴포넌트를 추가하는 `Set`, `Remove`, `Destroy`, 앞 변경을 담은 `Flush`, `World.Dispose`. `ref`가 가리키는 엔티티가 다른 아키타입으로 옮겨 갈 수 있다. 같은 아키타입의 다른 엔티티가 빠지면서 마지막 행이 빈자리로 옮겨 올 수도 있다(2단계까지는 `ref`가 가리키는 엔티티 자신의 `Remove`/`Destroy`만 `ref`를 끊었다).
+- **끊길 수 있는 것: 어느 엔티티든** 새 컴포넌트를 추가하는 `Set`, `Remove`, `Destroy`, 앞 변경을 담은 `Flush`, `RestoreWorldImage`, `World.Dispose`. `ref`가 가리키는 엔티티가 다른 아키타입으로 옮겨 갈 수 있다. 같은 아키타입의 다른 엔티티가 빠지면서 마지막 행이 빈자리로 옮겨 올 수도 있다(2단계까지는 `ref`가 가리키는 엔티티 자신의 `Remove`/`Destroy`만 `ref`를 끊었다).
 - 끊긴 `ref`에 쓰면 **오류 없이 다른 엔티티 값이나 빈 행을 바꾼다.** 메모리 안전성은 깨지지 않는다(관리 배열).
 - **안전한 패턴:** 구조 변경 뒤에는 사용자가 `Get`으로 `ref`를 다시 얻는다. 사용자는 `ref`를 필드나 컬렉션에 보관하지 않고 루프 한 번 안에서만 쓴다. `Each` 순회 중에는 구조 버전이 구조 변경을 막는다(다음 `MoveNext`에서 예외). 그래서 사용자는 변경을 `CommandBuffer`에 기록한다. 처음부터 가질 컴포넌트를 `Spawn`으로 주면 이동 자체가 줄어든다. 결정 기록: `docs/decisions/0000-ref-lifetime-narrowing.md`.
 
@@ -244,11 +245,23 @@ internal static void RunMove(this global::Noru.Ecs.World world, float dt)
 
 ### 핸들 수명
 
-- 핸들은 `(WorldId, Index, Generation)`이다. 슬롯 첫 발급 세대는 1이다. 세대는 파괴할 때마다 1 증가한다. 월드는 같은 핸들을 다시 발급하지 않는다.
+- 핸들은 `(WorldId, Index, Generation)`이다. 슬롯 첫 발급 세대는 1이다. 세대는 파괴할 때마다 1 증가한다. 같은 월드에 이미지를 복원하면 저장 뒤 발급했던 핸들을 다시 발급할 수 있다. 호출자는 복원 전에 저장 뒤 얻은 핸들을 모두 버린다.
 - 월드 번호와 명령 버퍼 번호는 프로세스 안에서만 유효한 정수다. 0은 발급하지 않으며 프로세스를 다시 시작하면 번호가 재사용될 수 있다. `int.MaxValue`를 넘긴 번호는 음수가 되므로 유효성을 `WorldId > 0`으로 판단하지 않는다. 한 프로세스에서 번호 공간을 모두 소진하면 새 월드 또는 버퍼 생성이 `InvalidOperationException`을 던진다.
 - 세대가 `maxGeneration`에 도달한 슬롯은 파괴 뒤 영구 은퇴한다. 세대는 되돌아가지(wrap) 않는다. 월드는 은퇴한 슬롯을 재사용하지 않는다. 남은 슬롯이 없으면 월드는 "용량" 절의 성장 규칙을 따른다.
 - `IsAlive`는 같은 월드, 범위 안 슬롯, 살아 있음, 같은 세대일 때만 true다. `IsAlive`는 `default(Entity)`, 다른 월드 핸들, 파괴된(stale) 핸들을 모두 거부한다.
 - 슬롯 배정 순서는 계약이 아니다. query 결과의 slot 오름차순은 계약이다.
+
+### 월드 이미지
+
+호출자는 `[WorldImageComponent(typeof(Position), "position")]`처럼 안정 이름과 컴포넌트 형식을 정적 partial 클래스에 선언한다. 생성된 `CreateWorldImageTypes()`는 같은 목록을 저장과 복원에 사용할 타입 목록을 만든다. 세 번째 인자가 `false`인 항목은 값 대신 구성만 저장하며 복원한 값은 기본값이다.
+
+호출자는 `WorldImageType.Create<T>`로 목록을 직접 조립하지 않는다. `Create<T>`는 생성 코드가 호출하는 공장 메서드이며 런타임에 패딩을 검사하지 않는다.
+
+호출자는 `WorldImageSize(types)` 크기의 배열을 마련하고 `SaveWorldImage(types, bytes)`를 호출한다. `RestoreWorldImage(types, bytes)`는 원본 월드에 복원하고, `World.FromWorldImage(types, bytes)`는 새 월드를 만든다. 새 월드에서 원본 핸들을 사용하려면 `ConvertWorldImageEntity(handle)`로 변환한다. 다른 월드의 핸들은 변환하지 않는다. 컴포넌트 안의 핸들 필드 변환과 리소스·이벤트 저장은 호출자가 맡는다.
+
+생성기는 ECS가 관리하는 12바이트 `Entity`를 컴포넌트 필드로 허용한다. 같은 월드에 복원하면 필드에 저장한 핸들은 그대로 유효하다. 생성기는 그 밖의 다른 어셈블리 구조체 필드를 알 수 없는 배치로 거부한다.
+
+이미지는 리틀 엔디언 타깃에서만 지원한다. 목록 밖 컴포넌트가 있으면 저장은 배열을 수정하지 않고 `ArgumentException`을 던진다. 같은 구성을 재사용하는 정상 상태의 저장과 복원은 할당하지 않는다.
 
 ### 용량
 
@@ -300,7 +313,7 @@ internal static void RunMove(this global::Noru.Ecs.World world, float dt)
 - `world.Each<T1..T4>()`, `world.EachWithout<T,TExclude>()`, `world.EachWithout<T1,T2,TExclude>()`는 `EachQuery<...>`(readonly struct)를 준다. 일치 아키타입 갱신과 구조 버전 기록은 열거를 시작할 때 한다. 그래서 사용자는 query 값을 필드에 두고 매 프레임 다시 써도 된다. 폐기된 월드면 `Each*` 호출과 열거 시작이 `ObjectDisposedException`을 던진다.
 - `foreach (var row in q)`: `row.Item1..ItemN`은 저장 슬롯의 `ref`, `row.Entity`는 현재 핸들이다. `foreach (var chunk in q.Chunks())`: `chunk.Item1..ItemN`은 길이 `chunk.Length`로 정렬된 `Span`이다. i번째 원소가 `chunk.EntityAt(i)`의 저장 칸이다(범위 밖이면 `ArgumentOutOfRangeException`). 구간 길이(1 이상)와 구간 경계는 계약이 아니다. 지금은 아키타입 청크 하나가 구간 하나다.
 - 결과 엔티티 집합은 같은 조건의 `Query`/`QueryWithout`과 같다(계약 테스트·퍼즈로 대조). 순서는 계약이 아니다(지금은 아키타입, 청크, 행 순서. 2단계까지는 slot 오름차순이었다). 같은 타입을 반복하면 두 `Item`이 같은 슬롯이다. 미등록 타입 포함은 빈 결과다. 미등록 타입 제외는 거르지 않는다. 제외가 포함과 같으면 빈 결과다.
-- **구조 버전:** 월드는 다음 연산마다 구조 버전을 올린다: `Create`, `Spawn`, 성공한 `Destroy`, 없던 컴포넌트를 추가하는 `Set`, 성공한 `Remove`, `Dispose`, 앞 연산들을 적용하는 `CommandBuffer.Flush`. 열거자는 시작 때 버전을 기록하고 매 `MoveNext`에서 비교한다. 버전이 달라졌으면 열거자는 `InvalidOperationException`(월드가 폐기됐으면 `ObjectDisposedException`)을 던진다. 변경 자체는 이미 적용돼 있다. 다음은 구조 변경이 아니다: 이미 있는 컴포넌트를 `Set`으로 덮어쓰기, `ref`/`Span` 쓰기, 실패한 `Remove`/`Destroy`, 버퍼 기록, 이벤트·리소스.
+- **구조 버전:** 월드는 다음 연산마다 구조 버전을 올린다: `Create`, `Spawn`, 성공한 `Destroy`, 없던 컴포넌트를 추가하는 `Set`, 성공한 `Remove`, `RestoreWorldImage`, `Dispose`, 앞 연산들을 적용하는 `CommandBuffer.Flush`. 열거자는 시작 때 버전을 기록하고 매 `MoveNext`에서 비교한다. 버전이 달라졌으면 열거자는 `InvalidOperationException`(월드가 폐기됐으면 `ObjectDisposedException`)을 던진다. 변경 자체는 이미 적용돼 있다. 다음은 구조 변경이 아니다: 이미 있는 컴포넌트를 `Set`으로 덮어쓰기, `ref`/`Span` 쓰기, 실패한 `Remove`/`Destroy`, 버퍼 기록, 이벤트·리소스.
 - **ref·Span 유효 기간:** 사용자는 `row`의 `ref`와 `chunk`의 `Span`을 다음 `MoveNext` 전까지만 쓴다. 구간 안을 도는 동안 구조 변경을 하면 현재 구간의 나머지 원소는 다른 엔티티로 바뀌었거나 빈 행일 수 있다(예외는 다음 `MoveNext`에서 난다). 메모리 안전성은 깨지지 않는다(순회자가 청크 배열 참조를 들고 있고 월드는 배열을 옮기지 않는다).
 - **할당:** 열거 시작과 순회는 관리 힙에 할당하지 않는다(`GC.GetAllocatedBytesForCurrentThread` 계약 테스트, BenchmarkDotNet MemoryDiagnoser 0B). 열거자·행·구간은 `ref struct`다. 그래서 사용자는 열거자·행·구간을 필드에 보관할 수 없다.
 
@@ -343,7 +356,7 @@ internal static void RunMove(this global::Noru.Ecs.World world, float dt)
 
 ### 의도적으로 제공하지 않는 것
 
-라이브러리는 다음을 제공하지 않는다: 시스템 단계(phase)·의존성 정렬·병렬 실행·시스템 제거/비활성화, 같은 프레임 이벤트 전달·독자별 커서·이벤트 구독 콜백, 직렬화·스냅샷, 스레드 안전성, 용량 축소·1,000,000 초과 용량, 5개 이상 타입 query와 제외 2개 이상 query, 정렬·부모-자식 관계. 필요하면 게임 요구가 정해진 뒤 따로 결정한다.
+라이브러리는 다음을 제공하지 않는다: 시스템 단계(phase)·의존성 정렬·병렬 실행·시스템 제거/비활성화, 같은 프레임 이벤트 전달·독자별 커서·이벤트 구독 콜백, 스키마 직렬화와 참조 필드 직렬화, 스레드 안전성, 용량 축소·1,000,000 초과 용량, 5개 이상 타입 query와 제외 2개 이상 query, 정렬·부모-자식 관계. 필요하면 게임 요구가 정해진 뒤 따로 결정한다.
 
 ## 검증과 패키징
 
