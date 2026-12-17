@@ -335,7 +335,7 @@ for n in range(1, M + 1):
     public PendingEntity Spawn<{T}>({params}) {C}
     {{
         EnsureUsable();
-        var token = new PendingEntity(id, epoch, pending.Count);
+        var token = new PendingEntity(epoch, id, pending.Count);
         pending.Add(default);
         commands.Add(new Command(SpawnHandler<{T}>.Instance, default, token.Index) {{ {stores} }});
         return token;

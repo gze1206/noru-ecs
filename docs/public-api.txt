@@ -132,8 +132,8 @@ readonly struct Noru.Ecs.PendingEntity : IEquatable<PendingEntity>
   Boolean Equals(PendingEntity other)
   Int32 GetHashCode()
   String ToString()
-  Void Deconstruct(out Int32 BufferId, out UInt64 Epoch, out Int32 Index)
-  ctor(Int32 BufferId, UInt64 Epoch, Int32 Index)
+  Void Deconstruct(out UInt64 Epoch, out Int32 BufferId, out Int32 Index)
+  ctor(UInt64 Epoch, Int32 BufferId, Int32 Index)
   property Int32 BufferId { get; init; }
   property Int32 Index { get; init; }
   property UInt64 Epoch { get; init; }

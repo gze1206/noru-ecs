@@ -245,7 +245,7 @@ internal static void RunMove(this global::Noru.Ecs.World world, float dt)
 ### 핸들 수명
 
 - 핸들은 `(WorldId, Index, Generation)`이다. 슬롯 첫 발급 세대는 1이다. 세대는 파괴할 때마다 1 증가한다. 월드는 같은 핸들을 다시 발급하지 않는다.
-- 월드 번호와 명령 버퍼 번호는 프로세스 안에서만 유효한 정수다. 0은 발급하지 않으며 프로세스를 다시 시작하면 번호가 재사용될 수 있다. 한 프로세스에서 번호 공간을 모두 소진하면 새 월드 또는 버퍼 생성이 `InvalidOperationException`을 던진다.
+- 월드 번호와 명령 버퍼 번호는 프로세스 안에서만 유효한 정수다. 0은 발급하지 않으며 프로세스를 다시 시작하면 번호가 재사용될 수 있다. `int.MaxValue`를 넘긴 번호는 음수가 되므로 유효성을 `WorldId > 0`으로 판단하지 않는다. 한 프로세스에서 번호 공간을 모두 소진하면 새 월드 또는 버퍼 생성이 `InvalidOperationException`을 던진다.
 - 세대가 `maxGeneration`에 도달한 슬롯은 파괴 뒤 영구 은퇴한다. 세대는 되돌아가지(wrap) 않는다. 월드는 은퇴한 슬롯을 재사용하지 않는다. 남은 슬롯이 없으면 월드는 "용량" 절의 성장 규칙을 따른다.
 - `IsAlive`는 같은 월드, 범위 안 슬롯, 살아 있음, 같은 세대일 때만 true다. `IsAlive`는 `default(Entity)`, 다른 월드 핸들, 파괴된(stale) 핸들을 모두 거부한다.
 - 슬롯 배정 순서는 계약이 아니다. query 결과의 slot 오름차순은 계약이다.

@@ -114,7 +114,7 @@ sealed class DifferentialFuzz
         valid = false;
         if (roll < 8 && staleTokens.Count > 0) return staleTokens[rng.Next(staleTokens.Count)];
         if (currentTokens.Count > 0 && rng.Next(2) == 0) return currentTokens[0] with { Index = currentTokens.Count + rng.Next(3) };
-        return rng.Next(3) switch { 0 => default, 1 => otherToken, _ => new PendingEntity(0, 1, 0) };
+        return rng.Next(3) switch { 0 => default, 1 => otherToken, _ => new PendingEntity(1, int.MaxValue, 0) };
     }
 
     void Step()

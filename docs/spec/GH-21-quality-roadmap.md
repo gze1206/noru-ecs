@@ -142,7 +142,7 @@ decisions: [0001, 0002, 0003, 0004, 0005] # 관련 ADR 번호
 | AC-9, AC-10 | README와 csproj 대조 검사 | 계약 테스트 |
 | AC-11, AC-12, AC-36, AC-38, AC-40, AC-52 | `owner-thread-*`, `parallel-each-*`, `parallel-merge-*`(경합 시험 묶음, CI 연속 3회) | 경합 시험 |
 | AC-13, AC-14, AC-20, AC-25, AC-37, AC-42~AC-47 | 정식 측정 계획과 요약(`docs/perf/`) | 정식 측정 |
-| AC-21, AC-22 | `entity-size`, 기존 핸들 거부 시험 | 계약 테스트 |
+| AC-21, AC-22 | `entity-size-and-handle-isolation`, `handle-identity-allocation` | 계약 테스트 |
 | AC-23, AC-24 | `query-builder-*`, `query-builder-fuzz` | 계약 테스트, 차등 퍼즈 |
 | AC-26~AC-28, AC-50 | `scheduler-phase-order-*`, 생성기 실행 계약 시험 | 계약 테스트, 생성기 테스트 |
 | AC-29~AC-31, AC-34, AC-51, AC-53 | `world-image-*`, `world-image-roundtrip-fuzz` | 계약 테스트, 차등 퍼즈 |
