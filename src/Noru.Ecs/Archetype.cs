@@ -33,8 +33,10 @@ internal struct EntityLocation
 
 internal sealed class Chunk
 {
+#if NORU_ECS_TEST_HOOKS
     [ThreadStatic]
     internal static Action? BeforeAllocationForTest;
+#endif
     internal readonly Archetype Archetype;
     /// <summary>Archetype.ColumnOf와 같은 배열. 핸들 조회(Get/Set/Has/TryGet)가 아키타입을 거치지 않고 열 번호를 찾게 둔다(종속 읽기 하나 절약).</summary>
     internal readonly int[] ColumnOf;
@@ -45,7 +47,9 @@ internal sealed class Chunk
 
     internal Chunk(Archetype archetype, int capacity)
     {
+#if NORU_ECS_TEST_HOOKS
         BeforeAllocationForTest?.Invoke();
+#endif
         Archetype = archetype;
         ColumnOf = archetype.ColumnOf;
         Capacity = capacity;
