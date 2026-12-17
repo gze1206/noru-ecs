@@ -56,6 +56,7 @@ public sealed partial class World : IDisposable
     private int count;
     private bool disposed;
     private int ownerThreadId = Environment.CurrentManagedThreadId;
+    private volatile bool parallelActive;
 
     /// <summary>
     /// 초기 슬롯 capacity(1~1,000,000)를 예약한다. 빈 슬롯이 없을 때 Create는 용량을 두 배(최대 maxCapacity)로 늘린다.
@@ -439,6 +440,7 @@ public sealed partial class World : IDisposable
         archetypes.Clear();
         archetypeByKey.Clear();
         queryCaches = Array.Empty<QueryCache?>();
+        parallelRunners.Clear();
         spawnPlans = Array.Empty<SpawnPlan?>();
         structureVersion++;
         resources.Clear();
@@ -458,6 +460,7 @@ public sealed partial class World : IDisposable
 
     internal void EnsureOwnerThread()
     {
+        if (parallelActive) throw new InvalidOperationException("World operations are unavailable during parallel iteration.");
         if (Environment.CurrentManagedThreadId != ownerThreadId)
             throw new InvalidOperationException("World can only be accessed from its owner thread.");
     }

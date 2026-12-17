@@ -251,6 +251,12 @@ internal static void RunMove(this global::Noru.Ecs.World world, float dt)
 - `IsAlive`는 같은 월드, 범위 안 슬롯, 살아 있음, 같은 세대일 때만 true다. `IsAlive`는 `default(Entity)`, 다른 월드 핸들, 파괴된(stale) 핸들을 모두 거부한다.
 - 슬롯 배정 순서는 계약이 아니다. query 결과의 slot 오름차순은 계약이다.
 
+### 구조 고정 병렬 순회
+
+`ParallelEach<T>(job, executor)`는 포함 타입 하나와 일치하는 청크를 작업 단위로 나눈다. 기본 실행기는 순차 실행이며 사용자는 `IParallelExecutor`로 실행기를 넘길 수 있다. 실행기는 각 작업 번호를 정확히 한 번 호출하고 모든 작업이 끝난 뒤 반환해야 한다. 작업 문맥 `ParallelChunk<T>`는 청크의 `Items`와 `EntityAt`, 읽기 조회 및 작업 전용 명령 기록을 제공한다. 포함 타입은 다른 작업이 쓸 수 있으므로 문맥의 `TryGet<T>`는 거부한다.
+
+순회 중에는 소유 스레드를 포함한 모든 스레드에서 월드, 명령 버퍼와 스케줄러의 공개 연산을 호출할 수 없다. 작업별 명령은 모든 작업이 끝난 뒤 작업 번호 순서로 적용한다. 작업이 실패하면 기록한 명령은 버리지만 이미 청크에 직접 쓴 값은 되돌리지 않는다. 명령 적용 중 예외가 나면 이미 적용한 명령은 남는다.
+
 ### 월드 이미지
 
 호출자는 `[WorldImageComponent(typeof(Position), "position")]`처럼 안정 이름과 컴포넌트 형식을 정적 partial 클래스에 선언한다. 생성된 `CreateWorldImageTypes()`는 같은 목록을 저장과 복원에 사용할 타입 목록을 만든다. 세 번째 인자가 `false`인 항목은 값 대신 구성만 저장하며 복원한 값은 기본값이다.
