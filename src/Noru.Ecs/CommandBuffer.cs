@@ -12,7 +12,7 @@ public sealed partial class CommandBuffer : IDisposable
     private readonly Guid id = Guid.NewGuid();
     private readonly World world;
     private readonly List<Command> commands = new();
-    private readonly Dictionary<Type, IValues> values = new();
+    private IValues?[] values = Array.Empty<IValues?>();
     private List<Entity> pending = new();
     private List<Entity> resolved = new();
     private ulong epoch = 1;
@@ -119,7 +119,7 @@ public sealed partial class CommandBuffer : IDisposable
         {
             foreach (var command in commands)
             {
-                if (command.Handler.Apply(this, command)) applied++;
+                if (command.Handler.Apply(this, in command)) applied++;
                 else skipped++;
             }
             return new FlushReport(applied, skipped);
@@ -169,7 +169,7 @@ public sealed partial class CommandBuffer : IDisposable
         internal int PendingIndex = pendingIndex;
         internal int I0, I1, I2, I3, I4, I5, I6, I7;
     }
-    private interface IHandler { bool Apply(CommandBuffer owner, Command command); }
+    private interface IHandler { bool Apply(CommandBuffer owner, in Command command); }
     private interface IValues { void Clear(); }
     private sealed class Values<T> : IValues where T : struct
     {
@@ -182,28 +182,29 @@ public sealed partial class CommandBuffer : IDisposable
             return count++;
         }
         internal T Get(int index) => items[index];
-        public void Clear() { Array.Clear(items, 0, count); count = 0; }
+        public void Clear() { if (System.Runtime.CompilerServices.RuntimeHelpers.IsReferenceOrContainsReferences<T>()) Array.Clear(items, 0, count); count = 0; }
     }
     private Values<T> ValuesOf<T>() where T : struct
     {
-        if (!values.TryGetValue(typeof(T), out var result)) values.Add(typeof(T), result = new Values<T>());
-        return (Values<T>)result;
+        int id = ComponentId<T>.Value;
+        if (id >= values.Length) Array.Resize(ref values, Math.Max(id + 1, Math.Max(4, values.Length * 2)));
+        return (Values<T>)(values[id] ??= new Values<T>());
     }
     private int Store<T>(in T value) where T : struct => ValuesOf<T>().Add(value);
     private T Value<T>(int index) where T : struct => ValuesOf<T>().Get(index);
-    private void ClearValues() { foreach (var store in values.Values) store.Clear(); }
-    private Entity Target(Command command) => command.PendingIndex < 0 ? command.Entity : pending[command.PendingIndex];
+    private void ClearValues() { foreach (var store in values) store?.Clear(); }
+    private Entity Target(in Command command) => command.PendingIndex < 0 ? command.Entity : pending[command.PendingIndex];
     private sealed class CreateHandler : IHandler
     {
         internal static readonly CreateHandler Instance = new();
-        public bool Apply(CommandBuffer owner, Command command) { owner.pending[command.PendingIndex] = owner.world.Create(); return true; }
+        public bool Apply(CommandBuffer owner, in Command command) { owner.pending[command.PendingIndex] = owner.world.Create(); return true; }
     }
     private sealed class SetHandler<T> : IHandler where T : struct
     {
         internal static readonly SetHandler<T> Instance = new();
-        public bool Apply(CommandBuffer owner, Command command)
+        public bool Apply(CommandBuffer owner, in Command command)
         {
-            var entity = owner.Target(command);
+            var entity = owner.Target(in command);
             if (!owner.world.IsAlive(entity)) return false;
             owner.world.Set(entity, owner.Value<T>(command.I0));
             return true;
@@ -212,11 +213,11 @@ public sealed partial class CommandBuffer : IDisposable
     private sealed class RemoveHandler<T> : IHandler where T : struct
     {
         internal static readonly RemoveHandler<T> Instance = new();
-        public bool Apply(CommandBuffer owner, Command command) => owner.world.Remove<T>(owner.Target(command));
+        public bool Apply(CommandBuffer owner, in Command command) => owner.world.Remove<T>(owner.Target(in command));
     }
     private sealed class DestroyHandler : IHandler
     {
         internal static readonly DestroyHandler Instance = new();
-        public bool Apply(CommandBuffer owner, Command command) => owner.world.Destroy(owner.Target(command));
+        public bool Apply(CommandBuffer owner, in Command command) => owner.world.Destroy(owner.Target(in command));
     }
 }

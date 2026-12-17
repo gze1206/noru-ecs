@@ -285,7 +285,7 @@ public sealed partial class CommandBuffer
     private sealed class SpawnHandler<T1> : IHandler where T1 : struct
     {
         internal static readonly SpawnHandler<T1> Instance = new();
-        public bool Apply(CommandBuffer owner, Command command)
+        public bool Apply(CommandBuffer owner, in Command command)
         {
             owner.pending[command.PendingIndex] = owner.world.Spawn(owner.Value<T1>(command.I0));
             return true;
@@ -295,7 +295,7 @@ public sealed partial class CommandBuffer
     private sealed class SpawnHandler<T1, T2> : IHandler where T1 : struct where T2 : struct
     {
         internal static readonly SpawnHandler<T1, T2> Instance = new();
-        public bool Apply(CommandBuffer owner, Command command)
+        public bool Apply(CommandBuffer owner, in Command command)
         {
             owner.pending[command.PendingIndex] = owner.world.Spawn(owner.Value<T1>(command.I0), owner.Value<T2>(command.I1));
             return true;
@@ -305,7 +305,7 @@ public sealed partial class CommandBuffer
     private sealed class SpawnHandler<T1, T2, T3> : IHandler where T1 : struct where T2 : struct where T3 : struct
     {
         internal static readonly SpawnHandler<T1, T2, T3> Instance = new();
-        public bool Apply(CommandBuffer owner, Command command)
+        public bool Apply(CommandBuffer owner, in Command command)
         {
             owner.pending[command.PendingIndex] = owner.world.Spawn(owner.Value<T1>(command.I0), owner.Value<T2>(command.I1), owner.Value<T3>(command.I2));
             return true;
@@ -315,7 +315,7 @@ public sealed partial class CommandBuffer
     private sealed class SpawnHandler<T1, T2, T3, T4> : IHandler where T1 : struct where T2 : struct where T3 : struct where T4 : struct
     {
         internal static readonly SpawnHandler<T1, T2, T3, T4> Instance = new();
-        public bool Apply(CommandBuffer owner, Command command)
+        public bool Apply(CommandBuffer owner, in Command command)
         {
             owner.pending[command.PendingIndex] = owner.world.Spawn(owner.Value<T1>(command.I0), owner.Value<T2>(command.I1), owner.Value<T3>(command.I2), owner.Value<T4>(command.I3));
             return true;
@@ -325,7 +325,7 @@ public sealed partial class CommandBuffer
     private sealed class SpawnHandler<T1, T2, T3, T4, T5> : IHandler where T1 : struct where T2 : struct where T3 : struct where T4 : struct where T5 : struct
     {
         internal static readonly SpawnHandler<T1, T2, T3, T4, T5> Instance = new();
-        public bool Apply(CommandBuffer owner, Command command)
+        public bool Apply(CommandBuffer owner, in Command command)
         {
             owner.pending[command.PendingIndex] = owner.world.Spawn(owner.Value<T1>(command.I0), owner.Value<T2>(command.I1), owner.Value<T3>(command.I2), owner.Value<T4>(command.I3), owner.Value<T5>(command.I4));
             return true;
@@ -335,7 +335,7 @@ public sealed partial class CommandBuffer
     private sealed class SpawnHandler<T1, T2, T3, T4, T5, T6> : IHandler where T1 : struct where T2 : struct where T3 : struct where T4 : struct where T5 : struct where T6 : struct
     {
         internal static readonly SpawnHandler<T1, T2, T3, T4, T5, T6> Instance = new();
-        public bool Apply(CommandBuffer owner, Command command)
+        public bool Apply(CommandBuffer owner, in Command command)
         {
             owner.pending[command.PendingIndex] = owner.world.Spawn(owner.Value<T1>(command.I0), owner.Value<T2>(command.I1), owner.Value<T3>(command.I2), owner.Value<T4>(command.I3), owner.Value<T5>(command.I4), owner.Value<T6>(command.I5));
             return true;
@@ -345,7 +345,7 @@ public sealed partial class CommandBuffer
     private sealed class SpawnHandler<T1, T2, T3, T4, T5, T6, T7> : IHandler where T1 : struct where T2 : struct where T3 : struct where T4 : struct where T5 : struct where T6 : struct where T7 : struct
     {
         internal static readonly SpawnHandler<T1, T2, T3, T4, T5, T6, T7> Instance = new();
-        public bool Apply(CommandBuffer owner, Command command)
+        public bool Apply(CommandBuffer owner, in Command command)
         {
             owner.pending[command.PendingIndex] = owner.world.Spawn(owner.Value<T1>(command.I0), owner.Value<T2>(command.I1), owner.Value<T3>(command.I2), owner.Value<T4>(command.I3), owner.Value<T5>(command.I4), owner.Value<T6>(command.I5), owner.Value<T7>(command.I6));
             return true;
@@ -355,7 +355,7 @@ public sealed partial class CommandBuffer
     private sealed class SpawnHandler<T1, T2, T3, T4, T5, T6, T7, T8> : IHandler where T1 : struct where T2 : struct where T3 : struct where T4 : struct where T5 : struct where T6 : struct where T7 : struct where T8 : struct
     {
         internal static readonly SpawnHandler<T1, T2, T3, T4, T5, T6, T7, T8> Instance = new();
-        public bool Apply(CommandBuffer owner, Command command)
+        public bool Apply(CommandBuffer owner, in Command command)
         {
             owner.pending[command.PendingIndex] = owner.world.Spawn(owner.Value<T1>(command.I0), owner.Value<T2>(command.I1), owner.Value<T3>(command.I2), owner.Value<T4>(command.I3), owner.Value<T5>(command.I4), owner.Value<T6>(command.I5), owner.Value<T7>(command.I6), owner.Value<T8>(command.I7));
             return true;

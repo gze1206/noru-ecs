@@ -347,7 +347,7 @@ for n in range(1, M + 1):
     a(f"""    private sealed class SpawnHandler<{T}> : IHandler {C}
     {{
         internal static readonly SpawnHandler<{T}> Instance = new();
-        public bool Apply(CommandBuffer owner, Command command)
+        public bool Apply(CommandBuffer owner, in Command command)
         {{
             owner.pending[command.PendingIndex] = owner.world.Spawn({args});
             return true;
