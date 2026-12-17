@@ -16,6 +16,44 @@ var tests = new (string, Action)[] {
             Check(world.Count == world.Capacity);
         }
     }),
+    // GH-21 AC-15, GH-21 AC-16
+    ("allocation-budget-command-buffer-all-zero", () =>
+    {
+        using var world = new World(8, maxCapacity:8);
+        using var buffer = world.CreateCommandBuffer();
+        var entity = world.Create();
+        void Cycle()
+        {
+            var a = buffer.Create();
+            var b = buffer.Spawn(1, 2f);
+            buffer.Set(entity, 3);
+            buffer.Set(a, 4);
+            buffer.Remove<int>(entity);
+            buffer.Remove<int>(a);
+            buffer.Destroy(a);
+            buffer.Destroy(b);
+            buffer.Flush();
+        }
+        for (int i = 0; i < 100; i++) Cycle();
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 1000; i++) Cycle();
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        if (allocated != 0) throw new Exception($"Expected 0 bytes, got {allocated} bytes");
+    }),
+    // GH-21 AC-17
+    ("allocation-budget-scheduler-commands-zero", () =>
+    {
+        using var world = new World(1);
+        using var scheduler = new Scheduler(world);
+        var entity = world.Create();
+        world.Set(entity, 0);
+        scheduler.Add(context => { for (int i = 0; i < 100; i++) context.Commands.Set(entity, i); });
+        for (int i = 0; i < 100; i++) scheduler.Update(0);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 1000; i++) scheduler.Update(0);
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        if (allocated != 0) throw new Exception($"Expected 0 bytes, got {allocated} bytes");
+    }),
     // GH-21 AC-15
     ("allocation-budget-command-buffer-set-zero", () =>
     {
