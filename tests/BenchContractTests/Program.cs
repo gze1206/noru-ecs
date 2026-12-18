@@ -111,5 +111,8 @@ using (var commands = bufferedWorld.CreateCommandBuffer())
 }
 Console.WriteLine("PASS public-api-command-set-per-entity");
 
+// GH-33: InProcessEmit이 실제 비교를 실행할 수 있어야 한다.
+if (typeof(SpawnBaselineComparison).IsSealed)
+    throw new Exception("Spawn benchmark comparison type must not be sealed");
 SpawnBaselineComparison.Verify();
 Console.WriteLine("PASS spawn-baseline-per-entity");
