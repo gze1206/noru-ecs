@@ -10,9 +10,11 @@
 | #24 | AC-8 | 충족 | `slot-restored-after-oom-create` 통과 |
 | #24 | AC-9 | 충족 | `readme-package-targets-match-project` 통과 |
 | #24 | AC-10 | 충족 | `readme-unity-distribution` 통과 |
-| #25 | AC-11 | 충족 | `owner-thread-rejects-foreign-readers` 통과. 시험이 공개 연산의 대표 집합을 확인한다. |
-| #25 | AC-12 | 충족 | `owner-thread-rejects-foreign-readers`가 Count와 구조 버전을 확인한다. |
+| #25 | AC-11 | 부분 충족, 이월 | `owner-thread-rejects-foreign-readers`가 대표 연산을 확인한다. 전체 공개 연산은 확인하지 않았다. |
+| #25 | AC-12 | 부분 충족, 이월 | `owner-thread-rejects-foreign-readers`가 시험한 대표 연산의 Count와 구조 버전을 확인한다. 나머지 공개 연산은 확인하지 않았다. |
 | #25 | AC-13 | 미측정, 이월 | 검사 비용의 정식 측정 기록이 없다. |
 | #25 | AC-14 | 미측정, 이월 | 검사 비용의 정식 측정 기록이 없다. |
+
+공개 연산 중 시험에 빠진 예는 `World.Capacity`, `World.TransferOwnership`, `World.QueryEntities`, `World.CopyEntities`, `World.ReadEvents`, `World.CreateCommandBuffer`, 여러 `Query`·`CopyQuery`·`Each` 오버로드, `CommandBuffer.Resolve`, `CommandBuffer.Remove(Entity)`, `CommandBuffer.Destroy(Entity)`, `Scheduler.Add(ISystem)`이다. Spawn 오버로드와 다른 부분 클래스의 공개 연산도 전체 목록과 대조해야 한다. 이 목록은 완전한 목록이 아니다. #25의 후속 작업은 누락된 공개 연산의 거부와 상태 보존을 확인한다.
 
 후속 측정은 [계획 초안](../perf/GH-25-owner-thread-measurement-draft.md)을 확정하고 사전 등록한 뒤 진행한다. 초안은 사전 등록이 아니다.
