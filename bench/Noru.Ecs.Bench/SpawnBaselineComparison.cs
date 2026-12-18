@@ -6,7 +6,7 @@ using Baseline = baseline::Noru.Ecs;
 namespace Noru.Ecs.Bench;
 
 /// <summary>동일 입력의 기준 커밋과 현재 코드에서 생성과 파괴를 비교한다.</summary>
-public sealed class SpawnBaselineComparison
+public class SpawnBaselineComparison
 {
     private Baseline.World baselineWorld = null!;
     private World currentWorld = null!;
