@@ -3,7 +3,7 @@ number: 0002
 title: '스레드 모델: 소유 스레드 검사와 구조 고정 병렬 순회'
 status: accepted # proposed | accepted | rejected | superseded by NNNN
 date: 2026-12-15
-related: ['#21', 'GH-21']
+related: ['#21', 'GH-21', '#25', 'GH-25']
 ---
 
 # 0002. 스레드 모델: 소유 스레드 검사와 구조 고정 병렬 순회

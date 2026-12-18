@@ -3,7 +3,7 @@ number: 0001
 title: 성능 측정 계약
 status: accepted # proposed | accepted | rejected | superseded by NNNN
 date: 2026-12-15
-related: ['#21', 'GH-21', '#23', 'GH-23']
+related: ['#21', 'GH-21', '#23', 'GH-23', '#25', 'GH-25']
 ---
 
 # 0001. 성능 측정 계약
