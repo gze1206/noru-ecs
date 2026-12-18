@@ -15,6 +15,6 @@
 | #25 | AC-13 | 미측정, 이월 | 검사 비용의 정식 측정 기록이 없다. |
 | #25 | AC-14 | 미측정, 이월 | 검사 비용의 정식 측정 기록이 없다. |
 
-공개 연산 중 시험에 빠진 예는 `World.Capacity`, `World.TransferOwnership`, `World.QueryEntities`, `World.CopyEntities`, `World.ReadEvents`, `World.CreateCommandBuffer`, 여러 `Query`·`CopyQuery`·`Each` 오버로드, `CommandBuffer.Resolve`, `CommandBuffer.Remove(Entity)`, `CommandBuffer.Destroy(Entity)`, `Scheduler.Add(ISystem)`이다. Spawn 오버로드와 다른 부분 클래스의 공개 연산도 전체 목록과 대조해야 한다. 이 목록은 완전한 목록이 아니다. #25의 후속 작업은 누락된 공개 연산의 거부와 상태 보존을 확인한다.
+기준 커밋에서 시험에 빠진 예는 `World.Capacity`, `World.TransferOwnership`, `World.QueryEntities`, `World.CopyEntities`, `World.ReadEvents`, `World.CreateCommandBuffer`, 여러 `Query`·`CopyQuery`·`Each` 오버로드, `CommandBuffer.Resolve`, `CommandBuffer.Remove(Entity)`, `CommandBuffer.Destroy(Entity)`, `Scheduler.Add(ISystem)`이다. 이후 `owner-thread-rejects-foreign-readers`가 열거한 연산, Spawn 오버로드, 월드 이미지 연산과 소유 스레드에서 만든 쿼리의 열거 시작을 추가했다. 각 연산을 단독 호출할 때 전후 상태를 비교한다. 별도로 스레드 8개의 반복 호출을 확인한다. 표의 상태는 기준 커밋의 감사 결과를 보존한다.
 
 후속 측정은 [계획 초안](../perf/GH-25-owner-thread-measurement-draft.md)을 확정하고 사전 등록한 뒤 진행한다. 초안은 사전 등록이 아니다.

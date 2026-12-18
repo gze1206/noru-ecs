@@ -156,7 +156,17 @@ var tests = new (string, Action)[] {
         using var scheduler = new Scheduler(world);
         var entity = world.Create();
         world.Set(entity, 1);
+        world.SetResource("preserved");
+        world.SetResource(19);
+        world.SendEvent(17);
+        world.AdvanceEvents();
+        world.SendEvent(23);
         var pending = buffer.Create();
+        buffer.Set(pending, 91);
+        var each1 = world.Each<int>();
+        var each2 = world.Each<int, float>();
+        var each3 = world.Each<int, float, long>();
+        var each4 = world.Each<int, float, long, double>();
         var system = new Recorder("owner-check", null, _ => { });
         var imageTypes = new WorldImageTypes(WorldImageType.Create<int>("int"));
         var image = new byte[world.WorldImageSize(imageTypes)];
@@ -184,7 +194,10 @@ var tests = new (string, Action)[] {
             () => world.CopyQueryWithout<int, float, long>(destination), () => world.CopyEntities(destination),
             () => world.Each<int, float>(), () => world.Each<int, float, long>(), () => world.Each<int, float, long, double>(),
             () => world.EachWithout<int, float>(), () => world.EachWithout<int, float, long>(),
-            () => world.Each<int>().GetEnumerator(), () => world.SendEvent(1), () => world.AdvanceEvents(),
+            () => world.Each<int>(),
+            () => each1.GetEnumerator(), () => each1.Chunks(), () => each2.GetEnumerator(), () => each2.Chunks(),
+            () => each3.GetEnumerator(), () => each3.Chunks(), () => each4.GetEnumerator(), () => each4.Chunks(),
+            () => world.SendEvent(1), () => world.AdvanceEvents(),
             () => _ = world.ReadEvents<int>().Length,
             () => world.SetResource(1), () => _ = world.TryGetResource<int>(out _), () => world.RemoveResource<int>(),
             () => world.WorldImageSize(imageTypes), () => world.SaveWorldImage(imageTypes, image),
@@ -202,8 +215,46 @@ var tests = new (string, Action)[] {
             () => _ = scheduler.Count, () => scheduler.Update(0), () => scheduler.Add(_ => { }), () => scheduler.Add(system),
             () => new Scheduler(world), () => scheduler.Dispose()
         };
+        var commandsField = typeof(CommandBuffer).GetField("commands", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        var valueMethod = typeof(CommandBuffer).GetMethod("Value", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.MakeGenericMethod(typeof(int));
+        object[] Commands() => ((System.Collections.IEnumerable)commandsField.GetValue(buffer)!).Cast<object>().ToArray();
+        byte[] Snapshot()
+        {
+            var bytes = new byte[world.WorldImageSize(imageTypes)];
+            world.SaveWorldImage(imageTypes, bytes);
+            return bytes;
+        }
+        // 각 호출을 별도로 관찰해 서로 상쇄되는 상태 변경을 놓치지 않는다.
+        foreach (var operation in operations)
+        {
+            var beforeImage = Snapshot();
+            var beforeCommands = Commands();
+            var beforeDestination = (Entity[])destination.Clone();
+            var beforeInput = (byte[])image.Clone();
+            int beforeCount = world.Count, beforeStructure = (int)version.GetValue(world)!;
+            int beforeBuffer = buffer.Count, beforeSystems = scheduler.Count;
+            var beforeToken = buffer.Resolve(pending);
+            var beforeValue = valueMethod.Invoke(buffer, new object[] { 0 });
+            var beforeEvents = world.ReadEvents<int>().ToArray();
+            Check(world.TryGetResource<string>(out var beforeResource));
+            Check(world.TryGetResource<int>(out var beforeIntResource));
+            Exception? error = null;
+            var observer = new Thread(() => { try { operation(); } catch (Exception ex) { error = ex; } });
+            observer.Start(); observer.Join();
+            Check(error is InvalidOperationException);
+            Check(world.Count == beforeCount && (int)version.GetValue(world)! == beforeStructure);
+            Check(buffer.Count == beforeBuffer && scheduler.Count == beforeSystems && buffer.Resolve(pending) == beforeToken);
+            Check(Equals(valueMethod.Invoke(buffer, new object[] { 0 }), beforeValue));
+            Check(Commands().SequenceEqual(beforeCommands) && Snapshot().SequenceEqual(beforeImage));
+            Check(destination.SequenceEqual(beforeDestination) && image.SequenceEqual(beforeInput));
+            Check(world.ReadEvents<int>().SequenceEqual(beforeEvents));
+            Check(world.TryGetResource<string>(out var afterResource) && afterResource == beforeResource);
+            Check(world.TryGetResource<int>(out var afterIntResource) && afterIntResource == beforeIntResource);
+        }
+        using var start = new Barrier(8);
         var threads = Enumerable.Range(0, 8).Select(_ => new Thread(() =>
         {
+            start.SignalAndWait();
             for (int i = 0; i < 1000; i++)
                 foreach (var operation in operations)
                     try { operation(); } catch (InvalidOperationException) { Interlocked.Increment(ref rejected); }
@@ -214,6 +265,7 @@ var tests = new (string, Action)[] {
         Check(world.Count == count && (int)version.GetValue(world)! == beforeVersion);
         Check(buffer.Count == commandCount && scheduler.Count == systemCount && world.Get<int>(entity) == 1);
         Check(destination.All(e => e == default));
+        Check(buffer.Flush().Applied == 2 && world.Get<int>(buffer.Resolve(pending)!.Value) == 91);
     }),
     // GH-21 AC-9
     ("readme-package-targets-match-project",() =>
