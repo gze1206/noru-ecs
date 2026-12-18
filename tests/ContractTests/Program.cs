@@ -148,7 +148,7 @@ var tests = new (string, Action)[] {
         start.Set(); thread.Join();
         Check(failure == null && world.Count == 0);
     }),
-    // GH-21 AC-11, GH-21 AC-12
+    // GH-21 AC-11, GH-21 AC-12, GH-25 AC-1, GH-25 AC-2
     ("owner-thread-rejects-foreign-readers", () =>
     {
         using var world = new World(4);
@@ -157,22 +157,50 @@ var tests = new (string, Action)[] {
         var entity = world.Create();
         world.Set(entity, 1);
         var pending = buffer.Create();
+        var system = new Recorder("owner-check", null, _ => { });
+        var imageTypes = new WorldImageTypes(WorldImageType.Create<int>("int"));
+        var image = new byte[world.WorldImageSize(imageTypes)];
+        world.SaveWorldImage(imageTypes, image);
+        var destination = new Entity[4];
+        int ownerThread = Environment.CurrentManagedThreadId;
         int count = world.Count;
+        int commandCount = buffer.Count, systemCount = scheduler.Count;
         var version = typeof(World).GetField("structureVersion", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
         int beforeVersion = (int)version.GetValue(world)!;
         int rejected = 0;
         Action[] operations = {
-            () => _ = world.Count, () => _ = world.IsDisposed, () => _ = world.IsAlive(default),
+            () => _ = world.Count, () => _ = world.Capacity, () => _ = world.IsDisposed, () => _ = world.IsAlive(default),
+            () => world.TransferOwnership(ownerThread), () => world.CreateCommandBuffer(),
             () => world.Create(), () => world.Spawn(1), () => world.Destroy(entity), () => world.Set(entity, 2),
+            () => world.Spawn(1, 2), () => world.Spawn(1, 2, 3), () => world.Spawn(1, 2, 3, 4),
+            () => world.Spawn(1, 2, 3, 4, 5), () => world.Spawn(1, 2, 3, 4, 5, 6),
+            () => world.Spawn(1, 2, 3, 4, 5, 6, 7), () => world.Spawn(1, 2, 3, 4, 5, 6, 7, 8),
             () => _ = world.Get<int>(entity), () => _ = world.TryGet<int>(entity, out _), () => _ = world.Has<int>(entity),
             () => world.Remove<int>(entity), () => world.Query<int>(), () => world.CopyQuery<int>(new Entity[4]),
+            () => world.Query<int, float>(), () => world.Query<int, float, long>(), () => world.Query<int, float, long, double>(),
+            () => world.QueryWithout<int, float>(), () => world.QueryWithout<int, float, long>(), () => world.QueryEntities(),
+            () => world.CopyQuery<int, float>(destination), () => world.CopyQuery<int, float, long>(destination),
+            () => world.CopyQuery<int, float, long, double>(destination), () => world.CopyQueryWithout<int, float>(destination),
+            () => world.CopyQueryWithout<int, float, long>(destination), () => world.CopyEntities(destination),
+            () => world.Each<int, float>(), () => world.Each<int, float, long>(), () => world.Each<int, float, long, double>(),
+            () => world.EachWithout<int, float>(), () => world.EachWithout<int, float, long>(),
             () => world.Each<int>().GetEnumerator(), () => world.SendEvent(1), () => world.AdvanceEvents(),
+            () => _ = world.ReadEvents<int>().Length,
             () => world.SetResource(1), () => _ = world.TryGetResource<int>(out _), () => world.RemoveResource<int>(),
+            () => world.WorldImageSize(imageTypes), () => world.SaveWorldImage(imageTypes, image),
+            () => world.SaveWorldImage(imageTypes, image.AsSpan()), () => world.RestoreWorldImage(imageTypes, image),
+            () => world.RestoreWorldImage(imageTypes, image.AsSpan()), () => world.ConvertWorldImageEntity(entity),
+            () => world.ParallelEach<int>(_ => { }),
             () => world.Dispose(),
             () => _ = buffer.Count, () => buffer.Create(), () => buffer.Clear(), () => buffer.Dispose(),
+            () => buffer.Resolve(pending), () => buffer.Remove<int>(entity), () => buffer.Destroy(entity),
+            () => buffer.Spawn(1), () => buffer.Spawn(1, 2), () => buffer.Spawn(1, 2, 3), () => buffer.Spawn(1, 2, 3, 4),
+            () => buffer.Spawn(1, 2, 3, 4, 5), () => buffer.Spawn(1, 2, 3, 4, 5, 6),
+            () => buffer.Spawn(1, 2, 3, 4, 5, 6, 7), () => buffer.Spawn(1, 2, 3, 4, 5, 6, 7, 8),
             () => buffer.Set(entity, 1), () => buffer.Set(pending, 1), () => buffer.Remove<int>(pending),
             () => buffer.Destroy(pending), () => buffer.Flush(),
-            () => _ = scheduler.Count, () => scheduler.Update(0), () => scheduler.Add(_ => { }), () => scheduler.Dispose()
+            () => _ = scheduler.Count, () => scheduler.Update(0), () => scheduler.Add(_ => { }), () => scheduler.Add(system),
+            () => new Scheduler(world), () => scheduler.Dispose()
         };
         var threads = Enumerable.Range(0, 8).Select(_ => new Thread(() =>
         {
@@ -184,6 +212,8 @@ var tests = new (string, Action)[] {
         foreach (var thread in threads) thread.Join();
         Check(rejected == 8 * 1000 * operations.Length);
         Check(world.Count == count && (int)version.GetValue(world)! == beforeVersion);
+        Check(buffer.Count == commandCount && scheduler.Count == systemCount && world.Get<int>(entity) == 1);
+        Check(destination.All(e => e == default));
     }),
     // GH-21 AC-9
     ("readme-package-targets-match-project",() =>
