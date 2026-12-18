@@ -159,6 +159,7 @@
       "noise_definition": "abs(B_median-A_median)/A_median"
     }
   ],
+  "unmeasured_context": "2026-12-15 당시 상태다. 후속 측정은 gh33_2026_12_18을 참고한다.",
   "unmeasured": [
     {
       "name": "기준선 커밋 대비 Spawn",
@@ -480,6 +481,7 @@
   },
   "wasm_aot_status": {
     "status": "unmeasured",
+    "context": "2026-12-15 당시 상태다. 후속 측정은 gh33_2026_12_18.wasm을 참고한다.",
     "reason": "A1 뒤 여유 메모리가 8GiB 미만으로 내려가 중단했다. 다섯 쌍 미완료.",
     "partial_raw_samples": "artifacts/bench/wasm/gh23-array-A-1/gh23-aot.json",
     "partial_raw_sha256": "95c0efa87ed0d91917fcbfa97725c02d8a1e98d411d02cebe003de50f75757c8",
