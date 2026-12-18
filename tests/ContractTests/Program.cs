@@ -217,6 +217,14 @@ var tests = new (string, Action)[] {
         };
         var commandsField = typeof(CommandBuffer).GetField("commands", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
         var valueMethod = typeof(CommandBuffer).GetMethod("Value", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.MakeGenericMethod(typeof(int));
+        var eventsField = typeof(World).GetField("events", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        int[] PendingEvents()
+        {
+            var queues = (System.Collections.IDictionary)eventsField.GetValue(world)!;
+            var queue = queues[typeof(int)]!;
+            var write = queue.GetType().GetField("Write", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+            return ((EventBuffer<int>)write.GetValue(queue)!).AsSpan().ToArray();
+        }
         object[] Commands() => ((System.Collections.IEnumerable)commandsField.GetValue(buffer)!).Cast<object>().ToArray();
         byte[] Snapshot()
         {
@@ -236,6 +244,7 @@ var tests = new (string, Action)[] {
             var beforeToken = buffer.Resolve(pending);
             var beforeValue = valueMethod.Invoke(buffer, new object[] { 0 });
             var beforeEvents = world.ReadEvents<int>().ToArray();
+            var beforePendingEvents = PendingEvents();
             Check(world.TryGetResource<string>(out var beforeResource));
             Check(world.TryGetResource<int>(out var beforeIntResource));
             Exception? error = null;
@@ -248,6 +257,7 @@ var tests = new (string, Action)[] {
             Check(Commands().SequenceEqual(beforeCommands) && Snapshot().SequenceEqual(beforeImage));
             Check(destination.SequenceEqual(beforeDestination) && image.SequenceEqual(beforeInput));
             Check(world.ReadEvents<int>().SequenceEqual(beforeEvents));
+            Check(PendingEvents().SequenceEqual(beforePendingEvents));
             Check(world.TryGetResource<string>(out var afterResource) && afterResource == beforeResource);
             Check(world.TryGetResource<int>(out var afterIntResource) && afterIntResource == beforeIntResource);
         }
