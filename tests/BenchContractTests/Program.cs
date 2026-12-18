@@ -111,6 +111,48 @@ using (var commands = bufferedWorld.CreateCommandBuffer())
 }
 Console.WriteLine("PASS public-api-command-set-per-entity");
 
+// GH-33: 실제 측정 객체의 각 엔티티 값을 비교한다.
+var arrayScenario = new MoveArray();
+var chunkScenario = new MoveEach(MoveForm.Chunks);
+arrayScenario.Setup(entityCount); chunkScenario.Setup(entityCount);
+try
+{
+    var positionsField = typeof(MoveArray).GetField("positions", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+    var worldField = typeof(NoruScenario).GetField("World", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+    var actualWorld = (World)worldField.GetValue(chunkScenario)!;
+    var handles = new Entity[entityCount];
+    if (actualWorld.CopyQuery<Position, Velocity, Faction>(handles) != entityCount) throw new Exception("chunk entity count differs");
+    for (int round = 0; round < 4; round++)
+    {
+        arrayScenario.Run(); chunkScenario.Run();
+        var actualPositions = (Position[])positionsField.GetValue(arrayScenario)!;
+        for (int i = 0; i < entityCount; i++)
+        {
+            var p = actualWorld.Get<Position>(handles[i]);
+            if (p.X != actualPositions[i].X || p.Y != actualPositions[i].Y) throw new Exception($"benchmark position differs at {i}");
+        }
+    }
+}
+finally { arrayScenario.Cleanup(); chunkScenario.Cleanup(); }
+Console.WriteLine("PASS benchmark-array-chunks-per-entity");
+
+var commandScenario = new CommandSetComparison();
+commandScenario.Setup();
+try
+{
+    var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+    var commandWorld = (World)typeof(CommandSetComparison).GetField("world", flags)!.GetValue(commandScenario)!;
+    var commandEntities = (Entity[])typeof(CommandSetComparison).GetField("entities", flags)!.GetValue(commandScenario)!;
+    commandScenario.Reset(); commandScenario.Direct();
+    var directValues = commandEntities.Select(e => commandWorld.Get<int>(e)).ToArray();
+    commandScenario.Reset(); commandScenario.Buffered();
+    for (int i = 0; i < commandEntities.Length; i++)
+        if (directValues[i] != 1 || commandWorld.Get<int>(commandEntities[i]) != directValues[i])
+            throw new Exception($"benchmark command Set differs at {i}");
+}
+finally { commandScenario.Cleanup(); }
+Console.WriteLine("PASS benchmark-command-set-per-entity");
+
 // GH-33: InProcessEmit이 실제 비교를 실행할 수 있어야 한다.
 if (typeof(SpawnBaselineComparison).IsSealed)
     throw new Exception("Spawn benchmark comparison type must not be sealed");

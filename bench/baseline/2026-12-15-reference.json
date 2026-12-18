@@ -493,5 +493,312 @@
       "sdk": "11.0.100\r\n"
     }
   },
-  "formal_baseline_eligibility": "확실하지 않음: 기존 측정과 동일 기기임을 확인하지 못했다"
+  "formal_baseline_eligibility": "확실하지 않음: 기존 측정과 동일 기기임을 확인하지 못했다",
+  "gh33_2026_12_18": {
+    "status": "partial",
+    "benchmark_commit": "8573318",
+    "spawn_benchmark_commit": "a65dfcf63a7099c11c28d48785cd055669db8eca",
+    "plan_sha256": "a4986e93bf4514cfd606ff53c0f9bd5e776bb8c308f08ee44cab3567780d19ef",
+    "same_as_previous_machine": "확실하지 않음",
+    "jit": {
+      "rounds": {
+        "A1": {
+          "each/chunks": 1.2628726128115384,
+          "gen/hand": 0.9779304696032033
+        },
+        "A2": {
+          "each/chunks": 1.2272806784464811,
+          "gen/hand": 0.9482224922865531
+        },
+        "A3": {
+          "each/chunks": 1.229373890415623,
+          "gen/hand": 0.9337419470293485
+        },
+        "A4": {
+          "each/chunks": 1.1449475037497323,
+          "gen/hand": 0.9775709564541212
+        },
+        "A5": {
+          "each/chunks": 1.1691565572682094,
+          "gen/hand": 0.891518864882296
+        },
+        "B1": {
+          "each/chunks": 1.2505598177894988,
+          "gen/hand": 0.9632442691601153
+        },
+        "B2": {
+          "each/chunks": 1.2805486580570045,
+          "gen/hand": 0.9778028099577437
+        },
+        "B3": {
+          "each/chunks": 1.2394668863225018,
+          "gen/hand": 0.9633052199953376
+        },
+        "B4": {
+          "each/chunks": 1.2559919057774331,
+          "gen/hand": 0.9635956676551439
+        },
+        "B5": {
+          "each/chunks": 1.199355283659261,
+          "gen/hand": 0.9859152625757932
+        }
+      },
+      "sha256": {
+        "artifacts/bench/gh-33/jit/A-1.json": "bf05fcb1a46e0b53935e4a6e1413a122a73221afb07a50e0da16981c43e73215",
+        "artifacts/bench/gh-33/jit/A-2.json": "2eb9abe3e1052e21ffb68c41f5e69ba2158166e1233fd1aec5a4da0b71a7ec29",
+        "artifacts/bench/gh-33/jit/A-3.json": "ad98b9ef4c86af6d267b55ccf540108e36919f122ba843af9ec3ee53b3fff121",
+        "artifacts/bench/gh-33/jit/A-4.json": "b53059a6f286b1f8f4846c42a2ae10ec75c7ff6e8a33d085652f2cff09aa3fb5",
+        "artifacts/bench/gh-33/jit/A-5.json": "f7bf71eee72581204ab9e560bfa2e191c72c7bdb4ffed7bbbe152d4e6bff2262",
+        "artifacts/bench/gh-33/jit/B-1.json": "255a9b8e4da83393b11b4472fd8f37c44b82fe62285fa0e6607fac24cb52bdbf",
+        "artifacts/bench/gh-33/jit/B-2.json": "9d3835de389a4bb973d329e1d21b3eb998d6031adfd14e74e7ff0e403654ed04",
+        "artifacts/bench/gh-33/jit/B-3.json": "4439fb4330b42bc9457b67a5f47d16f9352fc99a6f783739a335d7aa03e4425d",
+        "artifacts/bench/gh-33/jit/B-4.json": "cd0c121cb6116eeaf01f188f0c4441683094e0035e7f35dc4ff511164819b1a2",
+        "artifacts/bench/gh-33/jit/B-5.json": "922ab5f4872a98929a7c451921ac403f2cefa222ca84096e3c1bbfd5f9cfe75e"
+      },
+      "summary": {
+        "each/chunks": {
+          "median": 1.2344203883690623,
+          "noise": 0.01896806472378011
+        },
+        "gen/hand": {
+          "median": 0.9634504438252407,
+          "noise": 0.016212624667360308
+        }
+      }
+    },
+    "wasm": {
+      "rounds": {
+        "A2": {
+          "chunks/array": 0.553368812129732,
+          "gen/hand": 1.0320512820512822
+        },
+        "A3": {
+          "chunks/array": 0.5394505670020763,
+          "gen/hand": 0.9986149870801033
+        },
+        "A4": {
+          "chunks/array": 0.5595652173913044,
+          "gen/hand": 1.204660587639311
+        },
+        "A5": {
+          "chunks/array": 0.5996779388083736,
+          "gen/hand": 1.1599077563417515
+        },
+        "A6": {
+          "chunks/array": 0.5319081451408272,
+          "gen/hand": 1.0533170533170533
+        },
+        "B2": {
+          "chunks/array": 0.5334408402075709,
+          "gen/hand": 1.0191393442622954
+        },
+        "B3": {
+          "chunks/array": 0.5587737843551797,
+          "gen/hand": 0.9956548223350253
+        },
+        "B4": {
+          "chunks/array": 0.6369868957736701,
+          "gen/hand": 1.036056338028169
+        },
+        "B5": {
+          "chunks/array": 0.5540081521739131,
+          "gen/hand": 1.074421487603306
+        },
+        "B6": {
+          "chunks/array": 0.6199001339666301,
+          "gen/hand": 1.058558786346397
+        }
+      },
+      "sha256": {
+        "artifacts/bench/wasm/gh33-array-A-2/gh23-aot.json": "093a7d0243bfc078059a33787ddb2744147a3d8b10cabe4db11137e006291dfb",
+        "artifacts/bench/wasm/gh33-array-A-3/gh23-aot.json": "e553ac2f65833b607a78f96280e027f579a2d77b652cc1feded4e4dd326a173e",
+        "artifacts/bench/wasm/gh33-array-A-4/gh23-aot.json": "397c3980bbdd033058c548df2a3629444ff5ecc8dc903e99414e6bbf6db92cbc",
+        "artifacts/bench/wasm/gh33-array-A-5/gh23-aot.json": "07d203a78db9b8f1b603a8d2e527ccaec0f7508e10609d8a2ef61e425604d308",
+        "artifacts/bench/wasm/gh33-array-A-6/gh23-aot.json": "b8aff2a93a08ba6489c544a4e0d878bae769f533a7fd23e35d0e3e08e55d0a5f",
+        "artifacts/bench/wasm/gh33-array-B-2/gh23-aot.json": "d673678eeff01329f326edf0960e82399036fecc32ea1352b71648d17f09fc91",
+        "artifacts/bench/wasm/gh33-array-B-3/gh23-aot.json": "134bfb3ac334f1d858fbb9fc961d68cb56b406df14a22c6926b2078ae92d7291",
+        "artifacts/bench/wasm/gh33-array-B-4/gh23-aot.json": "77b81ac6bf70b58df75986bb2b6ef646eb1a80a5ffc8d1582c2864ae13f890ab",
+        "artifacts/bench/wasm/gh33-array-B-5/gh23-aot.json": "c978ba1ed433953345f0d5324850c9846619f8540f32eb0d666f6423a85836f7",
+        "artifacts/bench/wasm/gh33-array-B-6/gh23-aot.json": "6b186ea7b1a9fea710c6e2ab44002a3dd66f0d111f8243446e94fc294462dda5"
+      },
+      "summary": {
+        "chunks/array": {
+          "median": 0.5563909682645464,
+          "noise": 0.00976739582530091
+        },
+        "gen/hand": {
+          "median": 1.044686695672611,
+          "noise": 0.016387008293967706
+        }
+      }
+    },
+    "friflo": {
+      "rounds": {
+        "A1": {
+          "10000": 1.0700232560666818,
+          "100000": 0.9059619334028476
+        },
+        "A2": {
+          "10000": 1.1432156855898246,
+          "100000": 1.1185795242382868
+        },
+        "A3": {
+          "10000": 1.2282203466065358,
+          "100000": 1.0871307238562906
+        },
+        "A4": {
+          "10000": 1.164235933465386,
+          "100000": 1.5687089036420727
+        },
+        "A5": {
+          "10000": 1.0645484624828097,
+          "100000": 0.9570062943300617
+        },
+        "A6": {
+          "10000": 1.0781297160308303,
+          "100000": 0.7596557114320651
+        },
+        "A7": {
+          "10000": 1.1503140526252673,
+          "100000": 1.0854885535747538
+        },
+        "A8": {
+          "10000": 1.2020114157374937,
+          "100000": 0.8738096974529075
+        },
+        "A9": {
+          "10000": 1.005184947986991,
+          "100000": 1.112707702843873
+        },
+        "A10": {
+          "10000": 1.207460216913665,
+          "100000": 1.4746680621824733
+        },
+        "B1": {
+          "10000": 1.1595455345497714,
+          "100000": 1.0533311717309426
+        },
+        "B2": {
+          "10000": 1.0984620823859534,
+          "100000": 1.400015620171754
+        },
+        "B3": {
+          "10000": 1.1860954025508117,
+          "100000": 0.9973531696186989
+        },
+        "B4": {
+          "10000": 1.259137766718009,
+          "100000": 0.9591880855914143
+        },
+        "B5": {
+          "10000": 1.4488374529860588,
+          "100000": 0.7329068797782495
+        },
+        "B6": {
+          "10000": 1.0117953401963093,
+          "100000": 1.0354311543629278
+        },
+        "B7": {
+          "10000": 1.2007481057395755,
+          "100000": 0.7351555180387817
+        },
+        "B8": {
+          "10000": 1.1207082581692807,
+          "100000": 0.941987839273484
+        },
+        "B9": {
+          "10000": 1.1456965076309369,
+          "100000": 1.039733590452549
+        },
+        "B10": {
+          "10000": 1.1254469086258359,
+          "100000": 0.9205189459564878
+        }
+      },
+      "sha256": {
+        "artifacts/bench/gh-33/friflo/A-1/results/Noru.Ecs.Bench.AddRemove10-report-full.json": "a4019a2e7086af2c5b82e95dbc5decdecca07c6b963e055f639c17127c04064f",
+        "artifacts/bench/gh-33/friflo/A-2/results/Noru.Ecs.Bench.AddRemove10-report-full.json": "624ba174829281ce812c80b17edde51d7f9c4e232fab50a44f1157b377f61620",
+        "artifacts/bench/gh-33/friflo/A-3/results/Noru.Ecs.Bench.AddRemove10-report-full.json": "b32d15619a9034c0f0524d88e31b793560bc406951c0bda6bb004a65fffc43d1",
+        "artifacts/bench/gh-33/friflo/A-4/results/Noru.Ecs.Bench.AddRemove10-report-full.json": "eeeb289435055e552be69cf27f3a644bd5ee9cd1508ee26666f4da73186d5ccd",
+        "artifacts/bench/gh-33/friflo/A-5/results/Noru.Ecs.Bench.AddRemove10-report-full.json": "4a5baf5ef6596c6c8b396adc280f7a1d615eebad24fe412be62c6f477de3ed4d",
+        "artifacts/bench/gh-33/friflo/A-6/results/Noru.Ecs.Bench.AddRemove10-report-full.json": "21decb47ad6365d36547d93cb32df7dd98cfd69dbdac8567aa7f71ac21c029fd",
+        "artifacts/bench/gh-33/friflo/A-7/results/Noru.Ecs.Bench.AddRemove10-report-full.json": "d8af3f742ebe91e5fa52c72d3acb8807011ff6d6d82459058f4d54e77b225c1e",
+        "artifacts/bench/gh-33/friflo/A-8/results/Noru.Ecs.Bench.AddRemove10-report-full.json": "a227b9864f4dd4f7e81ae26af1cc3ee5d5c35d346cd379a98c7b7bead440362c",
+        "artifacts/bench/gh-33/friflo/A-9/results/Noru.Ecs.Bench.AddRemove10-report-full.json": "07174bfcd02f556b4fca8a1bee96c9e3db3176ab0cd954a0174c6d7b5e44adec",
+        "artifacts/bench/gh-33/friflo/A-10/results/Noru.Ecs.Bench.AddRemove10-report-full.json": "58ad5a8a8fac7dc845521cd60feed2a1bb2a812e7e9f96ca9c68635226a7b19f",
+        "artifacts/bench/gh-33/friflo/B-1/results/Noru.Ecs.Bench.AddRemove10-report-full.json": "f6f7d2b51e4c867bdaaa3c4a5303253b728450cd2e981228f3f748093a286939",
+        "artifacts/bench/gh-33/friflo/B-2/results/Noru.Ecs.Bench.AddRemove10-report-full.json": "fa5cbfcfa0b4f571f57abb007e8cee83bd1533abed3377da7ca7e602d1cd60bb",
+        "artifacts/bench/gh-33/friflo/B-3/results/Noru.Ecs.Bench.AddRemove10-report-full.json": "3e64084f7c613559c4243f9bdf7d41c6151e88b54fb0f4252566b29c57d3ef44",
+        "artifacts/bench/gh-33/friflo/B-4/results/Noru.Ecs.Bench.AddRemove10-report-full.json": "ace078e274786547287000b6af2186416881c071a982efa6659146a9c9da76e8",
+        "artifacts/bench/gh-33/friflo/B-5/results/Noru.Ecs.Bench.AddRemove10-report-full.json": "628248b2e22d0b0341f61703e3b5e8e2ffc911b9a260bfb79588d51ab986d3fd",
+        "artifacts/bench/gh-33/friflo/B-6/results/Noru.Ecs.Bench.AddRemove10-report-full.json": "f8bb32f48647c67be3eaecea564d04915bd035fa77d397985e502a855bb17bbb",
+        "artifacts/bench/gh-33/friflo/B-7/results/Noru.Ecs.Bench.AddRemove10-report-full.json": "93b7ca3195c0b32d835f4e2117d54491e75770b3531af2da2440db518dd3a867",
+        "artifacts/bench/gh-33/friflo/B-8/results/Noru.Ecs.Bench.AddRemove10-report-full.json": "22ebd6d9892b1bdd0e655e6d214ae48282a191b125df4f09c386985efad2a434",
+        "artifacts/bench/gh-33/friflo/B-9/results/Noru.Ecs.Bench.AddRemove10-report-full.json": "c575733734eab078e4f886a9625debc574d6ce8fa318ec722badac2a212a2d1a",
+        "artifacts/bench/gh-33/friflo/B-10/results/Noru.Ecs.Bench.AddRemove10-report-full.json": "88e35adb6b532280b1c9e7ff4821022b8762faa215d9105fd39a4f9a1d7d0a50"
+      },
+      "summary": {
+        "10000": {
+          "median": 1.148005280128102,
+          "noise": 0.005106671943452252
+        },
+        "100000": {
+          "median": 1.0163921619908134,
+          "noise": 0.09945507915976286
+        }
+      }
+    },
+    "spawn": {
+      "rounds": {
+        "A2": {
+          "current/baseline": 1.031173705268205
+        },
+        "A3": {
+          "current/baseline": 1.1480788285542325
+        },
+        "A4": {
+          "current/baseline": 1.0268545213623212
+        },
+        "A5": {
+          "current/baseline": 1.0516958909357446
+        },
+        "A6": {
+          "current/baseline": 1.0835830701947597
+        },
+        "B2": {
+          "current/baseline": 1.05889149739839
+        },
+        "B3": {
+          "current/baseline": 1.018422274641003
+        },
+        "B4": {
+          "current/baseline": 1.0749944479104707
+        },
+        "B5": {
+          "current/baseline": 1.0687159441849645
+        },
+        "B6": {
+          "current/baseline": 0.9767932057202813
+        }
+      },
+      "sha256": {
+        "artifacts/bench/gh-33/spawn-retry/A-2/results/Noru.Ecs.Bench.SpawnBaselineComparison-report-full.json": "de46a4f0f2b6989de6129ec02d2e19297bd259d44b997be343460c0408c4289e",
+        "artifacts/bench/gh-33/spawn-retry/A-3/results/Noru.Ecs.Bench.SpawnBaselineComparison-report-full.json": "b4621cb703ee8aad69b89b3b706f3b703fb467ff365ae554543face9380e8d08",
+        "artifacts/bench/gh-33/spawn-retry/A-4/results/Noru.Ecs.Bench.SpawnBaselineComparison-report-full.json": "a6fcbe50e12114819d76f4e5ecc927b6a77374b850bf0942395864147f67e84c",
+        "artifacts/bench/gh-33/spawn-retry/A-5/results/Noru.Ecs.Bench.SpawnBaselineComparison-report-full.json": "c1e4fbbc0fbb10129290135ee2088e3d1644de3f026ede6ad1b0b3bb3c36c0ab",
+        "artifacts/bench/gh-33/spawn-retry/A-6/results/Noru.Ecs.Bench.SpawnBaselineComparison-report-full.json": "27c8781f58091b59360ce393ad18ad97e54bd5d470b56f349bcfacae58f3b54e",
+        "artifacts/bench/gh-33/spawn-retry/B-2/results/Noru.Ecs.Bench.SpawnBaselineComparison-report-full.json": "b73993b291d9483854b9b43a3e3a108f443f0a871ebb32ac3e6a92cdb3888037",
+        "artifacts/bench/gh-33/spawn-retry/B-3/results/Noru.Ecs.Bench.SpawnBaselineComparison-report-full.json": "fea44b56830ff9e0311d0edf5562176e34013dfda5b063e5d082a890141ac271",
+        "artifacts/bench/gh-33/spawn-retry/B-4/results/Noru.Ecs.Bench.SpawnBaselineComparison-report-full.json": "492f198551ed1aa4253430de9f65c486045a3279445fe9a2f62f81df5b03cc53",
+        "artifacts/bench/gh-33/spawn-retry/B-5/results/Noru.Ecs.Bench.SpawnBaselineComparison-report-full.json": "b64db6ad68ec80024081f8761f97877b1bc14b39b0e073bb140766b280639c21",
+        "artifacts/bench/gh-33/spawn-retry/B-6/results/Noru.Ecs.Bench.SpawnBaselineComparison-report-full.json": "b021843f1c1c359425ffa54debf8b5c3ab6bc3cc06ce0405a06b074fdb6600bd"
+      },
+      "summary": {
+        "current/baseline": {
+          "median": 1.0552936941670672,
+          "noise": 0.006841907936184119
+        }
+      }
+    }
+  }
 }
