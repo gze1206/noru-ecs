@@ -44,7 +44,7 @@
 
 ### 2.1 공개 API
 
-- 공개 표면은 `docs/public-api.txt`에 있다. 계약 테스트(`tests/ContractTests/ApiSurface.cs`)가 실제 표면과 파일을 비교한다.
+- 공개 표면은 `docs/public-api.txt`에 있다. 계약 테스트(`tests/ContractTests/ApiSurface.cs`)가 실제 표면과 `docs/public-api.txt`를 비교한다.
 - 공개 타입은 `World`, `Entity`, `CommandBuffer`, `PendingEntity`, `FlushReport`, `Scheduler`, `ISystem`, `SystemContext`, `EachQuery`·열거자·행·구간 타입(포함 타입 1~4개), `EachSystemAttribute`다.
 - `Entity`는 `(Guid WorldId, int Index, uint Generation)`이다. 크기는 24바이트다.
 - `World`에는 폐기 여부를 묻는 공개 속성이 없다. noru-engine의 `SceneSession.IsAlive`는 `ObjectDisposedException`을 잡아 폐기를 알아낸다(noru-engine `src/Noru.Engine.Scene/SceneSession.cs`).
@@ -55,7 +55,7 @@
 - 저장은 아키타입 청크다(`src/Noru.Ecs/Archetype.cs`). 청크 목표 크기는 16KiB다. 첫 청크는 8행에서 시작한다. 청크 행 수는 청크마다 두 배로 늘다가 전체 청크 행 수(16KiB ÷ 행 크기)에서 멈춘다.
 - 슬롯 표(`EntityLocation`, 16바이트)가 슬롯 번호를 (청크, 행, 세대)로 바꾼다.
 - 컴포넌트 타입 번호는 프로세스 전체에서 한 번 부여한다(`ComponentRegistry`). 아키타입마다 `ColumnOf` 배열의 길이는 (그 아키타입이 가진 가장 큰 타입 번호 + 1)이다. 늦게 등록한 타입을 가진 아키타입은 배열이 길어진다. 타입이 많은 프로세스의 메모리 비용은 측정하지 않았다(가설).
-- 월드는 아키타입과 청크를 지우지 않는다. 용량을 줄이는 API가 없다(#7).
+- 월드는 아키타입과 청크를 지우지 않는다. 월드에는 용량을 줄이는 API가 없다(#7).
 - 리소스는 `Dictionary<Type, object>`에 있다. struct 리소스는 `SetResource`마다 boxing한다(#3).
 
 ### 2.3 쿼리
@@ -69,7 +69,7 @@
 ### 2.4 시스템 스케줄링
 
 - `Scheduler`는 등록 순서대로 시스템을 한 번씩 부른다. 스케줄러는 시스템이 끝날 때마다 버퍼를 `Flush`한다(`src/Noru.Ecs/Scheduler.cs`).
-- 단계, 순서 지정(Before/After), 시스템 비활성화·제거, 병렬 실행은 없다(#5).
+- 스케줄러에는 단계, 순서 지정(Before/After), 시스템 비활성화·제거, 병렬 실행이 없다(#5).
 - 생성기(`[EachSystem]`)는 스케줄러에 시스템을 등록하지 않는다.
 
 ### 2.5 구조 변경과 명령 버퍼
