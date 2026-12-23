@@ -3,7 +3,7 @@ number: 0004
 title: 엔티티 핸들 배치
 status: accepted # proposed | accepted | rejected | superseded by NNNN
 date: 2026-12-15
-related: ['#21', 'GH-21']
+related: ['#21', 'GH-21', '#27', 'GH-27']
 ---
 
 # 0004. 엔티티 핸들 배치

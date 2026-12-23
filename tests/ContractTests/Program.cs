@@ -11,6 +11,24 @@ var tests = new (string, Action)[] {
         var context = typeof(World).Assembly.GetType("Noru.Ecs.ParallelChunk`1");
         if (context == null || !context.IsByRefLike) throw new Exception("ParallelChunk<T> must be a ref struct");
     }),
+    // GH-27 AC-1, GH-27 AC-2
+    ("entity-layout-and-foreign-identical-slot", () =>
+    {
+        Check(System.Runtime.CompilerServices.Unsafe.SizeOf<Entity>() == 12);
+        Check(System.Runtime.InteropServices.Marshal.OffsetOf<Entity>("<WorldId>k__BackingField").ToInt32() == 0);
+        Check(System.Runtime.InteropServices.Marshal.OffsetOf<Entity>("<Index>k__BackingField").ToInt32() == 4);
+        Check(System.Runtime.InteropServices.Marshal.OffsetOf<Entity>("<Generation>k__BackingField").ToInt32() == 8);
+        using var first = new World(1);
+        using var second = new World(1);
+        var local = first.Create();
+        var foreign = second.Create();
+        Check(local.Index == foreign.Index && local.Generation == foreign.Generation);
+        Check(first.IsAlive(local) && second.IsAlive(foreign));
+        Check(!first.IsAlive(foreign) && !second.IsAlive(local));
+        Check(!first.IsAlive(default));
+        Check(first.Destroy(local));
+        Check(!first.IsAlive(local));
+    }),
     // GH-21 AC-21, GH-21 AC-22
     ("entity-size-and-handle-isolation", () =>
     {
@@ -23,7 +41,7 @@ var tests = new (string, Action)[] {
         var fresh = world.Create();
         Check(!world.IsAlive(default) && !world.IsAlive(stale) && !world.IsAlive(other.Create()) && world.IsAlive(fresh));
     }),
-    // GH-21 AC-21, GH-21 AC-22
+    // GH-21 AC-21, GH-21 AC-22; GH-27 AC-3, GH-27 AC-4, GH-27 AC-5
     ("handle-identity-allocation", () =>
     {
         int tokenSize = System.Runtime.CompilerServices.Unsafe.SizeOf<PendingEntity>();
