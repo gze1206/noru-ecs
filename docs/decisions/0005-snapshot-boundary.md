@@ -3,7 +3,7 @@ number: 0005
 title: 월드 스냅샷과 직렬화의 경계
 status: accepted # proposed | accepted | rejected | superseded by NNNN
 date: 2026-12-15
-related: ['#21', 'GH-21']
+related: ['#21', 'GH-21', '#8', 'GH-8']
 ---
 
 # 0005. 월드 스냅샷과 직렬화의 경계
