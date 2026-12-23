@@ -1144,7 +1144,7 @@ var tests = new (string, Action)[] {
         Console.WriteLine($"  archetype fuzz 4000 sequences x 120 steps in {clock.ElapsedMilliseconds} ms");
     })
 };
-tests = tests.Concat(AllocationCases.All()).Concat(WorldImageTests.All()).Concat(ParallelTests.All()).Concat(EachTests.All()).Concat(ArchetypeTests.All()).ToArray();
+tests = tests.Concat(AllocationCases.All()).Concat(CommandBufferFollowupCases.All()).Concat(WorldImageTests.All()).Concat(ParallelTests.All()).Concat(EachTests.All()).Concat(ArchetypeTests.All()).ToArray();
 int failed = 0;
 foreach (var (name, test) in tests) { try { test(); Console.WriteLine($"PASS {name}"); } catch (Exception ex) { failed++; Console.WriteLine($"FAIL {name}: {ex.Message}"); } }
 Console.WriteLine($"{tests.Length - failed} passed; {failed} failed");

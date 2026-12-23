@@ -3,7 +3,7 @@ number: 0003
 title: 명령 버퍼의 할당 없는 기록
 status: accepted # proposed | accepted | rejected | superseded by NNNN
 date: 2026-12-15
-related: ['#21', 'GH-21']
+related: ['#21', 'GH-21', '#26', 'GH-26']
 ---
 
 # 0003. 명령 버퍼의 할당 없는 기록
