@@ -14,6 +14,7 @@ static class WorldImageGeneratorTests
         ("parallel-job-context-cannot-be-field", ParallelContextCannotBeField),
     };
 
+    // GH-28 AC-3: 작업 문맥의 필드 저장을 컴파일 오류로 거부한다.
     // GH-21 AC-39: ref struct 작업 문맥은 일반 객체의 필드에 저장할 수 없다.
     static void ParallelContextCannotBeField()
     {
