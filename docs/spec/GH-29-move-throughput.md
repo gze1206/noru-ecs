@@ -35,9 +35,9 @@ decisions: [0001]
 
 ## 수용 기준
 
-- **AC-1** (manual) 무작위 추가·제거 이동의 JIT 비율은 N=10,000과 N=100,000 각각 Friflo 3.6.0의 1.10배 이하다(GH-21 AC-42).
-- **AC-2** (manual) N=100,000의 dense 청크 순회는 JIT와 NativeAOT 각각 배열 손 루프의 1.10배 이하다(GH-21 AC-43).
-- **AC-3** (manual) N=100,000의 dense 청크 순회는 WASM AOT에서 배열 손 루프의 1.20배 이하다(GH-21 AC-44).
+- **AC-1** (manual) 무작위 추가·제거 이동의 JIT 비율은 N=10,000과 N=100,000 각각 같은 실행의 Friflo 3.6.0의 1.10배 이하다(GH-21 AC-42).
+- **AC-2** (manual) N=100,000의 dense 청크 순회는 JIT와 NativeAOT 각각 같은 구조체 배열을 도는 손 루프의 1.10배 이하다(GH-21 AC-43).
+- **AC-3** (manual) N=100,000의 dense 청크 순회는 WASM AOT에서 같은 구조체 배열을 도는 손 루프의 1.20배 이하다(GH-21 AC-44).
 - **AC-4** (manual) N=100,000의 `Each` 열거는 JIT와 NativeAOT 각각 손으로 쓴 청크 루프의 1.50배 이하다(GH-21 AC-45).
 - **AC-5** (manual) N=100,000의 생성 순회는 JIT, NativeAOT, WASM AOT 각각 손으로 쓴 청크 루프의 1.10배 이하다(GH-21 AC-46).
 - **AC-6** (manual) N=10,000의 `Spawn` 생성과 파괴는 JIT에서 같은 실행의 기준선 커밋 빌드의 1.10배 이하다(GH-21 AC-47).

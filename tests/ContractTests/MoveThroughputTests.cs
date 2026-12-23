@@ -15,7 +15,18 @@ static class MoveThroughputTests
         using var w = new World(32, uint.MaxValue, 100, chunkBytes: 40, firstChunkRows: 1);
         var entities = new Entity[17];
         for (int i = 0; i < entities.Length; i++) entities[i] = w.Spawn(i, (long)(1000 + i));
-        foreach (int i in new[] { 0, 8, 16, 1, 15, 7 }) w.Set(entities[i], (short)(i + 10));
+        var added = new bool[entities.Length];
+        foreach (int i in new[] { 0, 8, 16, 1, 15, 7 })
+        {
+            w.Set(entities[i], (short)(i + 10));
+            added[i] = true;
+            for (int j = 0; j < entities.Length; j++)
+            {
+                Check(w.Get<int>(entities[j]) == j && w.Get<long>(entities[j]) == 1000 + j);
+                Check(w.TryGet<short>(entities[j], out var value) == added[j]);
+                if (added[j]) Check(value == j + 10);
+            }
+        }
         foreach (int i in new[] { 8, 0, 15, 16, 7, 1 })
         {
             Check(w.Get<short>(entities[i]) == i + 10);
@@ -42,7 +53,12 @@ static class MoveThroughputTests
         foreach (var chunk in query.Chunks()) count += chunk.Length;
         Check(count == 0);
         var entities = new Entity[17];
-        for (int i = 0; i < entities.Length; i++) entities[i] = w.Spawn(i, (long)(1000 + i));
+        var expected = new Dictionary<Entity, (int First, long Second)>();
+        for (int i = 0; i < entities.Length; i++)
+        {
+            entities[i] = w.Spawn(i, (long)(1000 + i));
+            expected.Add(entities[i], (i, 1000L + i));
+        }
         w.Set(entities[8], (short)1);
         var seen = new HashSet<Entity>();
         foreach (var chunk in query.Chunks())
@@ -50,7 +66,8 @@ static class MoveThroughputTests
             {
                 var entity = chunk.EntityAt(i);
                 Check(seen.Add(entity));
-                Check(chunk.Item1[i] == w.Get<int>(entity) && chunk.Item2[i] == w.Get<long>(entity));
+                Check(expected.TryGetValue(entity, out var values));
+                Check(chunk.Item1[i] == values.First && chunk.Item2[i] == values.Second);
             }
         Check(seen.Count == entities.Length && entities.All(seen.Contains));
     }
