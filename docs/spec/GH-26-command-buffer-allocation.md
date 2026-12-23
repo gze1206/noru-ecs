@@ -15,7 +15,7 @@ decisions: [0003]
 
 ## 입력 / 출력
 
-입력은 `CommandBuffer`의 생성, 설정, 제거와 파괴 명령이다. 출력은 FIFO 순서의 월드 변경, `FlushReport`, 지연 생성 토큰의 해석 결과다. 공개 API 변경과 다른 연산의 성능 개선은 범위 밖이다.
+입력은 `CommandBuffer`의 `Create`, `Spawn`, `Set`, `Remove`, `Destroy` 명령이다. 출력은 FIFO 순서의 월드 변경, `FlushReport`, 지연 생성 토큰의 해석 결과다. 공개 API 변경과 다른 연산의 성능 개선은 범위 밖이다.
 
 ## 동작 / 상태 전이
 

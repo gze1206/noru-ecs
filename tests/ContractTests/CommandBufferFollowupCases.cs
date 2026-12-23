@@ -43,19 +43,24 @@ static class CommandBufferFollowupCases
         buffer.Set(existing, 42);
         var created = buffer.Create();
         var failed = buffer.Create();
+        buffer.Set(existing, 99);
         try { buffer.Flush(); throw new Exception("Expected capacity exception"); }
         catch (InvalidOperationException) { }
         if (world.Get<int>(existing) != 42 || buffer.Count != 0 || buffer.Resolve(created) is null || buffer.Resolve(failed) is not null)
             throw new Exception("Failed flush did not preserve partial results");
         try { buffer.Set(created, 1); throw new Exception("Expected stale token rejection"); }
         catch (ArgumentException) { }
-        buffer.Set(existing, 99);
-        buffer.Clear();
-        if (buffer.Count != 0 || buffer.Resolve(created) is not null || world.Get<int>(existing) != 42)
-            throw new Exception("Clear did not discard pending state");
         buffer.Set(existing, 7);
         var report = buffer.Flush();
         if (report.Applied != 1 || report.Skipped != 0 || world.Get<int>(existing) != 7)
-            throw new Exception("Buffer could not be reused");
+            throw new Exception("Buffer could not be reused after failure");
+        buffer.Set(existing, 99);
+        buffer.Clear();
+        if (buffer.Count != 0 || buffer.Resolve(created) is not null || world.Get<int>(existing) != 7)
+            throw new Exception("Clear did not discard pending state");
+        buffer.Set(existing, 8);
+        report = buffer.Flush();
+        if (report.Applied != 1 || report.Skipped != 0 || world.Get<int>(existing) != 8)
+            throw new Exception("Buffer could not be reused after clear");
     }
 }
