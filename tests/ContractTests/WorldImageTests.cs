@@ -356,17 +356,22 @@ static class WorldImageTests
         var trailing = before.Concat(new byte[] { 0 }).ToArray();
         using var other = new World(4);
         var foreign = Save(other, types);
+        world.Set(entity, 99);
+        var added = world.Spawn(17);
+        byte[] changed = Save(world, types);
+        Assert(!changed.SequenceEqual(before));
         foreach (byte[] invalid in new[] { badMagic, before[..^1], trailing, foreign })
         {
             try { world.RestoreWorldImage(types, invalid); throw new Exception("Expected invalid image rejection"); }
             catch (ArgumentException)
             {
-                Assert(world.IsAlive(entity) && world.Get<int>(entity) == 42);
-                Assert(Save(world, types).SequenceEqual(before));
+                Assert(world.IsAlive(entity) && world.Get<int>(entity) == 99);
+                Assert(world.IsAlive(added) && world.Get<int>(added) == 17);
+                Assert(Save(world, types).SequenceEqual(changed));
             }
         }
         try { world.RestoreWorldImage(Types(false), before); throw new Exception("Expected type list rejection"); }
-        catch (ArgumentException) { Assert(Save(world, types).SequenceEqual(before)); }
+        catch (ArgumentException) { Assert(Save(world, types).SequenceEqual(changed)); }
     }
 
     private struct ReferenceComponent { public object? Value { get; set; } }
