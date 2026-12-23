@@ -141,13 +141,16 @@ static class ParallelTests
     static void RowBoundaries()
     {
         using var world = new World(16); var first = world.Spawn(1); var last = world.Spawn(2);
+        int calls = 0;
         world.ParallelEach<int>(chunk => {
+            calls++;
             Check(chunk.EntityAt(0) == first && chunk.EntityAt(chunk.Items.Length - 1) == last);
             bool negative = false, pastEnd = false;
             try { chunk.EntityAt(-1); } catch (ArgumentOutOfRangeException) { negative = true; }
             try { chunk.EntityAt(chunk.Items.Length); } catch (ArgumentOutOfRangeException) { pastEnd = true; }
             Check(negative && pastEnd);
         });
+        Check(calls == 1);
     }
     static void NoOp(ParallelChunk<int> chunk) { if (chunk.Items.Length > 0) chunk.Items[0]++; }
     // GH-28 AC-4: 예열한 순차 순회의 할당을 확인한다.
