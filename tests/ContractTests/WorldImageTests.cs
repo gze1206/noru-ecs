@@ -24,6 +24,7 @@ static class WorldImageTests
         ("world-image-reused-query", ReusedQuery),
         ("world-image-type-list-validation", TypeListValidation),
         ("world-image-buffer-slices", BufferSlices),
+        ("world-image-invalid-input-unchanged", InvalidInputUnchanged),
     };
 
     static MethodInfo Method(string name, params Type[] parameters) => typeof(World).GetMethod(name, parameters)
@@ -338,6 +339,34 @@ static class WorldImageTests
         Assert(world.IsAlive(entity) && world.Get<int>(entity) == 42);
         using var other = World.FromWorldImage(types, buffer.AsSpan(10, size));
         Assert(other.IsAlive(other.ConvertWorldImageEntity(entity)));
+    }
+
+    // GH-8 AC-6, AC-7
+    static void InvalidInputUnchanged()
+    {
+        using var world = new World(4);
+        var entity = world.Spawn(42);
+        var types = Types();
+        byte[] before = Save(world, types);
+        var shortBuffer = Enumerable.Repeat((byte)0x5a, before.Length - 1).ToArray();
+        try { world.SaveWorldImage(types, shortBuffer); throw new Exception("Expected short buffer rejection"); }
+        catch (ArgumentException) { Assert(shortBuffer.All(b => b == 0x5a)); }
+
+        var badMagic = (byte[])before.Clone(); badMagic[0] ^= 0xff;
+        var trailing = before.Concat(new byte[] { 0 }).ToArray();
+        using var other = new World(4);
+        var foreign = Save(other, types);
+        foreach (byte[] invalid in new[] { badMagic, before[..^1], trailing, foreign })
+        {
+            try { world.RestoreWorldImage(types, invalid); throw new Exception("Expected invalid image rejection"); }
+            catch (ArgumentException)
+            {
+                Assert(world.IsAlive(entity) && world.Get<int>(entity) == 42);
+                Assert(Save(world, types).SequenceEqual(before));
+            }
+        }
+        try { world.RestoreWorldImage(Types(false), before); throw new Exception("Expected type list rejection"); }
+        catch (ArgumentException) { Assert(Save(world, types).SequenceEqual(before)); }
     }
 
     private struct ReferenceComponent { public object? Value { get; set; } }
