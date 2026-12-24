@@ -158,3 +158,21 @@ if (typeof(SpawnBaselineComparison).IsSealed)
     throw new Exception("Spawn benchmark comparison type must not be sealed");
 SpawnBaselineComparison.Verify();
 Console.WriteLine("PASS spawn-baseline-per-entity");
+
+// GH-25 AC-3, AC-4: 비교판은 소유 스레드 검사만 달라야 한다.
+var root = new DirectoryInfo(AppContext.BaseDirectory);
+while (root != null && !File.Exists(Path.Combine(root.FullName, "global.json"))) root = root.Parent;
+if (root == null) throw new Exception("repository root not found");
+string originalWorld = File.ReadAllText(Path.Combine(root.FullName, "src/Noru.Ecs/World.cs")).Replace("\r\n", "\n");
+string benchmarkWorld = File.ReadAllText(Path.Combine(root.FullName, "bench/Noru.Ecs.Bench.NoOwner/World.cs")).Replace("\r\n", "\n");
+const string ownerGuard = "        if (Environment.CurrentManagedThreadId != ownerThreadId)\n            throw new InvalidOperationException(\"World can only be accessed from its owner thread.\");";
+int guardPosition = originalWorld.IndexOf(ownerGuard, StringComparison.Ordinal);
+if (guardPosition < 0 || originalWorld.IndexOf(ownerGuard, guardPosition + ownerGuard.Length, StringComparison.Ordinal) >= 0 ||
+    originalWorld.Remove(guardPosition, ownerGuard.Length) != benchmarkWorld)
+    throw new Exception("owner benchmark source differs beyond the owner guard");
+OwnerGuardComparison.Verify();
+Console.WriteLine("PASS owner-guard-source-and-values");
+
+// GH-28 AC-9: 두 실행기의 각 엔티티 결과를 검사한다.
+ParallelThroughput.Verify();
+Console.WriteLine("PASS parallel-throughput-per-entity");

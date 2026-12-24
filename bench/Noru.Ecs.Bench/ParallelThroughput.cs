@@ -44,6 +44,9 @@ public class ParallelThroughput
         try
         {
             bench.One();
+            for (int i = 0; i < N; i++)
+                if (bench.world.Get<int>(bench.entities[i]) != i + 3)
+                    throw new InvalidOperationException("1스레드 순회의 엔티티 값이 일치하지 않는다.");
             bench.Four();
             for (int i = 0; i < N; i++)
                 if (bench.world.Get<int>(bench.entities[i]) != i + 4)
