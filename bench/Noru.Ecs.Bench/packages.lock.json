@@ -208,6 +208,9 @@
       "noru.ecs.bench.core": {
         "type": "Project"
       },
+      "noru.ecs.bench.noowner": {
+        "type": "Project"
+      },
       "noru.ecs.bench.scenarios": {
         "type": "Project",
         "dependencies": {

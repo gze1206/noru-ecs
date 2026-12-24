@@ -16,5 +16,6 @@
     <PackageReference Include="Friflo.Engine.ECS" Version="3.6.0" />
     <ProjectReference Include="../Noru.Ecs.Bench.Scenarios/Noru.Ecs.Bench.Scenarios.csproj" />
     <ProjectReference Include="../Noru.Ecs.Bench.Baseline/Noru.Ecs.Bench.Baseline.csproj" Aliases="baseline" />
+    <ProjectReference Include="../Noru.Ecs.Bench.NoOwner/Noru.Ecs.Bench.NoOwner.csproj" Aliases="noowner" />
   </ItemGroup>
 </Project>
